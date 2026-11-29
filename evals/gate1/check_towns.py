@@ -5,17 +5,23 @@
     python3 evals/gate1/check_towns.py fill          # decide every undecided row it can
     python3 evals/gate1/check_towns.py fill --dry    # print the decisions, write nothing
 
-It implements the readings in METHOD.md section 3 for the API questions (all of them have
-the limits "a real place", "no car" and "within N hours by train", and one fit fact):
+It implements the readings in METHOD.md section 3 for the 12 main questions:
 
 * a real place: an OSM node tagged place=city / town / village inside Poland, found by its
   name (or `name:en`); its position is the town centre;
-* no car: a timetable station with at least one call on the test day within 2.0 km of it;
+* the town's stations: timetable stations with at least one call on the test day within
+  5.0 km of it, or within 2.0 km in a "no car" question;
+* no car: there is such a station within 2.0 km;
 * train time: the fastest journey (train_time.py) to any of those stations, from the
   start station, leaving 07:00-10:00 on 2026-12-05; it passes up to the stated minutes;
   the start city itself passes;
+* direct train: one train (not a replacement bus) from the start station, leaving in the
+  window, to one of the town's stations; its own time is held against the time limit;
+* region: the centre lies inside the admin_level=4 boundary of that name (OSM is_in);
+* under N residents: the latest P1082 value of the Wikidata item linked from the place node;
 * fit: the tags the question names, inside the town's own boundary or within 3.0 km of
-  the centre (q04: a national park containing the centre or within 5.0 km).
+  the centre (q04: a national park containing the centre or within 5.0 km; q02 also takes
+  a Wikidata World Heritage item placed by its coordinates).
 
 A name that matches no place, or several, is left `unknown` with the candidates in the
 note, and settled by hand (with `--place query:town=node/<id>`). Nothing is decided by a
@@ -57,6 +63,11 @@ CHECK_DIR = REPO / "data" / "gate1" / "check"  # gitignored
 CACHE_DIR = CHECK_DIR / "overpass"
 OVERPASS_URL = "https://overpass-api.de/api/interpreter"
 USER_AGENT = "python-urllib"
+WIKIDATA_ENTITY = "https://www.wikidata.org/wiki/Special:EntityData/{}.json"
+WIKIDATA_SPARQL = "https://query.wikidata.org/sparql"
+# Wikimedia refuses bare library User-Agents; a generic client name, nothing personal.
+WIKIDATA_AGENT = "gate1-open-data-check/1.0 (evaluation script; python urllib)"
+POLAND_BOX = (48.9, 14.0, 55.1, 24.3)  # south, west, north, east: a coarse filter only
 FEED_LABEL = ("GTFS polish_trains.zip, version 2026-11-29T11:44:18, sha256 04488f41775c2adf...")
 PLACE_KINDS = ("city", "town", "village")
 
@@ -81,7 +92,37 @@ FIT = {
             "keep": lambda tags: tags.get("aerialway") in ("chair_lift", "gondola", "cable_car",
                                                           "mixed_lift"),
             "what": "aerialway=chair_lift, gondola, cable_car or mixed_lift"},
+    # The other main questions (the chat apps answer all 12).
+    "q02": {"filters": ['nwr{where}["heritage:operator"~"whc"]'],
+            "keep": lambda tags: "whc" in [p.strip() for p in tags.get("heritage:operator", "").split(";")],
+            "wikidata_whs": True,
+            "what": "Wikidata P1435=Q9259 or a P757 value, placed by P625; or OSM heritage:operator=whc"},
+    "q03": {"filters": ['nwr{where}["leisure"="water_park"]', 'nwr{where}["amenity"="public_bath"]'],
+            "keep": lambda tags: tags.get("leisure") == "water_park" or tags.get("amenity") == "public_bath",
+            "what": "leisure=water_park or amenity=public_bath"},
+    "q05": {"filters": ['nwr{where}["barrier"="city_wall"]', 'nwr{where}["historic"="citywalls"]'],
+            "keep": lambda tags: tags.get("barrier") == "city_wall" or tags.get("historic") == "citywalls",
+            "what": "barrier=city_wall or historic=citywalls"},
+    "q06": {"filters": ['nwr{where}["man_made"="tower"]["tower:type"="observation"]'],
+            "keep": lambda tags: tags.get("man_made") == "tower" and tags.get("tower:type") == "observation",
+            "what": "man_made=tower with tower:type=observation"},
+    "q08": {"filters": ['way{where}["natural"="water"]["name"]', 'rel{where}["natural"="water"]["name"]'],
+            "keep": lambda tags: tags.get("natural") == "water" and bool(tags.get("name")) and (
+                tags.get("water") in ("lake", "reservoir")
+                or ("water" not in tags and tags["name"].lower().startswith(("jezioro", "zalew")))),
+            "what": "a named natural=water with water=lake or reservoir (or no water tag and a name "
+                    "starting Jezioro / Zalew)"},
+    "q10": {"filters": ['nwr{where}["historic"="castle"]'],
+            "keep": lambda tags: tags.get("historic") == "castle"
+            and tags.get("castle_type") != "manor",
+            "what": "historic=castle, castle_type not manor"},
+    "q12": {"filters": ['nwr{where}["tourism"="zoo"]'],
+            "keep": lambda tags: tags.get("tourism") == "zoo",
+            "what": "tourism=zoo"},
 }
+SHOWN_TAGS = ("historic", "castle_type", "ruins", "railway", "gauge", "man_made", "aerialway",
+              "heritage:operator", "leisure", "amenity", "barrier", "tower:type", "natural", "water",
+              "tourism")
 
 
 def gauge_under(value: str | None, limit: int) -> bool:
@@ -169,10 +210,130 @@ def in_poland(lat: float, lon: float) -> bool:
     return bool(overpass(query).get("elements"))
 
 
+def region_names(lat: float, lon: float) -> list[str]:
+    """Names of the admin_level=4 boundaries (voivodeships) that contain the point."""
+    query = (f'[out:json][timeout:60];is_in({lat},{lon})->.a;'
+             f'area.a["boundary"="administrative"]["admin_level"="4"];out tags;')
+    return [e.get("tags", {}).get("name", "") for e in overpass(query).get("elements", [])]
+
+
+def in_named_boundary(lat: float, lon: float, name: str) -> list[str]:
+    """Admin boundaries (levels 6-8) named `name` that contain the point."""
+    query = (f'[out:json][timeout:60];is_in({lat},{lon})->.a;'
+             f'area.a["boundary"="administrative"]["admin_level"~"^(6|7|8)$"]["name"={quote(name)}];'
+             f'out tags;')
+    return [f"area {e['id']} admin_level {e.get('tags', {}).get('admin_level')}"
+            for e in overpass(query).get("elements", [])]
+
+
+def fetch_json(url: str, cache_key: str) -> dict:
+    """GET a JSON document (Wikidata), cached under data/gate1/check/ like Overpass answers."""
+    CACHE_DIR.mkdir(parents=True, exist_ok=True)
+    path = CACHE_DIR / ("wd-" + hashlib.sha256(cache_key.encode("utf-8")).hexdigest()[:24] + ".json")
+    if path.exists():
+        return json.loads(path.read_text(encoding="utf-8"))["answer"]
+    for attempt in range(4):
+        request = urllib.request.Request(url, headers={"User-Agent": WIKIDATA_AGENT,
+                                                       "Accept": "application/json"})
+        try:
+            with urllib.request.urlopen(request, timeout=120) as response:
+                answer = json.loads(response.read().decode("utf-8"))
+            break
+        except urllib.error.HTTPError as error:
+            if error.code not in (429, 502, 503, 504) or attempt == 3:
+                raise
+        except (urllib.error.URLError, TimeoutError):
+            if attempt == 3:
+                raise
+        time.sleep(15 * (attempt + 1))
+    path.write_text(json.dumps({"at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
+                                "url": url, "answer": answer}, ensure_ascii=False), encoding="utf-8")
+    time.sleep(1.0)
+    return answer
+
+
+def latest_population(entity: dict) -> tuple[int, str] | None:
+    """The latest P1082 value of a Wikidata entity: by its P585 date, then preferred rank."""
+    best = None
+    for claim in entity.get("claims", {}).get("P1082", []):
+        if claim.get("rank") == "deprecated":
+            continue
+        snak = claim.get("mainsnak", {})
+        if snak.get("snaktype") != "value":
+            continue
+        amount = int(float(snak["datavalue"]["value"]["amount"]))
+        dates = [q.get("datavalue", {}).get("value", {}).get("time", "")
+                 for q in claim.get("qualifiers", {}).get("P585", [])]
+        date = max(dates) if dates else ""
+        key = (date, claim.get("rank") == "preferred")
+        if best is None or key > best[0]:
+            best = (key, amount, date[1:11] if date else "no date")
+    return (best[1], best[2]) if best else None
+
+
+def population_cell(place: dict, under: int) -> tuple[str, str, str]:
+    qid = place["tags"].get("wikidata", "")
+    if not qid:
+        return "unknown", f"OSM node/{place['id']} has no wikidata tag; settle by hand", ""
+    data = fetch_json(WIKIDATA_ENTITY.format(qid), f"entity {qid}")
+    entity = data.get("entities", {}).get(qid) or next(iter(data.get("entities", {}).values()), {})
+    found = latest_population(entity)
+    if not found:
+        return "unknown", f"{qid} has no P1082 value; settle by hand", ""
+    amount, date = found
+    return ("pass" if amount < under else "break", f"{amount:,} ({date}), {qid}",
+            f"Wikidata P1082 (latest by P585) of {qid}, linked from OSM node/{place['id']}, "
+            f"fetched {dt.date.today().isoformat()}; passes under {under:,}")
+
+
+def whs_items() -> list[dict]:
+    """Wikidata items with P1435=Q9259 or a P757 value and P625 coordinates, inside a box round Poland."""
+    sparql = ("SELECT DISTINCT ?item ?itemLabel ?coord WHERE { "
+              "{ ?item wdt:P1435 wd:Q9259 . } UNION { ?item wdt:P757 ?whs . } "
+              "?item wdt:P625 ?coord . "
+              'SERVICE wikibase:label { bd:serviceParam wikibase:language "en,pl". } }')
+    url = WIKIDATA_SPARQL + "?" + urllib.parse.urlencode({"query": sparql, "format": "json"})
+    answer = fetch_json(url, sparql)
+    south, west, north, east = POLAND_BOX
+    items = []
+    for b in answer.get("results", {}).get("bindings", []):
+        text = b["coord"]["value"]  # Point(lon lat)
+        if not text.startswith("Point("):
+            continue
+        lon, lat = (float(x) for x in text[6:-1].split())
+        if south <= lat <= north and west <= lon <= east:
+            items.append({"id": b["item"]["value"].rsplit("/", 1)[-1], "name": b["itemLabel"]["value"],
+                          "lat": lat, "lon": lon})
+    return items
+
+
+def whs_near(place: dict, km: float = 3.0) -> dict | None:
+    """The nearest World Heritage item within `km` of the centre, or inside the town's boundary."""
+    lat, lon, name = place["lat"], place["lon"], place["tags"].get("name", "")
+    ranked = sorted(((km_between(lat, lon, i["lat"], i["lon"]), i) for i in whs_items()),
+                    key=lambda pair: pair[0])
+    if ranked and ranked[0][0] <= km:
+        distance, item = ranked[0]
+        return {**item, "how": f"{distance:.1f} km from the centre"}
+    for distance, item in ranked[:5]:
+        if distance > 40:
+            break
+        inside = in_named_boundary(item["lat"], item["lon"], name)
+        if inside:
+            return {**item, "how": f"inside the town boundary ({inside[0]}), {distance:.1f} km from the centre"}
+    return None
+
+
 def fit_objects(query_id: str, place: dict) -> dict:
     """The fit objects for one place: inside its own boundary or within the radius."""
     rule = FIT[query_id]
     lat, lon, name = place["lat"], place["lon"], place["tags"].get("name", "")
+    if rule.get("wikidata_whs"):
+        item = whs_near(place)
+        if item:  # either source is enough; the Overpass query is skipped
+            return {"objects": [{"type": "wikidata", "id": item["id"], "name": item["name"],
+                                 "km": None, "how": f"Wikidata World Heritage item, {item['how']}"}],
+                    "boundary": None}
     if rule.get("park"):
         text = (f'[out:json][timeout:120];is_in({lat},{lon})->.a;'
                 f'(area.a["boundary"="national_park"];'
@@ -211,8 +372,7 @@ def fit_objects(query_id: str, place: dict) -> dict:
         centre = e.get("center") or ({"lat": e["lat"], "lon": e["lon"]} if "lat" in e else None)
         km = round(km_between(lat, lon, centre["lat"], centre["lon"]), 1) if centre else None
         found.append({"type": e["type"], "id": e["id"], "name": tags.get("name", ""), "km": km,
-                      "tag": {k: tags[k] for k in ("historic", "castle_type", "ruins", "railway",
-                                                    "gauge", "man_made", "aerialway") if k in tags}})
+                      "tag": {k: tags[k] for k in SHOWN_TAGS if k in tags}})
     found.sort(key=lambda item: (item["km"] is None, item["km"] or 0))
     return {"objects": found, "boundary": "; ".join(boundary) or None}
 
