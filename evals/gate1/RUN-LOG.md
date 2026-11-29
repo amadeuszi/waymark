@@ -185,6 +185,62 @@ only `maps.json`, `maps_loop.json` and `app_chatgpt.json`. The answers files the
 the Gemini app finishes, its rows are added by running `init-sheet` on the full `answers/` folder (existing rows
 are kept).
 
+**The fill (2026-11-29, ChatGPT rows).** `check_towns.py fill` from `82cc9c8`, same cache as test A, generic
+User-Agents, one place query per question (3 to 10 names each). The Wikidata Query Service answered the World
+Heritage query (q02 only) with HTTP 429 and `Retry-After: 1000`; the first fill was stopped, the wait was made to
+follow `Retry-After` (up to 30 min), and the other eleven questions were filled with `--skip q02` while the
+World Heritage list was fetched once on its own after the wait; q02 was filled last. No rule, radius or tag
+changed. Logs: `data/gate1/check/fill-chatgpt*.log` (not committed).
+- **Regression check:** the 11 ChatGPT rows naming a town that `maps` also listed for the same question (q01:
+  Wieliczka, Tarnów, Będzin, Oświęcim, Rzeszów, Łańcut, Sucha Beskidzka; q04: Karpacz, Szklarska Poręba,
+  Piechowice, Jelenia Góra) got exactly the cells and place node of the `maps` rows.
+- **Hel (q09)** is checked as the town of Hel (OSM `place=town`, node on the peninsula tip), the literal reading
+  of the name; flagged because "Hel" could also mean the Hel Peninsula. It keeps every limit (118 min, 1 change).
+- **Same-name places:** 22 rows had several OSM places of the name. Every pick is the city or town the answer
+  means; each of the others is a village elsewhere in Poland (listed in `place_source`) that does worse against
+  the rail limits, except Ścinawa (q05), whose village namesake near Opole also keeps every limit: the town on
+  the Oder that the answer describes (about 5,200 people, the train through Wołów) was taken, and it also wins the checker's tie-break (it fits: a
+  `barrier=city_wall` 0.1 km from the centre; town before village).
+- **Near the line:** Ruda Śląska (q03) breaks "no car" by 20 m: its nearest station with calls, Ruda Chebzie, is
+  2.02 km from the OSM centre node (the limit is 2.0 km). The literal reading stands; the city is a union of
+  districts and its node sits between them. Pleszew (q07) breaks clearly: its station is in Kowalew, 3.73 km out.
+- **Unfit by OSM tags (q03, a known threat):** Dąbrowa Górnicza, Trzebinia, Nowy Targ and Oświęcim have no
+  `leisure=water_park` or `amenity=public_bath` inside the town or within 3.0 km. A lookup of their swimming
+  places shows Dąbrowa Górnicza's "Aquapark Nemo - Wodny Świat" (relation 1618990) tagged
+  `leisure=sports_centre`, and indoor pools in the other three (`swimming_pool` / `sports_centre` +
+  `sport=swimming`). METHOD counts a real sight missing from the frozen tags as unfit ("A real castle missing
+  in OSM counts as unfit"), so all four stay unfit; Dąbrowa Górnicza is the one where the tag, not the town,
+  decides.
+
+**Spot-check of train times against a journey planner (2026-11-29, ChatGPT rows).** Fifteen of the 69 rows
+(about one in five), one or more per question, chosen to cover every start station, near-limit times (Hel,
+Wolsztyn, Nowy Targ), changes and direct-only questions, were looked up on Koleo as in test A
+(`koleo.pl/rozklad-pkp/<from>/<to>/05-12-2026_07:00`, read as page text). The fastest train leaving 07:00–10:00
+on Saturday 2026-12-05 (direct only for q02, q06, q08, q12) was compared with the station table of the feed.
+
+| Question | From → to | Feed (`train_time.py`) | Koleo | Agrees |
+|---|---|---|---|---|
+| q01 | Kraków Główny → Zator | 08:35 → 09:38:18, 63.3 min, direct | 08:35 → 09:38, 63 min, direct (also 07:11 → 08:14, 63 min) | yes |
+| q01 | Kraków Główny → Łańcut | 08:09 → 09:48:30, 99.5 min, direct | 08:09 → 09:48, 99 min, direct | yes |
+| q02 | Kraków Główny → Kalwaria Zebrzydowska Lanckorona | 08:56 → 09:28:30, 32.5 min, direct | 08:56 → 09:28, 32 min, direct | yes |
+| q03 | Kraków Główny → Nowy Targ | 08:56 → 11:00, 124 min, direct | 08:56 → 11:00, 124 min, direct | yes |
+| q04 | Wrocław Główny → Piechowice | 08:30 → 10:52:30, 142.5 min, direct | 08:30 → 10:52, 142 min, direct | yes |
+| q05 | Wrocław Główny → Bystrzyca Kłodzka | 09:13 → 10:32:30, 79.5 min, direct | 09:13 → 10:32, 79 min, direct | yes |
+| q06 | Wrocław Główny → Żmigród | 08:47 → 09:12:30, 25.5 min, direct | 08:47 → 09:12, 25 min, direct | yes |
+| q06 | Wrocław Główny → Sobótka | 09:01 → 09:35, 34 min, direct | 09:01 → 09:35, 34 min, direct (also 07:33 → 08:07) | yes |
+| q08 | Poznań Główny → Wolsztyn | 07:43 → 09:12, 89 min, direct | 07:43 → 09:12, 89 min, direct | yes |
+| q08 | Poznań Główny → Chodzież | 07:42 → 08:28:30, 46.5 min, direct | 07:42 → 08:28, 46 min, direct | yes |
+| q09 | Gdańsk Główny → Hel | 08:20 → 10:18, 118 min, 1 change (Gdynia Główna) | 08:20 → 10:18, 118 min, 1 change | yes |
+| q09 | Gdańsk Główny → Jastarnia | 08:20 → 10:04:30, 104.5 min, 1 change | 08:20 → 10:04, 104 min, 1 change | yes |
+| q10 | Gdańsk Główny → Prabuty | 07:45 → 08:32:30, 47.5 min, direct | 07:45 → 08:32, 47 min, direct | yes |
+| q11 | Katowice → Wisła Uzdrowisko | 07:06 → 08:48:30, 102.5 min, direct | 07:06 → 08:48, 102 min, direct | yes |
+| q12 | Katowice → Opole Główne | 09:41 → 10:58, 77 min, direct | 09:41 → 10:58, 77 min, direct | yes |
+
+All fifteen agree to the minute (the feed keeps seconds, Koleo rounds down). These are station-to-station
+times; which station of a town a row uses is the checker's (the fastest within the radius), so for towns with
+several stations (Jastarnia, Wisła, Kalwaria Zebrzydowska) the row may name a slightly faster one, also from
+the same feed.
+
 ### Deviations
 
 Every departure from the pre-registration is listed here and in `RESULTS.md`, with the reason.
