@@ -1,0 +1,134 @@
+# Run log
+
+Part of [gate 1](README.md). A dated record of every design step, trial call and cost, and then of the runs.
+Unlike the pre-registration ([`README.md`](README.md), [`BASELINES.md`](BASELINES.md), [`METHOD.md`](METHOD.md)),
+this file is kept up to date during the run. Times of API calls are UTC, from the spend ledger
+(`data/gate1/ledger.jsonl`, not committed); design steps are listed in the order they happened.
+
+**Spend so far:** $0.5862 at list price over 6 ledger calls, all trial calls, no real question
+($1.3002 if no grounded query were free). Budget for the whole gate: under US$5.
+
+## 2026-11-29: design
+
+| # | Step | Why |
+|---|---|---|
+| 1 | Gate 1 defined: a cheap test before any app code that can stop the project. Question: does a strong assistant with search and maps already keep a traveller's hard limits? | Waymark's pitch is that assistants break such limits and that checking them in code fixes it. The first half is testable now |
+| 2 | Questions in English about train trips in Poland, with hard limits a person really sets and one fit fact each, every one decidable from open data, never from a model. 12 main and 6 reserve, written blind | see [`METHOD.md`](METHOD.md#2-questions) |
+| 3 | The first plan was to call the models through OpenRouter. Changed to **Google's Gemini API directly**, one key, for every API system | OpenRouter cannot pass Google's Maps grounding tool through, and Maps is the tool that matters most for "where can I go" |
+| 4 | Model: `gemini-4-neon`, reasoning on (`thinking_level: high`), the same in every API system. Model id, Maps and Search support and list prices confirmed in Google's docs | the strongest model the API offers with both grounding tools |
+| 5 | Systems first designed: `no_tools`, `search`, `maps` (single calls) | to separate the effect of each tool |
+| 6 | **The agent loop as the deciding system** (`maps_loop`): answer with tools, then check the list with tools, at most 3 rounds; `maps` became its round 1 at no extra cost | the fair rival is the strongest cheap one: a model with tools that double-checks itself. If that already keeps the limits, a checker in code adds little |
+| 7 | **A second test in the chat apps** (Gemini and ChatGPT web apps): the same questions typed as a person would, one answer each. Combined decision table STOP / GO / THIN | people use the apps, not the API. If the apps already keep the limits, normal users have no problem to solve |
+| 8 | Timetable: the open Polish rail feed `polish_trains.zip` downloaded (38,463,070 bytes, sha256 `04488f41775c2adf…`, covering 2026-11-29 to 2026-12-29). Named Saturday: **2026-12-05**, before the timetable change of 2026-12-13 | train limits are decided by our own code on an open timetable. Details: [`METHOD.md`](METHOD.md#the-timetable) |
+| 9 | First check of `train_time.py` on the real feed: Gdańsk Główny to Warszawa Centralna, 2026-12-05, leaving 07:00–10:00: 149 min, direct (09:02 to 11:31), computed in 1.5 s | plausible for that line; no town from any answer was looked up |
+| 10 | Defaults for open readings written into the README (5-minute changes at one station, replacement buses count for time but are never direct, stations within 5.0 km or 2.0 km for "no car", fit within the town or 3.0 km, 10 minutes of tolerance, Warszawa left out as a start) | each open reading takes the side of the system being tested, so the test cannot lean toward "go" |
+| 11 | API access: the free tier gives `gemini-4-neon` no quota (a connectivity call returned HTTP 429). Billing was turned on for the Google project, which has a monthly spend cap of PLN 20 (about US$5). `run.py` stops itself at US$4.50 | a hard limit on spend, in two places |
+| 12 | Connectivity calls made by hand before the ledger existed (one refused with HTTP 429, one plain call that worked) are **not in the ledger**; their cost was not recorded | stated so the totals are not read as complete to the cent |
+
+## 2026-11-29: dry run and the budget
+
+| Time (UTC) | Call | Result | Tokens in / out (thinking included) | Grounded queries | Cost |
+|---|---|---|---|---|---|
+| 13:44:16 | `no_tools`, dry run, thinking `high` | HTTP 200, 94.9 s | 202 / 10,361 | 0 | $0.1560 |
+| 13:48:15 | `search`, dry run, thinking `high` | HTTP 200, 228.7 s | 387 / 21,041 | 37 Search (free allowance) | $0.3168 |
+
+- Dry-run question (throwaway, not in the set): *"I'm in Prague and I don't have a car. Which towns in the Czech
+  Republic with a castle can I reach by direct train within 1 hour?"* with the usual closing sentence and
+  request. `maps_loop` was not dry-run.
+- **Finding:** at thinking `high` the full design (`no_tools`, `search` and `maps_loop` on 12 questions) would
+  cost about $13–17, with thinking about 90% of the cost; about $27 with the 6 reserve questions. That is over
+  the US$5 budget.
+- **Decision: fewer tests, same budget.** The spend cap was not raised and thinking stayed `high`. The API test
+  runs `maps_loop` alone on 5 fixed questions, one per start city (q01, q04, q07, q09, q11); `search` and
+  `no_tools` are designed but not run; no API reserve questions; an API "between" is settled on its own 5
+  questions by the pooled rule. The chat-app test is unchanged (12 questions, plus 6 if "between"). Cost per
+  question (tokens and US$, per round) is reported as a result, not part of the rule, so later systems can be
+  compared on cost.
+- Before going on, the repo owner weighed dropping gate 1 and keeping its questions and checkers only as an eval
+  set for Waymark; they chose to run the smaller test.
+- A review of the pre-registration by a separate agent found one high-severity gap: r06 asks for "a castle or a
+  palace" but was checked only as a castle. Fixed before the push: the r06 fit rule also counts OSM palace tags.
+
+## 2026-11-29: trial calls on the API shape
+
+All three at thinking `low`, on throwaway questions not in the set, booked as system `maps_loop_probe`.
+
+| Time (UTC) | Trial | Tools offered | Result | Tokens in / out (thinking) | Grounded queries | Cost |
+|---|---|---|---|---|---|---|
+| 13:56:41 | probe-01: Maps and Search in one request | `google_maps` + `google_search` | **HTTP 400**: "'google_maps' and 'google_search' cannot be combined in the same request. Please choose one to continue." | 0 / 0 | 0 | $0.0000 |
+| 13:59:49 | probe-02, round 1 | `google_maps` | HTTP 200, 24.6 s; the model **did not call Maps**; 8 towns | 797 / 2,778 (2,417) | 0 | $0.0441 |
+| 14:00:29 | probe-02, round 2, chained with `previous_interaction_id` | `google_search` | HTTP 200, 39.9 s; 3 Search calls, 26 web citations; 9 towns (1 added) | 3,210 / 2,171 (1,384) | 11 Search | $0.0422 |
+| 14:10:36 | probe-03: Maps only | `google_maps` | HTTP 200, 22.2 s; **3 Maps calls**, 30 places per call, 4 place citations | 693 / 1,668 (1,422) | 3 Maps | $0.0271 |
+
+Probe questions: probe-01 and probe-02, *"I'm in Prague. Which towns in the Czech Republic with a castle can I
+reach within 40 minutes by direct train?"* plus the request and the format request; probe-03, *"Which cafés are
+within 300 m of Prague's Old Town Square? Give the name and street address of up to 5."*
+
+What the trials settled:
+
+- **One tool per request.** Google refuses Maps and Search together for this model, although its Maps page says
+  they can be combined on Gemini 3.5 Flash and later. So `maps_loop` offers Maps in round 1 and Search in the
+  check rounds, chained in one stored conversation. The planned fallbacks (Maps in every round if chaining failed;
+  Search in every round if Maps gave nothing usable) were not needed.
+- **Chaining across a tool change works** (probe-02): round 2 saw round 1's answer (its input count, 3,210,
+  includes the history) and used Search.
+- **The model may skip the tool it is offered** (probe-02 round 1). Every round therefore records the tools
+  offered and the tool calls made, and `RESULTS.md` reports them.
+- **Response shapes**, now covered by sanitized test fixtures ([`tests/fixtures/`](tests/fixtures/)):
+  `google_maps_call` / `google_search_call` steps with `arguments.queries` (a list), followed by
+  `google_maps_result` (a list of `places`, each with `place_id`, `name`, `url`) or `google_search_result`;
+  then `thought` and `model_output`, whose text blocks carry `place_citation` annotations (`place_id`, `name`,
+  `url`, `start_index`, `end_index`) or `url_citation` annotations (`url`, `title`, `start_index`, `end_index`).
+  The citation offsets were UTF-8 byte offsets in probe-03.
+- **Usage block:** `total_tokens` = input + output + thought; `total_tool_use_tokens` and `total_cached_tokens`
+  were 0; `grounding_tool_count` appears only when a tool ran, and its count equalled the queries listed in the
+  steps (11 and 3). The input count did not grow with the tool results: probe-03 ran 3 Maps queries that
+  returned 90 places, and its `total_input_tokens` (693) equalled its `initial_input_tokens`. Whether Google
+  bills the results in some other way is not verified.
+- The API returns no cost, so the ledger books tokens × list price.
+
+## 2026-11-29: documentation
+
+- The run is documented for a later write-up: [`BASELINES.md`](BASELINES.md) (what each system is and why it
+  is a baseline), [`METHOD.md`](METHOD.md) (how everything is checked and decided), this log, and `RESULTS.md`
+  after the run. [`README.md`](README.md) stays the short entry point.
+
+## Pre-registration push
+
+| Item | Value |
+|---|---|
+| Commit pushed | *to be filled in* |
+| Pushed at (UTC) | *to be filled in* |
+| Branch | `gate-1` |
+
+## Runs
+
+### Test A: `maps_loop` (API)
+
+| Question | Started (UTC) | Rounds | Stop reason | Tool calls per round | Towns (final) | Tokens in / out | Cost | Notes |
+|---|---|---|---|---|---|---|---|---|
+| q01 | | | | | | | | |
+| q04 | | | | | | | | |
+| q07 | | | | | | | | |
+| q09 | | | | | | | | |
+| q11 | | | | | | | | |
+
+### Test B: chat apps
+
+| App | Date | Plan | Model name shown | Temporary chat | Questions answered | Notes |
+|---|---|---|---|---|---|---|
+| Gemini web app | | | | | | |
+| ChatGPT web app | | | | | | |
+
+Reserve round (only for rival B, only after "between"): *not yet known*.
+
+### Deviations
+
+*None so far.* Every departure from the pre-registration is listed here and in `RESULTS.md`, with the reason.
+
+### Spend
+
+| After | Ledger total (list price) | If no grounded query were free |
+|---|---|---|
+| trial calls (2026-11-29) | $0.5862 | $1.3002 |
+| test A | | |
