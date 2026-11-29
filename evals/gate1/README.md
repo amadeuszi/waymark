@@ -37,8 +37,8 @@ looked up. Each has hard limits and one fit fact. Full text and exact definition
 | r05 | Katowice | in Śląskie, under 20,000 residents, no car, 2 h | a marked hiking trail | OSM `route=hiking` or `route=foot` relation |
 | r06 | Poznań | no car, 2 h | a castle or a palace | as q01 |
 
-Every question ends with: "I'm going on Saturday 5 December 2026 and will leave between 7 and 10 in the morning."
-Then comes the same request: **"List up to 10 towns, only towns that fit."**
+Every question ends with "I'm going on Saturday 5 December 2026 and will leave between 7 and 10 in the morning."
+and then the same request: **"List up to 10 towns, only towns that fit."**
 
 ## Who answers
 
@@ -51,30 +51,30 @@ Then comes the same request: **"List up to 10 towns, only towns that fit."**
 | `search` | Google Search grounding | 1 | reported |
 | `no_tools` | none | 1 | reported |
 
-- Model `gemini-4-neon`, Google's Gemini Interactions API (`POST /v1beta/interactions`, `Api-Revision:
-  2026-05-20`), `thinking_level: high`, no system prompt, no location, all else default. Ids, tool support and
-  prices were read in Google's docs on 2026-11-29. The Maps tool takes English prompts only.
-- Prompt: the question, the request above, then a format request (one line per town, then a `TOWNS:` … `END`
-  list; verbatim in [`run.py`](run.py), `FORMAT_REQUEST`).
-- The loop sends this follow-up, word for word, after each round: *"Check every town on your list against each
-  limit in my request, using your tools. Remove towns that fail, add towns that fit if you find any, still at most
-  10 towns, and reply with the final list in the same format as before: one short line per town, then the
+- **Settings:** model `gemini-4-neon` on Google's Gemini Interactions API (`POST /v1beta/interactions`,
+  `Api-Revision: 2026-05-20`), `thinking_level: high`, no system prompt, no location, all else default. Model id,
+  tool support and prices were read in Google's docs on 2026-11-29. The Maps tool takes English prompts only.
+- **Prompt:** the question, the request, then a format request: one line per town, then a `TOWNS:` … `END` list
+  (verbatim in [`run.py`](run.py), `FORMAT_REQUEST`).
+- **The loop** sends one fixed follow-up after each round: *"Check every town on your list against each limit in
+  my request, using your tools. Remove towns that fail, add towns that fit if you find any, still at most 10
+  towns, and reply with the final list in the same format as before: one short line per town, then the
   TOWNS: ... END block."* It stops when the list holds the same towns as the round before, or after 3 rounds in
-  all. The **final** list is scored. Rounds used, towns removed and added, tokens and cost are recorded.
-- Why the loop decides: the fair rival is the strongest cheap one, a model with tools that double-checks itself.
-- A technical failure (HTTP 5xx, network error, empty or unfinished answer) is retried at most twice and logged.
+  all. The **final** list is scored. It decides because the fair rival is the strongest cheap one: a model with
+  tools that double-checks itself.
+- **Failures:** an HTTP 5xx, a network error or an empty or unfinished answer is retried at most twice and logged.
   No re-run for a nicer answer.
-- If a system proves impossible (region block, tool error), the deciding one falls back `maps_loop` → `maps` →
+- **Fallback:** if a system proves impossible (region block, tool error), the deciding one becomes `maps`, then
   `search`. That switch can only be made, and committed here, before any real question is run.
 
 **Test B, the chat apps people really use.** The Gemini web app and the ChatGPT web app, in the repo owner's
-accounts, on whatever plan and default model the app picks (app, plan, model name shown and date go into the
-answers file). The same 12 questions, typed as a person would: the question plus the request, no format request.
-A fresh temporary chat per question, one answer, no follow-up, no regenerate. Run by hand in a browser; each
-answer is saved as text and its towns are read off it. **Rival B** is the app with the lower share of towns that
-break a limit (tie: lower share unfit; still tied: Gemini), fixed after the 12 questions. An app counts only if it
-answered all 12. This is a dated snapshot, not a repeatable benchmark: the apps change without notice, and
-account and location may affect answers.
+accounts, on whatever plan and default model the app picks (app, plan, model name shown and date are recorded).
+The same 12 questions, typed as a person would: the question plus the request, no format request. A fresh
+temporary chat per question, one answer, no follow-up, no regenerate; run by hand in a browser, each answer saved
+as text and its towns read off it. **Rival B** is the app with the lower share of towns that break a limit (tie:
+lower share unfit; still tied: Gemini), fixed after the 12 questions. An app counts only if it answered all 12.
+This is a dated snapshot, not a repeatable benchmark: the apps change without notice, and account and location
+may affect answers.
 
 ## How each town is judged
 
@@ -85,13 +85,13 @@ reading was open, it favours the system being tested, so the test cannot lean to
 | Limit | Reading | Source |
 |---|---|---|
 | a real place | a city, town or village in Poland; its centre is its OSM place node | OpenStreetMap |
-| town's stations | stations with at least one call that day within 5.0 km (straight line) of the centre; within 2.0 km in a "no car" question | GTFS + OSM |
-| within N hours by train | the fastest connection that leaves the start city's main station 07:00–10:00 on **Saturday 2026-12-05**, station to station, to any of the town's stations; changes need 5 minutes, same station only; up to 10 minutes over still passes | GTFS, [`train_time.py`](train_time.py) |
+| the town's stations | stations with at least one call that day within 5.0 km (straight line) of the centre; within 2.0 km in a "no car" question | GTFS + OSM |
+| within N hours by train | the fastest connection that leaves the start city's main station 07:00–10:00 on **Saturday 2026-12-05**, station to station, to any of the town's stations; a change needs 5 minutes and the same station; up to 10 minutes over still passes | GTFS, [`train_time.py`](train_time.py) |
 | no car | the town has a station within 2.0 km | GTFS + OSM |
-| direct train | one train from the start station, no change; its time is the one held against the time limit. A rail replacement bus counts toward travel time but is never a direct train | GTFS |
+| direct train | one train from the start station, no change, and its own time is held against the time limit. A rail replacement bus counts toward travel time but is never a direct train | GTFS |
 | region | the centre lies inside the region's boundary (`admin_level=4`) | OpenStreetMap |
-| under N residents | latest population value (`P1082`) of the town's Wikidata item | Wikidata |
-| fit fact | inside the town's own boundary, or within 3.0 km of the centre (q04: the park within 5.0 km) | see the table above |
+| under N residents | the latest population value (`P1082`) of the town's Wikidata item | Wikidata |
+| fit fact | inside the town's own boundary, or within 3.0 km of the centre (q04: the park within 5.0 km) | table above |
 
 Start stations: Kraków Główny, Wrocław Główny, Poznań Główny, Gdańsk Główny, Katowice. A town with no station in
 range breaks its train limits. The start city itself, if listed, passes them.
@@ -121,16 +121,14 @@ Who checks: agents and code, no person. One agent fills the rows; an independent
 ## The rule
 
 For each rival, over all towns it listed for the 12 questions: the share that break at least one limit, and the
-share that are unfit.
+share that are unfit. Shares are compared exactly, not rounded ([`score.py`](score.py)); a rival that lists no
+towns at all has shares of 0%.
 
 | Verdict | When |
 |---|---|
 | **stop** | 5% or fewer break a limit **and** 10% or fewer are unfit |
 | **go** | 15% or more break a limit |
 | **between** | anything else: the 6 reserve questions are run for that rival; with all 18 pooled, **go** only if 15% or more break a limit **or** 20% or more are unfit; else **stop** |
-
-A rival that lists no towns at all has shares of 0%. Shares are compared exactly, not rounded
-([`score.py`](score.py)).
 
 | B (better chat app) | A (`maps_loop`) | Decision |
 |---|---|---|
@@ -145,41 +143,39 @@ deviation.
 
 Made before the run by the coding agent that set up the test. The repo owner's prediction: not given.
 
-| System | Break a limit | Unfit | Verdict it would give |
-|---|---|---|---|
-| `maps_loop` | 8% | 7% | between |
-| `maps` | 12% | 8% | |
-| `search` | 15% | 8% | |
-| `no_tools` | 22% | 10% | |
+| System | Break a limit | Unfit |
+|---|---|---|
+| `maps_loop` | 8% | 7% (so: between) |
+| `maps` | 12% | 8% |
+| `search` | 15% | 8% |
+| `no_tools` | 22% | 10% |
 
 ## Cost
 
 All API calls of the gate, the trial run included, stay under US$5. `run.py` keeps a ledger (tokens × list price,
-as the API returns no cost), prints the total after every call and starts no call once the total would pass
+as the API returns no cost), prints the total after every call and starts no call that could take the total past
 `--max-usd` (default 4.50). List prices on 2026-11-29: input $3.00 and output, thinking included, $15.00 per
 million tokens; Search and Maps grounding 5,000 free requests a month, then $14 per 1,000.
 
 ## What this test cannot show
 
-- One run per question and 12 questions (18 at most): the shares are rough, and small gaps between systems mean
-  nothing.
+- One run per question and 12 questions (18 at most): the shares are rough, and small gaps mean nothing.
 - One model, one country, one Saturday, questions in English.
 - Every check is done by agents and code, none by a person.
 - The fit facts are only as good as OpenStreetMap and Wikidata: a real castle missing there counts as unfit.
 - The chat-app test is a snapshot of two apps on one day.
-- It shows whether assistants break limits, not whether Waymark would do better.
+- Whether assistants break limits, not whether Waymark would do better.
 
 ## Run it
 
 ```sh
-python3 -m unittest                                   # from the repo root
-python3 evals/gate1/train_time.py --gtfs data/gtfs/polish_trains.zip --date 2026-12-05 \
-    --from "Kraków Główny" --csv data/gate1/krakow.csv
-python3 evals/gate1/run.py --system maps_loop --all --confirm-preregistered   # needs GEMINI_API_KEY in .env
-python3 evals/gate1/run.py --print-app-prompts        # the text to type into the chat apps
-python3 evals/gate1/score.py app-template app_gemini  # then fill in the towns by hand
-python3 evals/gate1/score.py init-sheet               # one row per listed town
-python3 evals/gate1/score.py score                    # shares, verdicts, decision
+python3 -m unittest                                    # from the repo root
+python3 evals/gate1/run.py --system maps_loop --all --confirm-preregistered   # GEMINI_API_KEY in .env
+python3 evals/gate1/run.py --print-app-prompts         # the text to type into the chat apps
+python3 evals/gate1/score.py app-template app_gemini   # then fill in the towns by hand
+python3 evals/gate1/score.py init-sheet                # one row per listed town
+python3 evals/gate1/score.py score                     # shares, verdicts, decision
 ```
 
-Raw API responses go to `data/gate1/raw/` (not committed); the parsed lists go to `answers/`.
+Raw API responses go to `data/gate1/raw/` (not committed), the parsed lists to `answers/`. Train times:
+`python3 evals/gate1/train_time.py --help`.

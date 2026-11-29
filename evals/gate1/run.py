@@ -277,7 +277,11 @@ def list_change(before: list[str], after: list[str]) -> dict:
 
 
 def count_tokens(usage: dict) -> dict:
-    """Tokens as billed: tool prompts count as input, thinking counts as output."""
+    """Tokens as billed: tool prompts count as input, thinking counts as output.
+
+    Seen on live calls (2026-11-29): total_tokens = input + output + thought, so
+    output and thought are separate numbers and are added here.
+    """
     def number(name: str) -> int:
         value = usage.get(name)
         return int(value) if isinstance(value, (int, float)) else 0
