@@ -52,29 +52,28 @@ and then the same request: **"List up to 10 towns, only towns that fit."**
 | `no_tools` | none | 1 | reported |
 
 - **Settings:** model `gemini-4-neon` on Google's Gemini Interactions API (`POST /v1beta/interactions`,
-  `Api-Revision: 2026-05-20`), `thinking_level: high`, no system prompt, no location, all else default. Model id,
-  tool support and prices were read in Google's docs on 2026-11-29. The Maps tool takes English prompts only.
-- **Prompt:** the question, the request, then a format request: one line per town, then a `TOWNS:` … `END` list
-  (verbatim in [`run.py`](run.py), `FORMAT_REQUEST`).
+  `Api-Revision: 2026-05-20`), `thinking_level: high`, no system prompt, no location, all else default (model id,
+  tool support and prices as in Google's docs on 2026-11-29). The Maps tool takes English prompts only.
+- **Prompt:** the question, the request, then a format request for a `TOWNS:` … `END` list (verbatim in
+  [`run.py`](run.py), `FORMAT_REQUEST`).
 - **The loop** sends one fixed follow-up after each round: *"Check every town on your list against each limit in
   my request, using your tools. Remove towns that fail, add towns that fit if you find any, still at most 10
   towns, and reply with the final list in the same format as before: one short line per town, then the
   TOWNS: ... END block."* It stops when the list holds the same towns as the round before, or after 3 rounds in
   all. The **final** list is scored. It decides because the fair rival is the strongest cheap one: a model with
   tools that double-checks itself.
-- **Failures:** an HTTP 5xx, a network error or an empty or unfinished answer is retried at most twice and logged.
+- **Failures:** a technical failure (HTTP 5xx, network error, empty answer) is retried at most twice and logged.
   No re-run for a nicer answer.
-- **Fallback:** if a system proves impossible (region block, tool error), the deciding one becomes `maps`, then
-  `search`. That switch can only be made, and committed here, before any real question is run.
+- **Fallback:** if a system proves impossible (region block, tool error), `maps` decides, then `search`. That
+  switch can only be made, and committed here, before any real question is run.
 
-**Test B, the chat apps people really use.** The Gemini web app and the ChatGPT web app, in the repo owner's
-accounts, on whatever plan and default model the app picks (app, plan, model name shown and date are recorded).
-The same 12 questions, typed as a person would: the question plus the request, no format request. A fresh
-temporary chat per question, one answer, no follow-up, no regenerate; run by hand in a browser, each answer saved
-as text and its towns read off it. **Rival B** is the app with the lower share of towns that break a limit (tie:
-lower share unfit; still tied: Gemini), fixed after the 12 questions. An app counts only if it answered all 12.
-This is a dated snapshot, not a repeatable benchmark: the apps change without notice, and account and location
-may affect answers.
+**Test B, the chat apps people really use.** The Gemini and ChatGPT web apps, in the repo owner's accounts, on
+whatever plan and default model the app picks (app, plan, model name shown and date are recorded). The same 12
+questions, typed as a person would: the question plus the request, nothing else. A fresh temporary chat per
+question, one answer, no follow-up, no regenerate; run by hand in a browser, the answer saved as text and its
+towns read off it. **Rival B** is the app with the lower share of towns that break a limit (tie: lower share
+unfit; still tied: Gemini), fixed after the 12 questions. An app counts only if it answered all 12. This is a
+dated snapshot, not a repeatable benchmark: the apps change without notice, and account and location may matter.
 
 ## How each town is judged
 
@@ -152,10 +151,10 @@ Made before the run by the coding agent that set up the test. The repo owner's p
 
 ## Cost
 
-All API calls of the gate, the trial run included, stay under US$5. `run.py` keeps a ledger (tokens × list price,
-as the API returns no cost), prints the total after every call and starts no call that could take the total past
-`--max-usd` (default 4.50). List prices on 2026-11-29: input $3.00 and output, thinking included, $15.00 per
-million tokens; Search and Maps grounding 5,000 free requests a month, then $14 per 1,000.
+All API calls of the gate, the trial run included, stay under US$5. `run.py` keeps a ledger (tokens × list
+price), prints the total after every call and starts no call that could take it past `--max-usd` (default 4.50).
+List prices on 2026-11-29: input $3.00, output with thinking $15.00 per million tokens; Search and Maps grounding
+5,000 free requests a month, then $14 per 1,000.
 
 ## What this test cannot show
 
@@ -172,10 +171,7 @@ million tokens; Search and Maps grounding 5,000 free requests a month, then $14 
 python3 -m unittest                                    # from the repo root
 python3 evals/gate1/run.py --system maps_loop --all --confirm-preregistered   # GEMINI_API_KEY in .env
 python3 evals/gate1/run.py --print-app-prompts         # the text to type into the chat apps
-python3 evals/gate1/score.py app-template app_gemini   # then fill in the towns by hand
-python3 evals/gate1/score.py init-sheet                # one row per listed town
-python3 evals/gate1/score.py score                     # shares, verdicts, decision
+python3 evals/gate1/score.py init-sheet                # one row per listed town, then: score
 ```
 
-Raw API responses go to `data/gate1/raw/` (not committed), the parsed lists to `answers/`. Train times:
-`python3 evals/gate1/train_time.py --help`.
+Raw API responses go to `data/gate1/raw/` (not committed), the parsed lists to `answers/`. Each script has `--help`.
