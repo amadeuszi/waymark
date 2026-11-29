@@ -233,29 +233,54 @@ def in_named_boundary(lat: float, lon: float, name: str) -> list[str]:
             for e in overpass(query).get("elements", [])]
 
 
-def fetch_json(url: str, cache_key: str) -> dict:
-    """GET a JSON document (Wikidata), cached under data/gate1/check/ like Overpass answers."""
+RATE_LIMIT_WAIT = 65.0  # WDQS has answered "1 req / min" during outages: wait past the minute
+MAX_WAIT = 600.0  # a Retry-After longer than this is capped, not obeyed blindly
+FETCH_TRIES = 6
+
+
+def retry_wait(error: urllib.error.HTTPError, attempt: int) -> float:
+    """Seconds to wait after a failed try: Retry-After (or >= 65 s) on 429, else 15, 30, 45 s ..."""
+    if error.code != 429:
+        return 15.0 * (attempt + 1)
+    header = (error.headers.get("Retry-After") if error.headers else None) or ""
+    try:
+        asked = float(header.strip())
+    except ValueError:
+        asked = 0.0  # missing, or an HTTP date: fall back to the minimum
+    return min(max(asked, RATE_LIMIT_WAIT), MAX_WAIT)
+
+
+def fetch_json(url: str, cache_key: str, opener=None, sleep=time.sleep) -> dict:
+    """GET a JSON document (Wikidata), cached under data/gate1/check/ like Overpass answers.
+
+    HTTP 429 waits out the rate limit (Retry-After, at least 65 s, at most 10 min), for at most
+    FETCH_TRIES tries; 5xx and network errors wait 15, 30, 45 s ...
+    """
+    opener = opener or urllib.request.urlopen
     CACHE_DIR.mkdir(parents=True, exist_ok=True)
     path = CACHE_DIR / ("wd-" + hashlib.sha256(cache_key.encode("utf-8")).hexdigest()[:24] + ".json")
     if path.exists():
         return json.loads(path.read_text(encoding="utf-8"))["answer"]
-    for attempt in range(4):
+    for attempt in range(FETCH_TRIES):
         request = urllib.request.Request(url, headers={"User-Agent": WIKIDATA_AGENT,
                                                        "Accept": "application/json"})
         try:
-            with urllib.request.urlopen(request, timeout=120) as response:
+            with opener(request, timeout=120) as response:
                 answer = json.loads(response.read().decode("utf-8"))
             break
         except urllib.error.HTTPError as error:
-            if error.code not in (429, 502, 503, 504) or attempt == 3:
+            if error.code not in (429, 502, 503, 504) or attempt == FETCH_TRIES - 1:
                 raise
+            wait = retry_wait(error, attempt)
         except (urllib.error.URLError, TimeoutError):
-            if attempt == 3:
+            if attempt == FETCH_TRIES - 1:
                 raise
-        time.sleep(15 * (attempt + 1))
+            wait = 15.0 * (attempt + 1)
+        print(f"  Wikidata: try {attempt + 1} failed, waiting {wait:.0f} s", file=sys.stderr, flush=True)
+        sleep(wait)
     path.write_text(json.dumps({"at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
                                 "url": url, "answer": answer}, ensure_ascii=False), encoding="utf-8")
-    time.sleep(1.0)
+    sleep(1.0)
     return answer
 
 

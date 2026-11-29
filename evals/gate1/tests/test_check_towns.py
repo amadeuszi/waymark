@@ -370,5 +370,70 @@ class FitRules(unittest.TestCase):
         self.assertEqual([(i["id"], i["lat"], i["lon"]) for i in items], [("Q1", 49.98, 20.05)])
 
 
+class RateLimit(unittest.TestCase):
+    """fetch_json waits out Wikidata's HTTP 429 instead of giving up after a few short waits."""
+
+    def setUp(self):
+        import tempfile
+        from pathlib import Path
+        self.tmp = tempfile.TemporaryDirectory()
+        self.original_dir = ct.CACHE_DIR
+        ct.CACHE_DIR = Path(self.tmp.name)
+
+    def tearDown(self):
+        ct.CACHE_DIR = self.original_dir
+        self.tmp.cleanup()
+
+    @staticmethod
+    def too_many(retry_after=None):
+        import email.message
+        import urllib.error
+        headers = email.message.Message()
+        if retry_after is not None:
+            headers["Retry-After"] = retry_after
+        return urllib.error.HTTPError("https://query.wikidata.org/sparql", 429, "Too Many Requests",
+                                      headers, None)
+
+    def opener(self, failures):
+        import io
+        calls = []
+
+        def fake(request, timeout):
+            calls.append(request.full_url)
+            if len(calls) <= len(failures):
+                raise failures[len(calls) - 1]
+            return io.BytesIO(b'{"ok": true}')
+        return fake, calls
+
+    def test_a_429_waits_at_least_65_seconds_then_succeeds(self):
+        waits = []
+        fake, calls = self.opener([self.too_many(), self.too_many("10")])
+        answer = ct.fetch_json("https://example.invalid/a", "key a", opener=fake, sleep=waits.append)
+        self.assertEqual(answer, {"ok": True})
+        self.assertEqual(len(calls), 3)
+        self.assertEqual(waits[:2], [65.0, 65.0])  # no header, then a header shorter than the minimum
+
+    def test_a_longer_retry_after_is_followed_but_capped(self):
+        waits = []
+        fake, _ = self.opener([self.too_many("120"), self.too_many("99999")])
+        ct.fetch_json("https://example.invalid/b", "key b", opener=fake, sleep=waits.append)
+        self.assertEqual(waits[:2], [120.0, ct.MAX_WAIT])
+
+    def test_the_tries_are_capped_and_the_last_429_is_raised(self):
+        import urllib.error
+        waits = []
+        fake, calls = self.opener([self.too_many() for _ in range(ct.FETCH_TRIES)])
+        with self.assertRaises(urllib.error.HTTPError):
+            ct.fetch_json("https://example.invalid/c", "key c", opener=fake, sleep=waits.append)
+        self.assertEqual(len(calls), ct.FETCH_TRIES)
+        self.assertEqual(len(waits), ct.FETCH_TRIES - 1)
+
+    def test_the_answer_is_cached_and_not_fetched_again(self):
+        fake, calls = self.opener([])
+        ct.fetch_json("https://example.invalid/d", "key d", opener=fake, sleep=lambda s: None)
+        ct.fetch_json("https://example.invalid/d", "key d", opener=fake, sleep=lambda s: None)
+        self.assertEqual(len(calls), 1)
+
+
 if __name__ == "__main__":
     unittest.main()
