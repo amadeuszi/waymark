@@ -193,11 +193,11 @@ def call_api(body: dict, key: str, timeout: float = TIMEOUT_SECONDS) -> dict:
 def extract(response: dict | None) -> dict:
     """Pull the answer text, the citations and the tool calls out of an interaction.
 
-    Shapes seen on live calls (2026-11-29): a `google_search_call` step holds
-    `arguments.queries` (a list), then a `google_search_result` step follows; the
-    answer is a `model_output` step whose text blocks carry `url_citation`
-    annotations. Maps steps were not seen yet (the model did not call the tool), so
-    any `<tool>_call` step is counted, with `queries` (a list) or `query` (one string).
+    Shapes seen on live calls (2026-11-29): a `google_search_call` or `google_maps_call`
+    step holds `arguments.queries` (a list), then a `google_search_result` or
+    `google_maps_result` step follows; the answer is a `model_output` step whose text
+    blocks carry `url_citation` (Search) or `place_citation` (Maps) annotations. Any
+    `<tool>_call` step is counted, with `queries` (a list) or `query` (one string).
     """
     response = response or {}
     texts: list[str] = []

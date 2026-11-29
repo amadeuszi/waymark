@@ -227,6 +227,7 @@ class Reading(unittest.TestCase):
 
 
 FIXTURE = Path(__file__).parent / "fixtures" / "maps_then_search.json"
+MAPS_FIXTURE = Path(__file__).parent / "fixtures" / "maps_only.json"
 
 
 class LiveShapes(RunnerCase):
@@ -296,8 +297,30 @@ class LiveShapes(RunnerCase):
         self.assertEqual(entry["rounds"][1]["grounded_queries"], {"google_search": 11})
         self.assertEqual(entry["rounds"][0]["tool_calls"], {})
 
+    def test_a_live_maps_round(self):
+        live = json.loads(MAPS_FIXTURE.read_text(encoding="utf-8"))
+        self.assertEqual(live["request"]["tools"], [{"type": "google_maps"}])
+        found = run.extract(live["response"])
+        self.assertEqual(found["step_types"],
+                         ["google_maps_call", "google_maps_result"] * 3 + ["thought", "model_output"])
+        self.assertEqual(found["tool_calls"], {"google_maps": 3})
+        self.assertEqual(len(found["tool_queries"]["google_maps"]), 3)
+        self.assertEqual(found["maps_sources"],
+                         [{"name": f"Café {i}", "url": f"https://maps.google.com/?cid=CITED{i}"}
+                          for i in (1, 2, 3, 4)])
+        self.assertEqual(found["web_sources"], [])
+        self.assertEqual(run.count_grounded_queries(found["usage"], found["tool_queries"],
+                                                    found["tool_calls"]),
+                         ({"google_maps": 3}, "usage.grounding_tool_count"))
+        usage = live["response"]["usage"]
+        tokens = run.count_tokens(usage)
+        self.assertEqual(tokens["input"] + tokens["output"], usage["total_tokens"])
+        self.assertEqual(tokens, {"input": 693, "output": 1668, "of_which_thinking": 1422,
+                                  "of_which_tool_use": 0, "cached": 0})
+        self.assertAlmostEqual(run.price(tokens, 3, 0)["cost_usd"], 0.027099, places=6)
+
     def test_a_maps_call_with_one_query_string_is_counted(self):
-        # Maps steps were not seen live yet: a call is counted whatever its arguments.
+        # Live Maps calls list `arguments.queries`; a call is counted whatever its arguments.
         found = run.extract({"steps": [
             {"type": "google_maps_call", "arguments": {"query": "castle in Kolín"}},
             {"type": "google_maps_call", "arguments": {}},
