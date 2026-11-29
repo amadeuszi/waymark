@@ -4,6 +4,15 @@
 Once this file is pushed, the questions, the readings of the limits, the systems and the rule do not change. A
 mistake found later is reported in `RESULTS.md` as a deviation, never fixed silently.
 
+This file is the short entry point. The details:
+
+| Document | What it holds |
+|---|---|
+| [`BASELINES.md`](BASELINES.md) | what a baseline is, and every system in the test: model, tools, how it runs, why it is here |
+| [`METHOD.md`](METHOD.md) | questions, limit checks, prompts, scoring, thresholds, threats to validity, how to reproduce |
+| [`RUN-LOG.md`](RUN-LOG.md) | a dated log of every design step, trial call and cost, then the runs |
+| `RESULTS.md` | the results, written after the run |
+
 ## The question
 
 Waymark's pitch: an AI assistant suggests towns that break your limits ("within 2 hours by train", "no car");
@@ -73,8 +82,11 @@ and then the same request: **"List up to 10 towns, only towns that fit."**
   tools that double-checks itself.
 - **Failures:** a technical failure (HTTP 5xx, network error, empty answer) is retried at most twice and logged.
   No re-run for a nicer answer.
-- **Fallback:** if a system proves impossible (region block, tool error), `maps` decides, then `search`. That
-  switch can only be made, and committed here, before any real question is run.
+- **Fallback:** had chaining a Maps round to a Search round failed, Maps would be offered in every round; had
+  Maps given nothing usable, Search in every round. Both trial calls passed (2026-11-29: the chain worked, and a
+  Maps-only round called Maps and returned place citations), so **round 1 Maps, check rounds Search** is what
+  runs. `search` and `no_tools` are not run either way. A switch can only be made, and committed here, before any
+  real question is run.
 
 **Test B, the chat apps people really use.** The Gemini and ChatGPT web apps, in the repo owner's accounts, on
 whatever plan and default model the app picks (app, plan, model name shown and date are recorded). The same 12
