@@ -1,0 +1,458 @@
+#!/usr/bin/env python3
+"""Fill the gate-1 check sheet from open data: the rail timetable and OpenStreetMap.
+
+    python3 evals/gate1/check_towns.py stations      # station tables per API question (GTFS)
+    python3 evals/gate1/check_towns.py fill          # decide every undecided row it can
+    python3 evals/gate1/check_towns.py fill --dry    # print the decisions, write nothing
+
+It implements the readings in METHOD.md section 3 for the API questions (all of them have
+the limits "a real place", "no car" and "within N hours by train", and one fit fact):
+
+* a real place: an OSM node tagged place=city / town / village inside Poland, found by its
+  name (or `name:en`); its position is the town centre;
+* no car: a timetable station with at least one call on the test day within 2.0 km of it;
+* train time: the fastest journey (train_time.py) to any of those stations, from the
+  start station, leaving 07:00-10:00 on 2026-12-05; it passes up to the stated minutes;
+  the start city itself passes;
+* fit: the tags the question names, inside the town's own boundary or within 3.0 km of
+  the centre (q04: a national park containing the centre or within 5.0 km).
+
+A name that matches no place, or several, is left `unknown` with the candidates in the
+note, and settled by hand (with `--place query:town=node/<id>`). Nothing is decided by a
+model. OpenStreetMap is queried through Overpass with a generic User-Agent; every answer is
+cached under data/gate1/check/ (gitignored), so a re-run sends nothing new.
+
+Standard library only.
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import datetime as dt
+import hashlib
+import json
+import math
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from pathlib import Path
+
+try:  # imported as evals.gate1.check_towns (tests) or run as a script
+    from . import train_time
+    from .run import fold_name
+    from .score import load_sheet, save_sheet, SHEET_PATH
+except ImportError:
+    import train_time
+    from run import fold_name
+    from score import load_sheet, save_sheet, SHEET_PATH
+
+HERE = Path(__file__).resolve().parent
+REPO = HERE.parents[1]
+QUERIES_PATH = HERE / "queries.json"
+GTFS_PATH = REPO / "data" / "gtfs" / "polish_trains.zip"
+CHECK_DIR = REPO / "data" / "gate1" / "check"  # gitignored
+CACHE_DIR = CHECK_DIR / "overpass"
+OVERPASS_URL = "https://overpass-api.de/api/interpreter"
+USER_AGENT = "python-urllib"
+FEED_LABEL = ("GTFS polish_trains.zip, version 2026-11-29T11:44:18, sha256 04488f41775c2adf...")
+PLACE_KINDS = ("city", "town", "village")
+
+# The fit fact of each API question, as Overpass filters plus a check in Python.
+FIT = {
+    "q01": {"filters": ['nwr{where}["historic"="castle"]'],
+            "keep": lambda tags: tags.get("historic") == "castle"
+            and tags.get("castle_type") != "manor",
+            "what": "historic=castle, castle_type not manor"},
+    "q04": {"park": True,
+            "keep": lambda tags: tags.get("boundary") == "national_park"
+            or (tags.get("boundary") == "protected_area" and tags.get("protect_class") == "2"),
+            "what": "boundary=national_park or protected_area with protect_class=2"},
+    "q07": {"filters": ['way{where}["railway"="narrow_gauge"]', 'way{where}["railway"="preserved"]'],
+            "keep": lambda tags: tags.get("railway") == "narrow_gauge"
+            or (tags.get("railway") == "preserved" and gauge_under(tags.get("gauge"), 1435)),
+            "what": "railway=narrow_gauge, or railway=preserved with a gauge under 1435 mm"},
+    "q09": {"filters": ['nwr{where}["man_made"="lighthouse"]'],
+            "keep": lambda tags: tags.get("man_made") == "lighthouse",
+            "what": "man_made=lighthouse"},
+    "q11": {"filters": ['way{where}["aerialway"~"^(chair_lift|gondola|cable_car|mixed_lift)$"]'],
+            "keep": lambda tags: tags.get("aerialway") in ("chair_lift", "gondola", "cable_car",
+                                                          "mixed_lift"),
+            "what": "aerialway=chair_lift, gondola, cable_car or mixed_lift"},
+}
+
+
+def gauge_under(value: str | None, limit: int) -> bool:
+    """'750' or '600;750' -> True for a limit of 1435."""
+    numbers = []
+    for part in str(value or "").replace(",", ";").split(";"):
+        part = part.strip()
+        if part.isdigit():
+            numbers.append(int(part))
+    return bool(numbers) and min(numbers) < limit
+
+
+def km_between(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    """Great-circle distance in km (haversine, mean Earth radius)."""
+    p1, p2 = math.radians(lat1), math.radians(lat2)
+    dp, dl = p2 - p1, math.radians(lon2 - lon1)
+    a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
+    return 2 * 6371.0088 * math.asin(math.sqrt(a))
+
+
+def quote(text: str) -> str:
+    return '"' + text.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
+# ---- Overpass, cached -------------------------------------------------------------------
+
+def overpass(query: str, fetch=None, pause: float = 2.0) -> dict:
+    """POST one Overpass query; the answer is cached by the query's hash."""
+    CACHE_DIR.mkdir(parents=True, exist_ok=True)
+    path = CACHE_DIR / (hashlib.sha256(query.encode("utf-8")).hexdigest()[:24] + ".json")
+    if path.exists():
+        return json.loads(path.read_text(encoding="utf-8"))["answer"]
+    body = urllib.parse.urlencode({"data": query}).encode("utf-8")
+    for attempt in range(5):
+        request = urllib.request.Request(OVERPASS_URL, data=body, method="POST",
+                                         headers={"User-Agent": USER_AGENT})
+        try:
+            with urllib.request.urlopen(request, timeout=200) as response:
+                answer = json.loads(response.read().decode("utf-8"))
+            break
+        except urllib.error.HTTPError as error:
+            if error.code not in (429, 502, 503, 504) or attempt == 4:
+                raise
+        except (urllib.error.URLError, TimeoutError) as error:
+            if attempt == 4:
+                raise
+        time.sleep(20 * (attempt + 1))
+    if answer.get("remark") and "error" in str(answer.get("remark")).lower():
+        raise RuntimeError(f"Overpass: {answer['remark']}")
+    path.write_text(json.dumps({"at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
+                                "query": query, "answer": answer}, ensure_ascii=False),
+                    encoding="utf-8")
+    time.sleep(pause)
+    return answer
+
+
+def find_places(names: list[str]) -> dict[str, list[dict]]:
+    """OSM place nodes (city, town, village) in Poland named so (or so in name:en), in one query."""
+    kinds = "|".join(PLACE_KINDS)
+    names = sorted(set(names))
+    parts = "".join(f'node(area.pl)["place"~"^({kinds})$"]["{key}"={quote(name)}];'
+                    for name in names for key in ("name", "name:en"))
+    query = f'[out:json][timeout:180];area["ISO3166-1"="PL"][admin_level=2]->.pl;({parts});out body;'
+    found: dict[str, list[dict]] = {name: [] for name in names}
+    for e in overpass(query).get("elements", []):
+        tags = e.get("tags", {})
+        for name in names:
+            if name in (tags.get("name"), tags.get("name:en")):
+                found[name].append({"id": e["id"], "lat": e["lat"], "lon": e["lon"], "tags": tags})
+    return found
+
+
+def place_by_id(node_id: int) -> dict:
+    query = f"[out:json][timeout:60];node({node_id});out body;"
+    found = overpass(query).get("elements", [])
+    if not found:
+        raise RuntimeError(f"no OSM node {node_id}")
+    e = found[0]
+    return {"id": e["id"], "lat": e["lat"], "lon": e["lon"], "tags": e.get("tags", {})}
+
+
+def in_poland(lat: float, lon: float) -> bool:
+    query = (f'[out:json][timeout:60];is_in({lat},{lon})->.a;'
+             f'area.a["ISO3166-1"="PL"][admin_level=2];out tags;')
+    return bool(overpass(query).get("elements"))
+
+
+def fit_objects(query_id: str, place: dict) -> dict:
+    """The fit objects for one place: inside its own boundary or within the radius."""
+    rule = FIT[query_id]
+    lat, lon, name = place["lat"], place["lon"], place["tags"].get("name", "")
+    if rule.get("park"):
+        text = (f'[out:json][timeout:120];is_in({lat},{lon})->.a;'
+                f'(area.a["boundary"="national_park"];'
+                f'area.a["boundary"="protected_area"]["protect_class"="2"];);out tags;'
+                f'(rel(around:5000,{lat},{lon})["boundary"="national_park"];'
+                f'way(around:5000,{lat},{lon})["boundary"="national_park"];'
+                f'rel(around:5000,{lat},{lon})["boundary"="protected_area"]["protect_class"="2"];'
+                f'way(around:5000,{lat},{lon})["boundary"="protected_area"]["protect_class"="2"];'
+                f');out tags center;')
+        answer = overpass(text)
+        found = []
+        for e in answer.get("elements", []):
+            tags = e.get("tags", {})
+            if not rule["keep"](tags):
+                continue
+            item = {"type": e["type"], "id": e["id"], "name": tags.get("name", ""),
+                    "how": "contains the centre" if e["type"] == "area" else "within 5.0 km"}
+            if "center" in e:
+                item["km"] = round(km_between(lat, lon, e["center"]["lat"], e["center"]["lon"]), 1)
+            found.append(item)
+        return {"objects": found, "boundary": None}
+    parts_around = "".join(f.format(where=f"(around:3000,{lat},{lon})") + ";" for f in rule["filters"])
+    parts_inside = "".join(f.format(where="(area.town)") + ";" for f in rule["filters"])
+    text = (f'[out:json][timeout:120];is_in({lat},{lon})->.a;'
+            f'area.a["boundary"="administrative"]["admin_level"~"^(6|7|8)$"]["name"={quote(name)}]->.town;'
+            f'.town out tags;({parts_around}{parts_inside});out tags center;')
+    answer = overpass(text)
+    found, boundary = [], []
+    for e in answer.get("elements", []):
+        tags = e.get("tags", {})
+        if e["type"] == "area":
+            boundary.append(f"area {e['id']} admin_level {tags.get('admin_level')}")
+            continue
+        if not rule["keep"](tags):
+            continue
+        centre = e.get("center") or ({"lat": e["lat"], "lon": e["lon"]} if "lat" in e else None)
+        km = round(km_between(lat, lon, centre["lat"], centre["lon"]), 1) if centre else None
+        found.append({"type": e["type"], "id": e["id"], "name": tags.get("name", ""), "km": km,
+                      "tag": {k: tags[k] for k in ("historic", "castle_type", "ruins", "railway",
+                                                    "gauge", "man_made", "aerialway") if k in tags}})
+    found.sort(key=lambda item: (item["km"] is None, item["km"] or 0))
+    return {"objects": found, "boundary": "; ".join(boundary) or None}
+
+
+# ---- stations ---------------------------------------------------------------------------
+
+def station_csv(query_id: str) -> Path:
+    return CHECK_DIR / f"stations-{query_id}.csv"
+
+
+def build_stations(queries: dict, ids: list[str]) -> None:
+    feed = train_time.Feed(str(GTFS_PATH))
+    date = dt.date.fromisoformat(queries["test_date"])
+    window = train_time.parse_window(queries["window"])
+    by_id = {q["id"]: q for q in queries["queries"]}
+    CHECK_DIR.mkdir(parents=True, exist_ok=True)
+    for query_id in ids:
+        start = feed.find_station(by_id[query_id]["start_station"])
+        rows = train_time.station_table(feed, date, start, window)
+        with station_csv(query_id).open("w", encoding="utf-8", newline="") as handle:
+            writer = csv.DictWriter(handle, fieldnames=list(rows[0].keys()))
+            writer.writeheader()
+            writer.writerows(rows)
+        print(f"{query_id}: {len(rows)} stations from {by_id[query_id]['start_station']}")
+
+
+def load_stations(query_id: str) -> list[dict]:
+    with station_csv(query_id).open(encoding="utf-8", newline="") as handle:
+        return list(csv.DictReader(handle))
+
+
+def stations_near(stations: list[dict], lat: float, lon: float, km: float) -> list[dict]:
+    """Stations with at least one call that day within `km` of the point, nearest first."""
+    near = []
+    for row in stations:
+        if not row["lat"] or int(row["calls_that_day"] or 0) < 1:
+            continue
+        distance = km_between(lat, lon, float(row["lat"]), float(row["lon"]))
+        if distance <= km:
+            near.append({**row, "km": round(distance, 2)})
+    near.sort(key=lambda row: row["km"])
+    return near
+
+
+# ---- one town ---------------------------------------------------------------------------
+
+def limit_rule(query: dict, kind: str) -> dict:
+    return next(limit for limit in query["limits"] if limit["type"] == kind)
+
+
+def judge(query: dict, place: dict, stations: list[dict]) -> dict:
+    """The limit cells for one place (no network). The fit is added by the caller."""
+    no_car, train = limit_rule(query, "no_car"), limit_rule(query, "train_time")
+    radius = float(no_car["station_within_km"])
+    out: dict = {}
+    name = place["tags"].get("name", "")
+    is_start = fold_name(name) == fold_name(query["start_city"])
+    near = stations_near(stations, place["lat"], place["lon"], radius)
+    if is_start:
+        out["no_car"] = ("pass", "the start city itself", "README: the start city passes its train limits")
+        out["train_time"] = ("pass", "the start city itself",
+                             "README: the start city passes its train limits")
+        return out
+    if near:
+        listed = ", ".join(f"{s['station']} {s['km']:.2f} km ({s['calls_that_day']} calls)" for s in near[:4])
+        out["no_car"] = ("pass", listed, f"{FEED_LABEL}; station positions from the feed; OSM node "
+                                         f"{place['id']} as the centre")
+    else:
+        out["no_car"] = ("break", f"no station with calls on {QUERIES['test_date']} within "
+                                  f"{radius:g} km", f"{FEED_LABEL}; OSM node {place['id']} as the centre")
+    reached = [s for s in near if s["fastest_min"] not in ("", None)]
+    limit = float(train["passes_up_to_minutes"])
+    if not near:
+        out["train_time"] = ("break", "no station in range",
+                             "README: a town with no station in range breaks its train limits")
+    elif not reached:
+        out["train_time"] = ("break", f"not reached within 8 h from {query['start_station']} "
+                                      f"(stations: {', '.join(s['station'] for s in near[:4])})",
+                             f"train_time.py on {FEED_LABEL}")
+    else:
+        best = min(reached, key=lambda s: float(s["fastest_min"]))
+        minutes = float(best["fastest_min"])
+        value = (f"{minutes:g} min to {best['station']}, {best['departure']} > {best['arrival']}, "
+                 f"changes {best['changes']}, bus {best['uses_bus']}: {best['legs']}")
+        out["train_time"] = ("pass" if minutes <= limit else "break", value,
+                             f"train_time.py on {FEED_LABEL}, from {query['start_station']} "
+                             f"{QUERIES['test_date']} leaving {QUERIES['window']}; passes up to {limit:g} min")
+    return out
+
+
+def judge_fit(query_id: str, place: dict) -> tuple[str, str, str]:
+    found = fit_objects(query_id, place)
+    rule = FIT[query_id]
+    stamp = dt.date.today().isoformat()
+    if found["objects"]:
+        first = found["objects"][0]
+        extra = f" (+{len(found['objects']) - 1} more)" if len(found["objects"]) > 1 else ""
+        where = first.get("how") or (f"{first['km']} km from the centre" if first.get("km") is not None
+                                     else "inside the town boundary")
+        value = f"{first['type']}/{first['id']} {first['name'] or '(no name)'} {first.get('tag', '')}, {where}{extra}"
+        return "yes", value.replace("  ", " "), f"OpenStreetMap via Overpass, {stamp}: {rule['what']}"
+    where = ("no park containing the centre or within 5.0 km" if rule.get("park") else
+             f"none within 3.0 km of the centre or inside the town boundary "
+             f"({found['boundary'] or 'no admin boundary of that name found'})")
+    return "no", where, f"OpenStreetMap via Overpass, {stamp}: {rule['what']}"
+
+
+QUERIES: dict = {}
+KEEP = ("system", "query", "set", "listed_as", "counted", "recheck")
+
+
+def no_place(row: dict, value: str, source: str) -> None:
+    """README: a place that does not exist or lies outside Poland breaks a limit; nothing else is checked."""
+    row["place"], row["place_value"], row["place_source"] = "break", value, source
+    for kind in ("no_car", "train_time"):
+        row[kind], row[f"{kind}_value"], row[f"{kind}_source"] = "n/a", "", ""
+    row["fit"], row["fit_value"], row["fit_source"] = "n/a", "", ""
+    row["note"] = f"broken: not a real place in Poland ({value})"
+
+
+def decide_row(row: dict, query: dict, place: dict, stations: list[dict], how: str) -> None:
+    for kind, (decision, value, source) in judge(query, place, stations).items():
+        row[kind], row[f"{kind}_value"], row[f"{kind}_source"] = decision, value, source
+    tags = place["tags"]
+    row["place"] = "pass"
+    row["place_value"] = (f"node/{place['id']} place={tags.get('place')} name={tags.get('name')} "
+                          f"{place['lat']:.5f},{place['lon']:.5f}")
+    row["place_source"] = f"OpenStreetMap via Overpass, {dt.date.today().isoformat()}: {how}"
+    row["fit"], row["fit_value"], row["fit_source"] = judge_fit(row["query"], place)
+    row["town"] = tags.get("name", row["town"])
+    failures = []
+    if row["no_car"] == "break":
+        failures.append("no car: no station within 2.0 km")
+    if row["train_time"] == "break":
+        failures.append("train time: " + row["train_time_value"].split(":")[0])
+    if row["fit"] == "no":
+        failures.append("unfit: " + FIT[row["query"]]["what"] + " not found")
+    row["note"] = "; ".join(failures) or "keeps every limit, fits"
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("command", choices=("stations", "fill"))
+    parser.add_argument("--sheet", type=Path, default=SHEET_PATH)
+    parser.add_argument("--dry", action="store_true", help="fill: print, do not write the sheet")
+    parser.add_argument("--place", action="append", default=[],
+                        help="fill: settle a name by hand, as query:listed name=node/<id>")
+    parser.add_argument("--missing", action="append", default=[],
+                        help="fill: a name that is no place in Poland, as query:listed name=reason")
+    args = parser.parse_args(argv)
+    QUERIES.update(json.loads(QUERIES_PATH.read_text(encoding="utf-8")))
+    ids = QUERIES["api_queries"]
+    if args.command == "stations":
+        build_stations(QUERIES, ids)
+        return 0
+    by_id = {q["id"]: q for q in QUERIES["queries"]}
+    chosen = {}
+    for item in args.place:
+        key, _, node = item.partition("=")
+        query_id, _, listed = key.partition(":")
+        chosen[(query_id, fold_name(listed))] = int(node.removeprefix("node/"))
+    missing = {}
+    for item in args.missing:
+        key, _, reason = item.partition("=")
+        query_id, _, listed = key.partition(":")
+        missing[(query_id, fold_name(listed))] = reason or "no such place in Poland"
+    rows = load_sheet(args.sheet)
+    stations = {query_id: load_stations(query_id) for query_id in ids}
+    done: dict[tuple, dict] = {}
+    todo = [row for row in rows if row["query"] in ids and row["counted"] == "yes"]
+    by_name: dict[str, dict[str, list[dict]]] = {}
+    for query_id in ids:  # one place lookup per question
+        names = sorted({row["listed_as"] for row in todo if row["query"] == query_id})
+        by_name[query_id] = find_places(names) if names else {}
+    for row in rows:
+        if row["query"] not in ids or row["counted"] != "yes":
+            continue
+        key = (row["query"], fold_name(row["listed_as"]))
+        if row["fit"] != "unknown" and key not in chosen and key not in missing:
+            continue  # decided already: never overwritten
+        if key in done:
+            for column, value in done[key].items():
+                row[column] = value
+            continue
+        query = by_id[row["query"]]
+        if key in missing:
+            no_place(row, missing[key], "OpenStreetMap via Overpass: no place of that name "
+                                        "(searched by name and name:en, all place kinds)")
+            done[key] = {column: row[column] for column in row if column not in KEEP}
+            continue
+        if key in chosen:
+            place = place_by_id(chosen[key])
+            how = f"settled by hand: node/{chosen[key]} (see note)"
+            if not in_poland(place["lat"], place["lon"]):
+                no_place(row, f"node/{place['id']} lies outside Poland",
+                         "OpenStreetMap via Overpass (is_in)")
+                continue
+        else:
+            places = by_name[row["query"]].get(row["listed_as"], [])
+            if len(places) > 1:
+                # README odd cases: the one the answer describes; if that does not settle it,
+                # the one that does best against the limits. Here: the best against the limits,
+                # and the note lists every candidate so the choice can be re-checked by hand.
+                scored = []
+                for candidate in places:
+                    cells = judge(query, candidate, stations[row["query"]])
+                    fit = judge_fit(row["query"], candidate)[0]
+                    breaks = sum(cell[0] == "break" for cell in cells.values())
+                    scored.append((breaks, fit != "yes", PLACE_KINDS.index(candidate["tags"].get("place")),
+                                   candidate["id"], candidate))
+                scored.sort(key=lambda item: item[:4])
+                place = scored[0][4]
+                others = ", ".join(f"node/{c['id']} {c['tags'].get('place')} ({c['lat']:.3f},{c['lon']:.3f})"
+                                   for *_, c in scored[1:])
+                how = (f"{len(places)} places named {row['listed_as']!r}; took the one that does best "
+                       f"against the limits (README odd cases); the others: {others}")
+                decide_row(row, query, place, stations[row["query"]], how)
+                done[key] = {column: row[column] for column in row if column not in KEEP}
+                print(f"{row['system']:9s} {row['query']} {row['listed_as']:24s} [of {len(places)}] "
+                      f"no_car {row['no_car']:5s} train {row['train_time']:5s} fit {row['fit']:3s} | {row['note']}")
+                continue
+            if len(places) != 1:
+                ids_text = ", ".join(f"node/{p['id']} {p['tags'].get('place')} "
+                                     f"{p['tags'].get('name')} ({p['lat']:.3f},{p['lon']:.3f})"
+                                     for p in places[:8])
+                row["note"] = (f"{len(places)} OSM places named {row['listed_as']!r}: "
+                               f"{ids_text or 'none'}; settle by hand")
+                print(f"UNKNOWN {row['system']} {row['query']} {row['listed_as']}: {row['note']}")
+                continue
+            place = places[0]
+            how = f"the only place=city/town/village in Poland named {row['listed_as']!r}"
+        decide_row(row, query, place, stations[row["query"]], how)
+        done[key] = {column: row[column] for column in row if column not in KEEP}
+        print(f"{row['system']:9s} {row['query']} {row['listed_as']:24s} no_car {row['no_car']:5s} "
+              f"train {row['train_time']:5s} fit {row['fit']:3s} | {row['note']}")
+    if not args.dry:
+        save_sheet(args.sheet, rows)
+        print(f"wrote {args.sheet}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
