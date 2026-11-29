@@ -5,8 +5,9 @@ Unlike the pre-registration ([`README.md`](README.md), [`BASELINES.md`](BASELINE
 this file is kept up to date during the run. Times of API calls are UTC, from the spend ledger
 (`data/gate1/ledger.jsonl`, not committed); design steps are listed in the order they happened.
 
-**Spend so far:** $0.5862 at list price over 6 ledger calls, all trial calls, no real question
-($1.3002 if no grounded query were free). Budget for the whole gate: under US$5.
+**Spend so far:** $3.1433 at list price over 14 ledger calls: $0.5862 of trial calls and $2.5571 of test A
+($7.1753 if no grounded query were free). Budget for the whole gate: under US$5. Test A was stopped by the
+Google project's spend cap (deviation D1).
 
 ## 2026-11-29: design
 
@@ -97,21 +98,31 @@ What the trials settled:
 
 | Item | Value |
 |---|---|
-| Commit pushed | *to be filled in* |
-| Pushed at (UTC) | *to be filled in* |
+| Commit pushed | `f52ec6e` (recorded as `preregistration_commit` in `answers/maps_loop.json` and `answers/maps.json`) |
+| Pushed at (UTC) | 2026-11-29 16:52:58 (the local record of the push) |
 | Branch | `gate-1` |
 
 ## Runs
 
 ### Test A: `maps_loop` (API)
 
-| Question | Started (UTC) | Rounds | Stop reason | Tool calls per round | Towns (final) | Tokens in / out | Cost | Notes |
+Run on 2026-11-29 with `python3 evals/gate1/run.py --all --confirm-preregistered`, from commit `f52ec6e`,
+thinking `high`. Every call answered on its first try (no retries). Tool calls per round: round 1 offered
+Google Maps, rounds 2 and 3 Google Search; the model called the offered tool in every round. Numbers in
+brackets are the grounded queries those calls sent. Tokens out include thinking.
+
+| Question | Started (UTC) | Rounds | Stop reason | Tool calls per round | Towns (round 1 → final) | Tokens in / out | Cost | Notes |
 |---|---|---|---|---|---|---|---|---|
-| q01 | | | | | | | | |
-| q04 | | | | | | | | |
-| q07 | | | | | | | | |
-| q09 | | | | | | | | |
-| q11 | | | | | | | | |
+| q01 | 16:54:39 | 3 | same list as the round before | Maps 18 (18) · Search 14 (56) · Search 13 (51) | 10 → 10 | 84,214 / 59,364 | $1.1431 | round 2 removed Wieliczka and Oświęcim, added Bielsko-Biała and Kędzierzyn-Koźle; round 3 kept the list (order changed). Calls took 166, 273 and 159 s |
+| q04 | 17:04:37 | 3 | same list as the round before | Maps 24 (24) · Search 8 (32) · Search 9 (36) | 8 → 8 | 92,722 / 56,413 | $1.1244 | round 2 removed Kudowa-Zdrój, added Luboń; round 3 kept the list. Calls took 194, 197 and 207 s |
+| q07 | 17:14:35 | 1 of up to 3 | **stopped by the Google spend cap** | Maps 20 (20) · round 2 refused | 3 → none | 835 / 19,144 | $0.2897 | round 1 (195 s) listed Środa Wielkopolska, Gniezno, Pleszew. Round 2 got HTTP 429 at 17:17:50, see the deviations. Unfinished: not scored |
+| q09 | not run | | | | | | | the run had stopped |
+| q11 | not run | | | | | | | the run had stopped |
+
+The HTTP 429 body: *"Your project is temporarily rate-limited to prevent exceeding its monthly spending cap.
+Please raise your project spend cap or wait before retrying."* (code `too_many_requests`). `run.py` treats any
+4xx as a hard stop: no retry. As pre-registered, the cap was not raised and the call was not retried.
+Raw responses: `data/gate1/raw/maps_loop/` (not committed); stdout of the run: `data/gate1/run-test-a.log`.
 
 ### Test B: chat apps
 
@@ -124,11 +135,16 @@ Reserve round (only for rival B, only after "between"): *not yet known*.
 
 ### Deviations
 
-*None so far.* Every departure from the pre-registration is listed here and in `RESULTS.md`, with the reason.
+Every departure from the pre-registration is listed here and in `RESULTS.md`, with the reason.
+
+| # | Date (UTC) | Deviation | Why | Effect on the result |
+|---|---|---|---|---|
+| D1 | 2026-11-29 17:17:50 | **Test A ended early: 2 of its 5 questions finished** (q01, q04). q07 stopped after round 1; q09 and q11 were not run | the Google project's own monthly spend cap (PLN 20) refused q07 round 2 with HTTP 429. The pre-registered response to a cap is to stop: no retry, no higher cap | rival A's shares rest on 18 towns from 2 questions (start cities Kraków and Wrocław), not about 45 from 5; they are rougher than planned. No question was swapped for another. q07's round-1 list is checked separately in `check-sheet-unfinished.csv` and counted for neither `maps` nor `maps_loop` (an unfinished conversation has no final list, and `run.py` writes the `maps` entry only when the conversation ends) |
+| D2 | 2026-11-29 | The Google cap fired while the ledger stood at **$3.1433**, below the script's own $4.50 stop | not known. PLN 20 is about US$5. Either Google bills more than the ledger books (at list price the ledger counts the first 5,000 grounded queries of the month as free; with none free it would be $7.1753), or the connectivity calls made before the ledger existed count too, or Google stops ahead of its cap | the ledger's US$ figures may be lower than Google's bill; the token counts come from the API and are not affected. Not verified against the billing console |
 
 ### Spend
 
 | After | Ledger total (list price) | If no grounded query were free |
 |---|---|---|
 | trial calls (2026-11-29) | $0.5862 | $1.3002 |
-| test A | | |
+| test A (2026-11-29, stopped by the Google cap) | $3.1433 (test A alone: $2.5571 over 8 calls, one of them the refused call at $0) | $7.1753 |
