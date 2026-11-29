@@ -167,6 +167,24 @@ planner (PKP PLK's Portal Pasażera); it was used because it shows every operato
 
 Reserve round (only for rival B, only after "between"): *not yet known*.
 
+### Test B: checking the towns
+
+**Threat to validity, not a rule change (2026-11-29).** The check code for q02, q03, q05, q06, q08, q10 and
+q12 (their fit tags in `check_towns.py`, the region and population cells, the direct-train cell, and the
+station table each question borrows from the API question with the same start station) was written on
+2026-11-29 **after the chat-app answers were collected**. It implements METHOD's frozen rules and changes none
+of them: the tags, radii, limits, tolerances and the reading of every limit are the pre-registered ones. The
+risk is that code written with the answers on disk could lean, even unknowingly, toward them; to limit it, the
+code was written and unit-tested against made-up places, and no ChatGPT row was run through it before it was
+committed (`c58df46`, then the HTTP 429 wait in `c7db727`).
+
+**Procedure: `--answers-dir` (2026-11-29).** The Gemini app answered only 7 of 12 questions (D3), so its rows
+must not enter the sheet yet. `score.py init-sheet` and `score.py score` read every answers file in
+`answers/`, Gemini included, so they are run with `--answers-dir <scratch>`, a scratch folder holding copies of
+only `maps.json`, `maps_loop.json` and `app_chatgpt.json`. The answers files themselves are unchanged. Once
+the Gemini app finishes, its rows are added by running `init-sheet` on the full `answers/` folder (existing rows
+are kept).
+
 ### Deviations
 
 Every departure from the pre-registration is listed here and in `RESULTS.md`, with the reason.
