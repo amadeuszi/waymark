@@ -93,8 +93,7 @@ class Bodies(unittest.TestCase):
         bodies = {system: run.build_body(system, "hello") for system in run.RUNNABLE}
         self.assertNotIn("tools", bodies["no_tools"])
         self.assertEqual(bodies["search"]["tools"], [{"type": "google_search"}])
-        self.assertEqual(bodies["maps_loop"]["tools"],
-                         [{"type": "google_maps"}, {"type": "google_search"}])
+        self.assertEqual(bodies["maps_loop"]["tools"], [{"type": "google_maps"}])
         for body in bodies.values():
             self.assertEqual(body["model"], "gemini-4-neon")
             self.assertEqual(body["input"], "hello")
@@ -103,9 +102,18 @@ class Bodies(unittest.TestCase):
             self.assertNotIn("store", body)
 
     def test_a_check_round_points_at_the_round_before(self):
-        body = run.build_body("maps_loop", run.FOLLOW_UP_PROMPT, "int-7")
+        body = run.build_body("maps_loop", run.FOLLOW_UP_PROMPT, "int-7", round_number=2)
         self.assertEqual(body["previous_interaction_id"], "int-7")
-        self.assertEqual(len(body["tools"]), 2)
+        # Google refuses Maps and Search in one request: the check rounds use Search only
+        self.assertEqual(body["tools"], [{"type": "google_search"}])
+        self.assertEqual(run.build_body("search", "x", round_number=2)["tools"],
+                         [{"type": "google_search"}])
+
+    def test_no_request_offers_maps_and_search_together(self):
+        for system in run.RUNNABLE:
+            for number in (1, 2, 3):
+                types = [tool["type"] for tool in run.tools_for(system, number)]
+                self.assertFalse({"google_maps", "google_search"} <= set(types), (system, number))
 
     def test_tools_are_copies(self):
         run.build_body("search", "x")["tools"][0]["type"] = "changed"
@@ -216,6 +224,92 @@ class Reading(unittest.TestCase):
         self.assertEqual(run.classify(empty, run.extract(empty["json"])), "empty_answer")
         partial = answer("x", status="incomplete")
         self.assertEqual(run.classify(partial, run.extract(partial["json"])), "not_completed")
+
+
+FIXTURE = Path(__file__).parent / "fixtures" / "maps_then_search.json"
+
+
+class LiveShapes(RunnerCase):
+    """A sanitized copy of a real two-round conversation: Maps offered, then Search."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.live = json.loads(FIXTURE.read_text(encoding="utf-8"))["rounds"]
+
+    def response(self, number: int) -> dict:
+        return {"http_status": 200, "error": None, "seconds": 1.0,
+                "json": self.live[number - 1]["response"]}
+
+    def test_our_requests_have_the_shape_google_accepted(self):
+        first = run.build_body("maps_loop", "q")
+        second = run.build_body("maps_loop", run.FOLLOW_UP_PROMPT, "int-probe-1", round_number=2)
+        for ours, theirs in ((first, self.live[0]["request"]), (second, self.live[1]["request"])):
+            self.assertEqual(set(ours), set(theirs))
+            for name in ("model", "tools"):
+                self.assertEqual(ours[name], theirs[name])
+            self.assertEqual(ours.get("previous_interaction_id"),
+                             theirs.get("previous_interaction_id"))
+            self.assertEqual(ours["generation_config"], {"thinking_level": "high"})  # probe: low
+
+    def test_a_round_where_maps_was_offered_but_not_called(self):
+        found = run.extract(self.live[0]["response"])
+        self.assertEqual((found["status"], found["tool_calls"], found["tool_queries"]),
+                         ("completed", {}, {}))
+        self.assertEqual(found["step_types"], ["thought", "model_output"])
+        self.assertEqual(run.count_grounded_queries(found["usage"], {}, {})[0], {})
+        self.assertEqual(run.parse_towns(found["text"])["towns"],
+                         ["Roztoky", "Říčany", "Dobřichovice", "Karlštejn", "Lysá nad Labem",
+                          "Kladno", "Kolín", "Benešov"])
+
+    def test_a_search_round(self):
+        found = run.extract(self.live[1]["response"])
+        self.assertEqual(found["tool_calls"], {"google_search": 3})
+        self.assertEqual(len(found["tool_queries"]["google_search"]), 11)
+        self.assertEqual(run.count_grounded_queries(found["usage"], found["tool_queries"],
+                                                    found["tool_calls"]),
+                         ({"google_search": 11}, "usage.grounding_tool_count"))
+        self.assertEqual([s["title"] for s in found["web_sources"]], ["chronotrains.com", "pid.cz"])
+        self.assertEqual(found["maps_sources"], [])
+        self.assertIn("Neratovice", run.parse_towns(found["text"])["towns"])
+
+    def test_tokens_add_up_to_the_total_google_reports(self):
+        for live in self.live:
+            usage = live["response"]["usage"]
+            tokens = run.count_tokens(usage)
+            self.assertEqual(tokens["input"] + tokens["output"], usage["total_tokens"])
+        tokens = run.count_tokens(self.live[0]["response"]["usage"])
+        self.assertEqual(tokens, {"input": 797, "output": 2778, "of_which_thinking": 2417,
+                                  "of_which_tool_use": 0, "cached": 0})
+        self.assertAlmostEqual(run.price(tokens, 0, 0)["cost_usd"], 0.044061, places=6)
+
+    def test_the_loop_on_the_live_shapes(self):
+        runner = self.runner(self.response(1), self.response(2), self.response(2))
+        entry = runner.run_loop("dry-01", QUESTION)
+        self.assertEqual((entry["rounds_used"], entry["stop_reason"]),
+                         (3, "same list as the round before"))
+        self.assertEqual([r["tools"] for r in entry["rounds"]],
+                         [["google_maps"], ["google_search"], ["google_search"]])
+        self.assertEqual((entry["rounds"][1]["removed"], entry["rounds"][1]["added"]),
+                         ([], ["Neratovice"]))
+        self.assertEqual([b.get("previous_interaction_id") for b in self.api.bodies],
+                         [None, "int-probe-1", "int-probe-2"])
+        self.assertEqual(entry["rounds"][1]["grounded_queries"], {"google_search": 11})
+        self.assertEqual(entry["rounds"][0]["tool_calls"], {})
+
+    def test_a_maps_call_with_one_query_string_is_counted(self):
+        # Maps steps were not seen live yet: a call is counted whatever its arguments.
+        found = run.extract({"steps": [
+            {"type": "google_maps_call", "arguments": {"query": "castle in Kolín"}},
+            {"type": "google_maps_call", "arguments": {}},
+            {"type": "model_output", "content": [{"type": "text", "text": "x", "annotations": [
+                {"type": "place_citation", "place_id": "p1", "name": "Kolín Castle",
+                 "url": "https://maps.example/p1"}]}]}]})
+        self.assertEqual(found["tool_calls"], {"google_maps": 2})
+        self.assertEqual(found["tool_queries"], {"google_maps": ["castle in Kolín"]})
+        self.assertEqual(run.count_grounded_queries({}, found["tool_queries"], found["tool_calls"]),
+                         ({"google_maps": 2}, "queries listed in the steps"))
+        self.assertEqual(found["maps_sources"],
+                         [{"name": "Kolín Castle", "url": "https://maps.example/p1"}])
 
 
 class Money(unittest.TestCase):
@@ -363,7 +457,9 @@ class Loop(RunnerCase):
         self.assertNotIn("previous_interaction_id", first)
         self.assertEqual(second["input"], run.FOLLOW_UP_PROMPT)
         self.assertEqual(second["previous_interaction_id"], "int-1")
-        self.assertEqual(second["tools"], first["tools"])
+        self.assertEqual(first["tools"], [{"type": "google_maps"}])
+        self.assertEqual(second["tools"], [{"type": "google_search"}])
+        self.assertEqual([r["tools"] for r in entry["rounds"]], [["google_maps"], ["google_search"]])
         self.assertEqual(entry["rounds"][1]["removed"], [])
         self.assertEqual(entry["rounds"][1]["added"], [])
 

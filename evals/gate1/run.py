@@ -5,9 +5,10 @@ Systems (all on the same model, through Google's Gemini API):
 
     no_tools    one call, no tools
     search      one call, Grounding with Google Search
-    maps_loop   one conversation with Google Maps + Google Search grounding:
-                round 1 is the common prompt, then up to two "check your list"
-                rounds. Its round-1 list is also saved as the system `maps`.
+    maps_loop   one conversation: round 1 is the common prompt with Grounding with
+                Google Maps, then up to two "check your list" rounds with Grounding
+                with Google Search (Google refuses both tools in one request).
+                Its round-1 list is also saved as the system `maps`.
 
 Standard library only. The key is read from .env and sent in a header; it is
 never printed, logged or written to a file.
@@ -60,9 +61,15 @@ TIMEOUT_SECONDS = 900
 TOOLS = {
     "no_tools": [],
     "search": [{"type": "google_search"}],
-    "maps_loop": [{"type": "google_maps"}, {"type": "google_search"}],
+    # Round 1 of the loop. Google refuses Maps and Search in one request (HTTP 400,
+    # probe of 2026-11-29), so the loop offers one tool per round: Maps in round 1,
+    # Search in the check rounds, chained in one conversation.
+    "maps_loop": [{"type": "google_maps"}],
 }
+CHECK_ROUND_TOOLS = {"maps_loop": [{"type": "google_search"}]}
 RUNNABLE = tuple(TOOLS)
+# Run on real questions in gate 1. The others are designed but not run (budget).
+GATE1_SYSTEMS = ("maps_loop",)
 
 # What a person types into a chat app: the question, then this sentence.
 APP_REQUEST = "List up to 10 towns, only towns that fit."
@@ -121,15 +128,23 @@ def build_prompt(question: str) -> str:
     return f"{build_app_prompt(question)}\n\n{FORMAT_REQUEST}"
 
 
-def build_body(system: str, text: str, previous_interaction_id: str | None = None) -> dict:
+def tools_for(system: str, round_number: int = 1) -> list[dict]:
+    """The tools offered in one round: copies, so a caller cannot change the table."""
+    tools = CHECK_ROUND_TOOLS.get(system, TOOLS[system]) if round_number > 1 else TOOLS[system]
+    return [dict(tool) for tool in tools]
+
+
+def build_body(system: str, text: str, previous_interaction_id: str | None = None,
+               round_number: int = 1) -> dict:
     """The request body. Only the tools (and the link to the earlier round) differ by system."""
     body: dict = {
         "model": MODEL,
         "input": text,
         "generation_config": {"thinking_level": THINKING_LEVEL},
     }
-    if TOOLS[system]:
-        body["tools"] = [dict(tool) for tool in TOOLS[system]]
+    tools = tools_for(system, round_number)
+    if tools:
+        body["tools"] = tools
     if previous_interaction_id:
         body["previous_interaction_id"] = previous_interaction_id
     return body
@@ -174,12 +189,20 @@ def call_api(body: dict, key: str, timeout: float = TIMEOUT_SECONDS) -> dict:
 
 
 def extract(response: dict | None) -> dict:
-    """Pull the answer text, the citations and the tool queries out of an interaction."""
+    """Pull the answer text, the citations and the tool calls out of an interaction.
+
+    Shapes seen on live calls (2026-11-29): a `google_search_call` step holds
+    `arguments.queries` (a list), then a `google_search_result` step follows; the
+    answer is a `model_output` step whose text blocks carry `url_citation`
+    annotations. Maps steps were not seen yet (the model did not call the tool), so
+    any `<tool>_call` step is counted, with `queries` (a list) or `query` (one string).
+    """
     response = response or {}
     texts: list[str] = []
     web: list[dict] = []
     places: list[dict] = []
     queries: dict[str, list[str]] = {}
+    calls: dict[str, int] = {}
     step_types: list[str] = []
     for step in response.get("steps") or []:
         kind = str(step.get("type", ""))
@@ -199,8 +222,15 @@ def extract(response: dict | None) -> dict:
                         if item not in places:
                             places.append(item)
         elif kind.endswith("_call"):
-            found = (step.get("arguments") or {}).get("queries") or []
-            queries.setdefault(kind[: -len("_call")], []).extend(str(q) for q in found)
+            tool = kind[: -len("_call")]
+            calls[tool] = calls.get(tool, 0) + 1
+            arguments = step.get("arguments") or {}
+            found = arguments.get("queries") or []
+            if isinstance(found, str):
+                found = [found]
+            if not found and isinstance(arguments.get("query"), str):
+                found = [arguments["query"]]
+            queries.setdefault(tool, []).extend(str(q) for q in found)
     return {
         "id": response.get("id"),
         "status": response.get("status"),
@@ -208,6 +238,7 @@ def extract(response: dict | None) -> dict:
         "web_sources": web,
         "maps_sources": places,
         "tool_queries": queries,
+        "tool_calls": calls,
         "step_types": step_types,
         "usage": response.get("usage") or {},
     }
@@ -295,8 +326,14 @@ def count_tokens(usage: dict) -> dict:
     }
 
 
-def count_grounded_queries(usage: dict, tool_queries: dict) -> tuple[dict, str]:
-    """Grounded queries by tool. The usage block wins; else the queries listed in the steps."""
+def count_grounded_queries(usage: dict, tool_queries: dict,
+                           tool_calls: dict | None = None) -> tuple[dict, str]:
+    """Grounded queries by tool. The usage block wins; else the queries listed in the steps.
+
+    Seen live: `usage.grounding_tool_count` appears only when a tool ran, and its count
+    equals the queries listed in the steps (4 + 4 + 3 = 11). A call that lists no query
+    still counts as one.
+    """
     counted: dict[str, int] = {}
     for entry in usage.get("grounding_tool_count") or []:
         if isinstance(entry, dict) and entry.get("type"):
@@ -304,6 +341,9 @@ def count_grounded_queries(usage: dict, tool_queries: dict) -> tuple[dict, str]:
                 entry.get("count") or 0
             )
     listed = {tool: len(found) for tool, found in tool_queries.items() if found}
+    for tool, number in (tool_calls or {}).items():
+        if number:
+            listed[tool] = max(listed.get(tool, 0), number)
     if counted:
         for tool, number in listed.items():
             counted[tool] = max(counted.get(tool, 0), number)
@@ -446,7 +486,8 @@ class Runner:
             extracted = extract(result["json"])
             outcome = classify(result, extracted)
             tokens = count_tokens(extracted["usage"])
-            grounded, basis = count_grounded_queries(extracted["usage"], extracted["tool_queries"])
+            grounded, basis = count_grounded_queries(extracted["usage"], extracted["tool_queries"],
+                                                     extracted["tool_calls"])
             month = now()[:7]
             cost = price(tokens, sum(grounded.values()), self.ledger.grounded_this_month(month),
                          self.free_queries)
@@ -494,6 +535,8 @@ class Runner:
                 return {"round": round_number, "attempts": attempt, "interaction_id": extracted["id"],
                         "text": extracted["text"], "tokens": tokens, "grounded_queries": grounded,
                         "cost_usd": cost["cost_usd"], "seconds": result["seconds"],
+                        "tools": [tool.get("type") for tool in body.get("tools") or []],
+                        "tool_calls": extracted["tool_calls"],
                         "tool_queries": extracted["tool_queries"],
                         "web_sources": extracted["web_sources"],
                         "maps_sources": extracted["maps_sources"], "answered_at": now()}
@@ -512,7 +555,8 @@ class Runner:
     def _public(summary: dict, parsed: dict) -> dict:
         """What goes into the committed answers file for one call: no answer text."""
         keep = ("round", "attempts", "interaction_id", "tokens", "grounded_queries", "cost_usd",
-                "seconds", "tool_queries", "web_sources", "maps_sources", "answered_at")
+                "seconds", "tools", "tool_calls", "tool_queries", "web_sources", "maps_sources",
+                "answered_at")
         return {"towns": parsed["towns"], "listed": parsed["listed"], "parse": parsed["parse"],
                 **{name: summary[name] for name in keep}}
 
@@ -531,7 +575,8 @@ class Runner:
             if number == 1:
                 body = build_body("maps_loop", build_prompt(question))
             else:
-                body = build_body("maps_loop", FOLLOW_UP_PROMPT, rounds[-1]["interaction_id"])
+                body = build_body("maps_loop", FOLLOW_UP_PROMPT, rounds[-1]["interaction_id"],
+                                  round_number=number)
             try:
                 summary = self.call("maps_loop", query_id, number, body)
             except RetriesUsedUp:
@@ -574,12 +619,15 @@ def maps_entry(loop_entry: dict) -> dict:
 def load_answers(path: Path, system: str) -> dict:
     if path.exists():
         return json.loads(path.read_text(encoding="utf-8"))
+    tools = {"round 1": tools_for("maps_loop" if system == "maps" else system)}
+    if system in CHECK_ROUND_TOOLS:
+        tools["check rounds"] = tools_for(system, 2)
     return {
         "system": system,
         "model": MODEL,
         "api": f"Gemini Interactions API (v1beta), Api-Revision {API_REVISION}",
         "thinking_level": THINKING_LEVEL,
-        "tools": TOOLS["maps_loop" if system == "maps" else system],
+        "tools": tools,
         "answers": {},
     }
 

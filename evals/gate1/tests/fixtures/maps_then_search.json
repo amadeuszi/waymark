@@ -1,0 +1,215 @@
+{
+ "about": "Two rounds of one live maps_loop conversation (2026-11-29, gemini-4-neon, thinking_level low, a throwaway question about Czech towns): round 1 offered google_maps only (the model did not call it), round 2 offered google_search only and was chained with previous_interaction_id. Sanitized: ids, signatures and URLs replaced, search widgets dropped, answer texts cut to their last lines, annotations cut to two; usage numbers and tool queries are as returned.",
+ "rounds": [
+  {
+   "request": {
+    "model": "gemini-4-neon",
+    "generation_config": {
+     "thinking_level": "low"
+    },
+    "tools": [
+     {
+      "type": "google_maps"
+     }
+    ],
+    "input": "<round 1: build_prompt(question); round 2: FOLLOW_UP_PROMPT>"
+   },
+   "http_status": 200,
+   "response": {
+    "id": "int-probe-1",
+    "object": "interaction",
+    "model": "gemini-4-neon",
+    "status": "completed",
+    "service_tier": "standard",
+    "usage": {
+     "total_tokens": 3575,
+     "total_input_tokens": 797,
+     "input_tokens_by_modality": [
+      {
+       "modality": "text",
+       "tokens": 797
+      }
+     ],
+     "total_cached_tokens": 0,
+     "total_output_tokens": 361,
+     "output_tokens_by_modality": [
+      {
+       "modality": "text",
+       "tokens": 361
+      }
+     ],
+     "total_tool_use_tokens": 0,
+     "total_thought_tokens": 2417,
+     "initial_input_tokens": 797
+    },
+    "steps": [
+     {
+      "type": "thought",
+      "signature": "sig"
+     },
+     {
+      "type": "model_output",
+      "content": [
+       {
+        "type": "text",
+        "text": "- **Benešov** — Home to the famous Konopiště Castle, about 38 minutes by direct express train from Praha hl.n.\n\nTOWNS:\n1. Roztoky\n2. Říčany\n3. Dobřichovice\n4. Karlštejn\n5. Lysá nad Labem\n6. Kladno\n7. Kolín\n8. Benešov\nEND"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "request": {
+    "model": "gemini-4-neon",
+    "generation_config": {
+     "thinking_level": "low"
+    },
+    "tools": [
+     {
+      "type": "google_search"
+     }
+    ],
+    "previous_interaction_id": "int-probe-1",
+    "input": "<round 1: build_prompt(question); round 2: FOLLOW_UP_PROMPT>"
+   },
+   "http_status": 200,
+   "response": {
+    "id": "int-probe-2",
+    "object": "interaction",
+    "model": "gemini-4-neon",
+    "status": "completed",
+    "service_tier": "standard",
+    "usage": {
+     "total_tokens": 5381,
+     "total_input_tokens": 3210,
+     "input_tokens_by_modality": [
+      {
+       "modality": "text",
+       "tokens": 3210
+      }
+     ],
+     "total_cached_tokens": 0,
+     "total_output_tokens": 787,
+     "output_tokens_by_modality": [
+      {
+       "modality": "text",
+       "tokens": 787
+      }
+     ],
+     "total_tool_use_tokens": 0,
+     "total_thought_tokens": 1384,
+     "grounding_tool_count": [
+      {
+       "type": "google_search",
+       "count": 11
+      }
+     ],
+     "initial_input_tokens": 3210
+    },
+    "steps": [
+     {
+      "type": "google_search_call",
+      "id": "call_1",
+      "signature": "sig",
+      "arguments": {
+       "queries": [
+        "train Prague to Dobrichovice duration",
+        "train Prague to Roztoky duration",
+        "train Prague to Ricany duration",
+        "train Prague to Karlstejn duration"
+       ]
+      },
+      "search_type": "web_search"
+     },
+     {
+      "type": "google_search_result",
+      "call_id": "call_1",
+      "signature": "sig",
+      "result": [
+       {
+        "search_suggestions": "<widget html dropped>"
+       }
+      ]
+     },
+     {
+      "type": "google_search_call",
+      "id": "call_2",
+      "signature": "sig",
+      "arguments": {
+       "queries": [
+        "train Prague to Kladno duration",
+        "train Prague to Lysa nad Labem duration",
+        "train Prague to Kolin duration",
+        "train Prague to Benesov duration"
+       ]
+      },
+      "search_type": "web_search"
+     },
+     {
+      "type": "google_search_result",
+      "call_id": "call_2",
+      "signature": "sig",
+      "result": [
+       {
+        "search_suggestions": "<widget html dropped>"
+       }
+      ]
+     },
+     {
+      "type": "google_search_call",
+      "id": "call_3",
+      "signature": "sig",
+      "arguments": {
+       "queries": [
+        "\"Karlštejn\" town OR \"market town\" Czech Republic",
+        "\"Praha-Vršovice\" \"Benešov u Prahy\" train minutes",
+        "\"Neratovice\" train Prague duration"
+       ]
+      },
+      "search_type": "web_search"
+     },
+     {
+      "type": "google_search_result",
+      "call_id": "call_3",
+      "signature": "sig",
+      "result": [
+       {
+        "search_suggestions": "<widget html dropped>"
+       }
+      ]
+     },
+     {
+      "type": "thought",
+      "signature": "sig"
+     },
+     {
+      "type": "model_output",
+      "content": [
+       {
+        "type": "text",
+        "text": "- **Kladno** — Town with the Baroque Kladno Castle, about 38 minutes on the fastest direct trains from Prague.\n\nTOWNS:\n1. Roztoky\n2. Říčany\n3. Dobřichovice\n4. Karlštejn\n5. Lysá nad Labem\n6. Neratovice\n7. Kolín\n8. Benešov\n9. Kladno\nEND",
+        "annotations": [
+         {
+          "type": "url_citation",
+          "start_index": 0,
+          "end_index": 40,
+          "title": "chronotrains.com",
+          "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/EXAMPLE1"
+         },
+         {
+          "type": "url_citation",
+          "start_index": 0,
+          "end_index": 40,
+          "title": "pid.cz",
+          "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/EXAMPLE2"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}
