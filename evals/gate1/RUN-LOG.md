@@ -124,6 +124,40 @@ Please raise your project spend cap or wait before retrying."* (code `too_many_r
 4xx as a hard stop: no retry. As pre-registered, the cap was not raised and the call was not retried.
 Raw responses: `data/gate1/raw/maps_loop/` (not committed); stdout of the run: `data/gate1/run-test-a.log`.
 
+### Test A: checking the towns
+
+**The checker.** [`check_towns.py`](check_towns.py) was written after the run, before any row was decided. It
+implements the pre-registered readings of [`METHOD.md`](METHOD.md#3-limits-and-how-each-is-checked) for the API
+questions and changes none of them: the place is an OSM `place=city|town|village` node in Poland found by `name`
+or `name:en`; "no car" is a timetable station with at least one call on 2026-12-05 within 2.0 km of that node;
+the train time is the fastest journey from [`train_time.py`](train_time.py) to any of those stations (start
+station, 07:00–10:00, 5-minute changes), passing up to the stated minutes; the fit is the frozen OSM tags, inside
+the town's own boundary (admin levels 6–8 of the same name) or within 3.0 km of the centre (q04: a national park
+containing the centre or within 5.0 km). A name shared by several places takes the one that does best against
+the limits; the other candidates are listed in the row. Overpass answers are cached under `data/gate1/check/`
+(not committed). Unit tests: [`tests/test_check_towns.py`](tests/test_check_towns.py).
+
+**Spot-check of train times against a journey planner (2026-11-29).** Eight towns (one in three of the 24
+checked, chosen to cover near-limit times, changes and a replacement bus) were looked up on Koleo
+(`koleo.pl/rozklad-pkp/<from>/<to>/05-12-2026_07:00`), a ticket and timetable site for all Polish rail
+operators, opened in a browser. The fastest train leaving 07:00–10:00 on Saturday 2026-12-05 was compared with
+the timetable feed. Koleo also lists FlixBus coaches; those were ignored.
+
+| Question | From → to | Feed (`train_time.py`) | Koleo | Agrees |
+|---|---|---|---|---|
+| q01 | Kraków Główny → Tarnów | 07:30 → 08:14, 44 min, direct | 07:30 → 08:14, 44 min, direct | yes |
+| q01 | Kraków Główny → Sucha Beskidzka Zamek | 08:56 → 10:01:30, 65.5 min, direct | 08:56 → 10:01, 65 min, direct | yes |
+| q01 | Kraków Główny → Rzeszów Główny | 08:09 → 09:35:30, 86.5 min, direct | 08:09 → 09:35, 86 min, direct | yes |
+| q01 | Kraków Główny → Pszczyna | 07:35 → 08:45, 70 min, 1 change (Czechowice-Dziedzice) | 07:35 → 08:45, 70 min, 1 change | yes |
+| q04 | Wrocław Główny → Karpacz | 08:30 → 10:53, 143 min, 1 change (Jelenia Góra) | 08:30 → 10:53, 143 min, 1 change | yes |
+| q04 | Wrocław Główny → Szklarska Poręba Górna | 08:30 → 11:21, 171 min, direct | 08:30 → 11:21, 171 min, direct | yes |
+| q04 | Wrocław Główny → Kudowa-Zdrój | 08:05 → 10:16, 131 min; the feed has a replacement bus from Polanica Zdrój | 08:05 → 10:16, 131 min, shown as direct | yes (time); Koleo shows the bus leg as part of the same train |
+| q04 | Wrocław Główny → Stęszew | 09:55 → 12:14, 139 min, 1 change (Poznań Główny) | 09:55 → 12:14, 139 min, 1 change | yes |
+
+All eight agree to the minute (the feed keeps seconds, Koleo rounds down). None is near its limit, so no
+decision would change even with a few minutes of difference. Koleo is not the infrastructure manager's own
+planner (PKP PLK's Portal Pasażera); it was used because it shows every operator on one page.
+
 ### Test B: chat apps
 
 | App | Date | Plan | Model name shown | Temporary chat | Questions answered | Notes |
