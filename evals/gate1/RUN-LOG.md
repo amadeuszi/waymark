@@ -162,7 +162,7 @@ planner (PKP PLK's Portal Pasażera); it was used because it shows every operato
 
 | App | Date | Plan | Model name shown | Temporary chat | Questions answered | Notes |
 |---|---|---|---|---|---|---|
-| Gemini web app | | | | | | |
+| Gemini web app | 2026-11-29, 18:45-18:52 CET | free (an Upgrade button is shown; no plan badge) | Auto (mode picker default; no model name shown) | yes, each question after a fresh page load | 7 of 12 (q01-q07); q08-q12 blocked by a usage limit, see D3 | searched the web on every answer (status line or source chips); no Maps mention |
 | ChatGPT web app | | | | | | |
 
 Reserve round (only for rival B, only after "between"): *not yet known*.
@@ -175,6 +175,7 @@ Every departure from the pre-registration is listed here and in `RESULTS.md`, wi
 |---|---|---|---|---|
 | D1 | 2026-11-29 17:17:50 | **Test A ended early: 2 of its 5 questions finished** (q01, q04). q07 stopped after round 1; q09 and q11 were not run | the Google project's own monthly spend cap (PLN 20) refused q07 round 2 with HTTP 429. The pre-registered response to a cap is to stop: no retry, no higher cap | rival A's shares rest on 18 towns from 2 questions (start cities Kraków and Wrocław), not about 45 from 5; they are rougher than planned. No question was swapped for another. q07's round-1 list is checked separately in `check-sheet-unfinished.csv` and counted for neither `maps` nor `maps_loop` (an unfinished conversation has no final list, and `run.py` writes the `maps` entry only when the conversation ends) |
 | D2 | 2026-11-29 | The Google cap fired while the ledger stood at **$3.1433**, below the script's own $4.50 stop | not known. PLN 20 is about US$5. Either Google bills more than the ledger books (at list price the ledger counts the first 5,000 grounded queries of the month as free; with none free it would be $7.1753), or the connectivity calls made before the ledger existed count too, or Google stops ahead of its cap | the ledger's US$ figures may be lower than Google's bill; the token counts come from the API and are not affected. Not verified against the billing console |
+| D3 | 2026-11-29 18:52 | **Gemini app test stopped at 7 of 12 questions** (q01-q07 done) | right after the q07 answer the app showed "Limit reached. Resets 10:25 PM" (a usage limit on the free account). Pre-registered response: stop, no workaround, no other account, no retry. q08-q12 are to be typed after the reset, still in fresh temporary chats | not known yet. If the remaining five are run later the same day or the next, the app may have changed in between; that is noted then. No question swapped for another |
 
 ### Spend
 
