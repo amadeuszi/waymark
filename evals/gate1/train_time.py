@@ -16,7 +16,8 @@ The reading of "N hours by train" that this file implements:
   (all platforms of one station count as that station). Where the feed's
   transfers.txt gives its own time for a station, or links two trips as legs
   of one train, the feed wins;
-* there is no walking between different stations;
+* there is no walking between different stations, and no getting off at the
+  start station again (that would be a later departure in disguise);
 * every trip in the feed counts, including the rail replacement buses that the
   railways run under a train timetable. A journey that uses one is flagged.
 
@@ -480,7 +481,9 @@ def fastest_from(
             if arrival > horizon:
                 continue
             node = None
-            if may_alight and arrival < arrived[to_station]:
+            # No getting off at the start again: a journey that comes back and takes a
+            # later train there would really be leaving after the window.
+            if may_alight and to_station != start and arrival < arrived[to_station]:
                 node = (boarded[0], instance, boarded[1], boarded[2], to_station, arrival,
                         boarded[3])
                 arrived[to_station] = arrival

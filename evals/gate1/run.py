@@ -15,6 +15,7 @@ never printed, logged or written to a file.
     python3 evals/gate1/run.py --system no_tools --dry-run "Which towns ...?"
     python3 evals/gate1/run.py --system maps_loop --all --confirm-preregistered
     python3 evals/gate1/run.py --report
+    python3 evals/gate1/run.py --print-app-prompts
 """
 
 from __future__ import annotations
@@ -63,11 +64,11 @@ TOOLS = {
 }
 RUNNABLE = tuple(TOOLS)
 
-PROMPT_TEMPLATE = """{question}
+# What a person types into a chat app: the question, then this sentence.
+APP_REQUEST = "List up to 10 towns, only towns that fit."
 
-I'm going on a Saturday in December and will leave between 7 and 10 in the morning.
-
-List up to 10 towns, and only towns that fit everything I asked for. If fewer than 10 fit, list fewer. Give one short line per town saying why it fits.
+# Added for the API systems only, so that a script can read the list.
+FORMAT_REQUEST = """Give one short line per town saying why it fits. If no town fits, say so and leave the list empty.
 
 End your answer with a plain list in exactly this format, with nothing after it:
 
@@ -90,8 +91,13 @@ class Stop(Exception):
     """The run must end now. The message is safe to print."""
 
 
-def read_key(env_path: Path = ENV_PATH) -> str:
+class RetriesUsedUp(Stop):
+    """One call failed for technical reasons on every allowed try."""
+
+
+def read_key(env_path: Path | None = None) -> str:
     """The API key from .env. Raises Stop without ever showing a value."""
+    env_path = env_path or ENV_PATH
     try:
         lines = env_path.read_text(encoding="utf-8").splitlines()
     except OSError:
@@ -105,8 +111,14 @@ def read_key(env_path: Path = ENV_PATH) -> str:
     raise Stop(f"{KEY_NAME} is not set in {env_path.name}")
 
 
+def build_app_prompt(question: str) -> str:
+    """The text typed into a chat app: the question and the common request."""
+    return f"{question.strip()} {APP_REQUEST}"
+
+
 def build_prompt(question: str) -> str:
-    return PROMPT_TEMPLATE.format(question=question.strip())
+    """The API prompt: the chat-app text, a blank line, then the format request."""
+    return f"{build_app_prompt(question)}\n\n{FORMAT_REQUEST}"
 
 
 def build_body(system: str, text: str, previous_interaction_id: str | None = None) -> dict:
@@ -201,9 +213,9 @@ def extract(response: dict | None) -> dict:
     }
 
 
-_BLOCK_START = re.compile(r"^[\s>#*_`-]*TOWNS[\s*_`]*:?[\s*_`]*(?P<rest>.*)$", re.IGNORECASE)
+_BLOCK_START = re.compile(r"^[\s>#*_`-]*TOWNS[\s*_`]*:[\s*_`]*(?P<rest>.*)$", re.IGNORECASE)
 _BLOCK_END = re.compile(r"^[\s>#*_`-]*END[\s*_`.]*$", re.IGNORECASE)
-_ITEM_PREFIX = re.compile(r"^\s*(?:[-*•]+|\(?\d+[.)])\s*")
+_ITEM_PREFIX = re.compile(r"^\s*(?:[-*•]\s+|\(?\d+[.)]\s*)")
 _EMPTY_WORDS = {"none", "(none)", "no towns", "n/a", "-"}
 
 
@@ -400,15 +412,15 @@ def now() -> str:
 class Runner:
     def __init__(self, key: str, ledger: Ledger, raw_dir: Path, max_usd: float,
                  reserve_usd: float, free_queries: int = FREE_GROUNDED_QUERIES_PER_MONTH,
-                 api=call_api, sleep=time.sleep, out=print):
+                 api=None, sleep=None, out=print):
         self.key = key
         self.ledger = ledger
         self.raw_dir = Path(raw_dir)
         self.max_usd = max_usd
         self.reserve_usd = reserve_usd
         self.free_queries = free_queries
-        self.api = api
-        self.sleep = sleep
+        self.api = api or call_api
+        self.sleep = sleep or time.sleep
         self.out = out
 
     def call(self, system: str, query_id: str, round_number: int, body: dict) -> dict:
@@ -420,7 +432,7 @@ class Runner:
         used = self.ledger.failures(system, query_id, round_number)
         while True:
             if used > MAX_RETRIES:
-                raise Stop(
+                raise RetriesUsedUp(
                     f"{system} {query_id} round {round_number}: failed {used} times "
                     f"(1 try + {MAX_RETRIES} retries). Not trying again."
                 )
@@ -518,12 +530,12 @@ class Runner:
                 body = build_body("maps_loop", FOLLOW_UP_PROMPT, rounds[-1]["interaction_id"])
             try:
                 summary = self.call("maps_loop", query_id, number, body)
-            except Stop as stop:
-                if number > 1 and "Not trying again" in str(stop):
-                    # A check round kept failing: the last completed list is the final one.
-                    entry.update(complete=True, stop_reason=f"round {number} failed")
-                    break
-                raise
+            except RetriesUsedUp:
+                if number == 1:
+                    raise
+                # A check round kept failing: the last completed list is the final one.
+                entry.update(complete=True, stop_reason=f"round {number} failed")
+                break
             this = self._public(summary, parse_towns(summary["text"]))
             unchanged = False
             if rounds:
@@ -573,8 +585,8 @@ def save_answers(path: Path, answers: dict) -> None:
     path.write_text(json.dumps(answers, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
 
 
-def load_queries(path: Path = QUERIES_PATH) -> dict[str, dict]:
-    data = json.loads(path.read_text(encoding="utf-8"))
+def load_queries(path: Path | None = None) -> dict[str, dict]:
+    data = json.loads((path or QUERIES_PATH).read_text(encoding="utf-8"))
     return {q["id"]: q for q in data["queries"] + data["reserve"]}
 
 
@@ -638,8 +650,16 @@ def main(argv: list[str] | None = None) -> int:
                         default=FREE_GROUNDED_QUERIES_PER_MONTH,
                         help="grounded queries a month that Google does not bill (0 = bill all)")
     parser.add_argument("--report", action="store_true", help="print the ledger and exit")
+    parser.add_argument("--print-app-prompts", action="store_true",
+                        help="print the text to type into a chat app for each query "
+                             "(the 12 main ones; with --reserve the 6 reserve ones) and exit")
     args = parser.parse_args(argv)
 
+    if args.print_app_prompts:
+        data = json.loads(QUERIES_PATH.read_text(encoding="utf-8"))
+        for query in data["reserve" if args.reserve else "queries"]:
+            print(f"{query['id']}\t{build_app_prompt(query['question'])}")
+        return 0
     ledger = Ledger(DATA_DIR / "ledger.jsonl")
     if args.report:
         report(ledger)
