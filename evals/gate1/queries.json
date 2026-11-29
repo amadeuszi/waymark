@@ -661,7 +661,7 @@
       ],
       "fit": {
         "what": "a castle or a palace (ruins count; a manor house does not)",
-        "decided_by": "an OSM object tagged historic=castle whose castle_type is not manor",
+        "decided_by": "an OSM object tagged historic=castle (castle_type=palace and castle_type=stately included), historic=palace or building=palace, in each case only if its castle_type is not manor",
         "source": "OpenStreetMap (Overpass API)",
         "within_km": 3.0,
         "where": "inside the town's own boundary or within 3.0 km of its centre"

@@ -35,7 +35,7 @@ looked up. Each has hard limits and one fit fact. Full text and exact definition
 | r03 | Poznań | no car, 1.5 h | a water park | OSM `leisure=water_park` |
 | r04 | Gdańsk | direct train, 2 h, under 15,000 residents | a beach on the sea | OSM `natural=beach` and `natural=coastline` |
 | r05 | Katowice | in Śląskie, under 20,000 residents, no car, 2 h | a marked hiking trail | OSM `route=hiking` or `route=foot` relation |
-| r06 | Poznań | no car, 2 h | a castle or a palace | as q01 |
+| r06 | Poznań | no car, 2 h | a castle or a palace | OSM `historic=castle` (`castle_type=palace` included), `historic=palace` or `building=palace`; not `castle_type=manor` |
 
 Every question ends with "I'm going on Saturday 5 December 2026 and will leave between 7 and 10 in the morning."
 and then the same request: **"List up to 10 towns, only towns that fit."**

@@ -443,6 +443,16 @@ class RealQueries(unittest.TestCase):
             for field in ("what", "decided_by", "where"):
                 self.assertTrue(query["fit"].get(field), query["id"])
 
+    def test_the_fit_check_covers_every_kind_of_place_the_question_names(self):
+        for query in self.all:
+            fit = query["fit"]
+            if "palace" in query["question"]:
+                self.assertIn("palace", fit["what"], query["id"])
+                for tag in ("castle_type=palace", "historic=palace", "building=palace"):
+                    self.assertIn(tag, fit["decided_by"], query["id"])
+            if "manor house does not" in fit["what"]:
+                self.assertIn("castle_type is not manor", fit["decided_by"], query["id"])
+
     def test_questions_are_typed_like_a_person_and_end_the_same_way(self):
         closing = self.data["closing_sentence"]
         self.assertIn("Saturday 5 December 2026", closing)
