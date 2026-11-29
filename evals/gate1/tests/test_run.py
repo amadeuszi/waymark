@@ -603,7 +603,9 @@ class CommandLine(RunnerCase):
         env.write_text(f"GEMINI_API_KEY={KEY}\n", encoding="utf-8")
         queries = self.dir / "queries.json"
         queries.write_text(json.dumps({
-            "queries": [{"id": "q01", "question": "Main question?"}],
+            "api_queries": ["q02", "q01"],
+            "queries": [{"id": "q01", "question": "Main question?"},
+                        {"id": "q02", "question": "Second question?"}],
             "reserve": [{"id": "r01", "question": "Reserve question?"}]}), encoding="utf-8")
         stack = contextlib.ExitStack()
         self.addCleanup(stack.close)
@@ -634,11 +636,10 @@ class CommandLine(RunnerCase):
     def test_real_queries_need_the_confirmation_flag(self):
         api = FakeApi()
         self.patched(api)
-        code, _, err = self.run_main("--system", "no_tools", "--all")
+        code, _, err = self.run_main("--all")
         self.assertEqual(code, 3)
         self.assertIn("--confirm-preregistered", err)
-        code, _, err = self.run_main("--system", "no_tools", "--query", "q99",
-                                     "--confirm-preregistered")
+        code, _, err = self.run_main("--query", "q99", "--confirm-preregistered")
         self.assertEqual(code, 3)
         self.assertIn("unknown or missing query ids", err)
         code, _, err = self.run_main("--system", "maps", "--all")
@@ -650,23 +651,73 @@ class CommandLine(RunnerCase):
         self.patched(api)
         with mock.patch.object(run, "git", lambda *args: " M evals/gate1/queries.json"
                                if args[0] == "status" else ""):
-            code, _, err = self.run_main("--system", "no_tools", "--all",
-                                         "--confirm-preregistered")
+            code, _, err = self.run_main("--all", "--confirm-preregistered")
         self.assertEqual(code, 3)
         self.assertIn("uncommitted changes", err)
         with mock.patch.object(run, "git", lambda *args: "abc123"
                                if args[0] == "rev-parse" else ""):
-            code, _, err = self.run_main("--system", "no_tools", "--all",
-                                         "--confirm-preregistered")
+            code, _, err = self.run_main("--all", "--confirm-preregistered")
         self.assertEqual(code, 3)
         self.assertIn("not on the remote yet", err)
         self.assertEqual(api.bodies, [])
+
+    def test_only_maps_loop_answers_real_questions_and_only_its_fixed_ones(self):
+        api = FakeApi()
+        self.patched(api)
+        for system in ("no_tools", "search"):
+            code, _, err = self.run_main("--system", system, "--all", "--confirm-preregistered")
+            self.assertEqual(code, 3)
+            self.assertIn(f"`{system}` is not run in gate 1 (budget)", err)
+        code, _, err = self.run_main("--reserve", "--confirm-preregistered")
+        self.assertIn("no API reserve questions", err)
+        code, _, err = self.run_main("--query", "r01", "--confirm-preregistered")
+        self.assertIn("rival A answers only q02, q01, in that order; not r01", err)
+        self.assertEqual(api.bodies, [])
+
+    def test_the_fixed_questions_run_in_their_order(self):
+        api = FakeApi(answer(towns_text("A"), "int-1"), answer(towns_text("A"), "int-2"),
+                      answer(towns_text("B"), "int-3"), answer(towns_text("B"), "int-4"))
+        self.patched(api)
+        with mock.patch.object(run, "check_preregistered", lambda: "abc123"):
+            code, _, err = self.run_main("--query", "q01", "--confirm-preregistered")
+            self.assertEqual(code, 3)
+            self.assertIn("fixed order (q02, q01): q02 comes before q01", err)
+            self.assertEqual(api.bodies, [])
+            code, out, err = self.run_main("--all", "--confirm-preregistered")
+        self.assertEqual((code, err), (0, ""))
+        self.assertTrue(api.bodies[0]["input"].startswith("Second question?"))
+        self.assertTrue(api.bodies[2]["input"].startswith("Main question?"))
+        loop = json.loads((self.dir / "answers/maps_loop.json").read_text(encoding="utf-8"))
+        self.assertEqual(list(loop["answers"]), ["q02", "q01"])
+        self.assertEqual(loop["preregistration_commit"], "abc123")
+        self.assertEqual(loop["tools"], {"round 1": [{"type": "google_maps"}],
+                                         "check rounds": [{"type": "google_search"}]})
+        maps = json.loads((self.dir / "answers/maps.json").read_text(encoding="utf-8"))
+        self.assertEqual(maps["answers"]["q01"]["towns"], ["B"])
+        self.assertEqual(maps["tools"], {"round 1": [{"type": "google_maps"}]})
+
+    def test_a_question_that_fails_every_try_is_recorded_and_the_next_one_runs(self):
+        api = FakeApi(failure(503), failure(503), failure(503),
+                      answer(towns_text("B"), "int-1"), answer(towns_text("B"), "int-2"))
+        self.patched(api)
+        with mock.patch.object(run, "check_preregistered", lambda: "abc123"):
+            code, out, err = self.run_main("--all", "--confirm-preregistered")
+        self.assertEqual((code, err), (0, ""))
+        self.assertIn("Recorded as failed (a deviation)", out)
+        loop = json.loads((self.dir / "answers/maps_loop.json").read_text(encoding="utf-8"))
+        failed = loop["answers"]["q02"]
+        self.assertEqual((failed["complete"], failed["failed"], failed["towns"]), (True, True, []))
+        self.assertEqual(loop["answers"]["q01"]["towns"], ["B"])
+        maps = json.loads((self.dir / "answers/maps.json").read_text(encoding="utf-8"))
+        self.assertTrue(maps["answers"]["q02"]["failed"])
 
     def test_print_app_prompts(self):
         self.patched(FakeApi())
         code, out, _ = self.run_main("--print-app-prompts")
         self.assertEqual(code, 0)
-        self.assertEqual(out, "q01\tMain question? List up to 10 towns, only towns that fit.\n")
+        self.assertEqual(out.splitlines(),
+                         ["q01\tMain question? List up to 10 towns, only towns that fit.",
+                          "q02\tSecond question? List up to 10 towns, only towns that fit."])
         code, out, _ = self.run_main("--print-app-prompts", "--reserve")
         self.assertTrue(out.startswith("r01\tReserve question? "))
 

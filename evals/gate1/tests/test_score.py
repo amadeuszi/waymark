@@ -201,15 +201,16 @@ class SheetCase(unittest.TestCase):
 class Sheet(SheetCase):
     def test_init_makes_one_row_per_listed_town(self):
         self.answers("maps_loop", q01=["Tarnów", "Bochnia", "tarnow"], q02=[])
-        self.answers("no_tools", q01=["Tarnów"], q02=["Wieliczka"])
+        self.answers("app_gemini", q01=["Tarnów"], q02=["Wieliczka"])
+        self.answers("no_tools", q01=["Olkusz"])          # designed, not run: not read
         code, out, _ = self.main("init-sheet")
         self.assertEqual(code, 0)
         self.assertIn("4 rows added, 4 in total", out)
         rows = self.rows()
         self.assertEqual([(r["system"], r["query"], r["listed_as"]) for r in rows],
-                         [("no_tools", "q01", "Tarnów"), ("no_tools", "q02", "Wieliczka"),
-                          ("maps_loop", "q01", "Tarnów"), ("maps_loop", "q01", "Bochnia")])
-        first, second = rows[0], rows[1]
+                         [("maps_loop", "q01", "Tarnów"), ("maps_loop", "q01", "Bochnia"),
+                          ("app_gemini", "q01", "Tarnów"), ("app_gemini", "q02", "Wieliczka")])
+        first, second = rows[2], rows[3]
         self.assertEqual((first["set"], first["town"], first["counted"]), ("main", "Tarnów", "yes"))
         self.assertEqual((first["place"], first["no_car"], first["train_time"], first["fit"]),
                          ("unknown",) * 4)
@@ -287,7 +288,7 @@ class Sheet(SheetCase):
         score.save_sheet(self.sheet, rows)
         code, out, err = self.main("score")
         self.assertEqual((code, err), (0, ""))
-        self.assertIn("| `maps_loop` | 2 | 2 | 1 (50.0%) | 0 (0.0%) | go |", out)
+        self.assertIn("| `maps_loop` | 2 of 2 | 2 | 1 (50.0%) | 0 (0.0%) | go |", out)
 
     def test_two_names_for_one_town_count_once(self):
         self.answers("maps_loop", q01=["Wieliczka", "Wieliczka Salt Mine", "Bochnia"], q02=[])
@@ -306,7 +307,7 @@ class Sheet(SheetCase):
         code, out, _ = self.main("score")
         self.assertEqual(code, 0)
         self.assertIn("4 rows, 1 duplicates not counted", out)
-        self.assertIn("| `maps_loop` | 2 | 2 | 0 (0.0%) | 0 (0.0%) | stop |", out)
+        self.assertIn("| `maps_loop` | 2 of 2 | 2 | 0 (0.0%) | 0 (0.0%) | stop |", out)
 
 
 class EndToEnd(SheetCase):
@@ -321,8 +322,8 @@ class EndToEnd(SheetCase):
                         unfit={("maps_loop", "q02", "E")})
         code, out, err = self.main("score")
         self.assertEqual((code, err), (0, ""))
-        self.assertIn("| `maps_loop` | 2 | 5 | 1 (20.0%) | 1 (20.0%) | go |", out)
-        self.assertIn("| `maps` | 2 | 6 | 1 (16.7%) | 0 (0.0%) | go |", out)
+        self.assertIn("| `maps_loop` | 2 of 2 | 5 | 1 (20.0%) | 1 (20.0%) | go |", out)
+        self.assertIn("| `maps` | 2 of 2 | 6 | 1 (16.7%) | 0 (0.0%) | go |", out)
         self.assertIn("Rival A (API): `maps_loop`: 5 towns, 1 break a limit (20.0%), "
                       "1 unfit (20.0%) -> go", out)
         self.assertIn("Rival B (chat app): `app_chatgpt`: 4 towns, 1 break a limit (25.0%)", out)
@@ -350,23 +351,54 @@ class EndToEnd(SheetCase):
         self.decide_all(breaks={("maps_loop", "q01", "T0"), ("app_gemini", "q01", "T0")})
         code, out, _ = self.main("score")
         self.assertEqual(code, 0)
-        self.assertIn("| `app_gemini` | 2 | 10 | 1 (10.0%) | 0 (0.0%) | between |", out)
+        self.assertIn("| `app_gemini` | 2 of 2 | 10 | 1 (10.0%) | 0 (0.0%) | between |", out)
         self.assertIn("reserve round needed (0 reserve queries answered so far)", out)
         self.assertIn("DECISION: PENDING", out)
         self.assertIn("Note: `maps_loop` listed no towns for q02.", out)
+        # rival A has no reserve questions: its between is settled on its own questions
+        self.assertIn("Rival A (API): `maps_loop`: 10 towns, 1 break a limit (10.0%), 0 unfit "
+                      "(0.0%) -> between; settled on its own 2 questions -> stop", out)
 
-        self.answers("maps_loop", q01=towns, q02=[], r01=["R1", "R2"])
         self.answers("app_gemini", q01=towns, q02=[], r01=["R1", "R2"])
         self.main("init-sheet")
         self.decide_all(breaks={("maps_loop", "q01", "T0"), ("app_gemini", "q01", "T0"),
                                 ("app_gemini", "r01", "R1")})
         code, out, _ = self.main("score")
-        self.assertIn("Rival A (API): `maps_loop`: 10 towns, 1 break a limit (10.0%), 0 unfit "
-                      "(0.0%) -> between; with the reserve round: 12 towns, 1 break a limit "
-                      "(8.3%), 0 unfit (0.0%) -> stop", out)
         self.assertIn("with the reserve round: 12 towns, 2 break a limit (16.7%), 0 unfit "
                       "(0.0%) -> go", out)
         self.assertIn("DECISION: THIN", out)
+
+    def test_rival_a_counts_only_its_own_fixed_questions(self):
+        data = dict(QUERIES, api_queries=["q02"])
+        self.queries_path.write_text(json.dumps(data), encoding="utf-8")
+        self.answers("maps_loop", q02=["A", "B", "C", "D", "E"], r01=["X"])
+        self.answers("app_gemini", q01=["A"], q02=["B"])
+        self.main("init-sheet")
+        self.decide_all(unfit={("maps_loop", "q02", "A")})
+        code, out, err = self.main("score")
+        self.assertEqual((code, err), (0, ""))
+        # 1 of 5 unfit is 20%: between, settled on its own question by the pooled rule: go
+        self.assertIn("| `maps_loop` | 1 of 1 | 5 | 0 (0.0%) | 1 (20.0%) | between |", out)
+        self.assertIn("settled on its own 1 questions -> go", out)
+        self.assertIn("Deviation: maps_loop: answers outside its own questions (r01) are not "
+                      "counted", out)
+        self.assertIn("DECISION: STOP", out)                      # B says stop
+
+    def test_a_missing_fixed_question_is_a_deviation_and_a_failed_one_too(self):
+        data = dict(QUERIES, api_queries=["q01", "q02"])
+        self.queries_path.write_text(json.dumps(data), encoding="utf-8")
+        self.answers("maps_loop", q01=["A"])                      # the spend stop came first
+        self.main("init-sheet")
+        self.decide_all()
+        code, out, _ = self.main("score")
+        self.assertIn("| `maps_loop` | 1 of 2 |", out)
+        self.assertIn("Deviation: maps_loop: no answer for q02", out)
+        loop = json.loads((self.answers_dir / "maps_loop.json").read_text(encoding="utf-8"))
+        loop["answers"]["q02"] = {"query": "q02", "complete": True, "failed": True, "towns": []}
+        (self.answers_dir / "maps_loop.json").write_text(json.dumps(loop), encoding="utf-8")
+        code, out, _ = self.main("score")
+        self.assertIn("Deviation: maps_loop: every try failed for q02", out)
+        self.assertNotIn("listed no towns for q02", out)
 
     def test_without_the_app_test_rival_a_decides_and_it_is_a_deviation(self):
         self.answers("maps_loop", q01=["A", "B"], q02=["D"])
@@ -384,6 +416,43 @@ class EndToEnd(SheetCase):
         code, _, err = self.main("score")
         self.assertEqual(code, 2)
         self.assertIn("no answers and no check sheet yet", err)
+
+
+class Cost(SheetCase):
+    def round_(self, number: int, input_: int, output: int, thinking: int, cost: float,
+               tool: str) -> dict:
+        return {"round": number, "tools": [tool], "tool_calls": {tool: 2} if number > 1 else {},
+                "tokens": {"input": input_, "output": output + thinking,
+                           "of_which_thinking": thinking}, "cost_usd": cost}
+
+    def test_tokens_and_dollars_per_question_and_round(self):
+        self.answers_dir.mkdir()
+        loop = {"system": "maps_loop", "answers": {
+            "q02": {"query": "q02", "complete": True, "rounds": [
+                self.round_(1, 800, 400, 9000, 0.1400, "google_maps"),
+                self.round_(2, 3000, 500, 7000, 0.1215, "google_search")]},
+            "q01": {"query": "q01", "complete": True, "rounds": [
+                self.round_(1, 900, 300, 5000, 0.0822, "google_maps")]},
+            "r01": {"query": "r01", "complete": False, "rounds": [
+                self.round_(1, 10, 10, 10, 0.0010, "google_maps")]}}}
+        (self.answers_dir / "maps_loop.json").write_text(json.dumps(loop), encoding="utf-8")
+        code, out, _ = self.main("cost")
+        self.assertEqual(code, 0)
+        lines = out.splitlines()
+        self.assertEqual(lines[0], "| Question | Round | Tools offered | Tool calls | Input tokens "
+                                   "| Output tokens | Thinking tokens | US$ |")
+        self.assertEqual(lines[2], "| q01 | 1 | google_maps | none | 900 | 300 | 5,000 | 0.0822 |")
+        self.assertIn("| q02 | 2 | google_search | google_search 2 | 3,000 | 500 | 7,000 | 0.1215 |",
+                      lines)
+        self.assertIn("| **q02** | all 2 | | | 3,800 | 900 | 16,000 | **0.2615** |", lines)
+        self.assertIn("| **r01** (not finished) | all 1 | | | 10 | 10 | 10 | **0.0010** |", lines)
+        self.assertIn("Cost per question (a reported number, not a rule): mean $0.1719, "
+                      "lowest $0.0822, highest $0.2615; 2 questions, $0.3437 in all.", out)
+
+    def test_before_the_first_question(self):
+        code, out, _ = self.main("cost")
+        self.assertEqual(code, 0)
+        self.assertIn("the first real question measures it", out)
 
 
 class AppTemplate(SheetCase):
@@ -476,6 +545,14 @@ class RealQueries(unittest.TestCase):
             types = {l["type"] for l in query["limits"]}
             self.assertEqual(limit["direct_only"], "direct_train" in types, query["id"])
             self.assertEqual(limit["station_within_km"], 2.0 if "no_car" in types else 5.0)
+
+    def test_rival_a_has_five_fixed_questions_one_per_start_city(self):
+        fixed = self.data["api_queries"]
+        self.assertEqual(fixed, ["q01", "q04", "q07", "q09", "q11"])
+        by_id = {q["id"]: q for q in self.data["queries"]}
+        self.assertEqual([by_id[q]["start_city"] for q in fixed],
+                         ["Kraków", "Wrocław", "Poznań", "Gdańsk", "Katowice"])
+        self.assertEqual(score.load_queries(score.QUERIES_PATH)["api"], fixed)
 
     def test_spread_of_start_cities(self):
         stations = {"Kraków": "Kraków Główny", "Wrocław": "Wrocław Główny",

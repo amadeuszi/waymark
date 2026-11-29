@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Run one gate-1 system on one or all queries and keep a spend ledger.
 
-Systems (all on the same model, through Google's Gemini API):
+Systems (all on the same model, through Google's Gemini API). Gate 1 runs only
+maps_loop, on 5 fixed questions (`api_queries` in queries.json); no_tools and search
+are designed but not run (budget), and refuse real questions.
 
     no_tools    one call, no tools
     search      one call, Grounding with Google Search
@@ -14,7 +16,7 @@ Standard library only. The key is read from .env and sent in a header; it is
 never printed, logged or written to a file.
 
     python3 evals/gate1/run.py --system no_tools --dry-run "Which towns ...?"
-    python3 evals/gate1/run.py --system maps_loop --all --confirm-preregistered
+    python3 evals/gate1/run.py --all --confirm-preregistered    # maps_loop, its 5 questions
     python3 evals/gate1/run.py --report
     python3 evals/gate1/run.py --print-app-prompts
 """
@@ -610,10 +612,17 @@ class Runner:
 
 def maps_entry(loop_entry: dict) -> dict:
     """The system `maps` is round 1 of the maps_loop conversation: no extra call."""
-    first = dict(loop_entry["rounds"][0])
+    rounds = loop_entry.get("rounds") or []
+    first = dict(rounds[0]) if rounds else failed_entry(loop_entry["query"], "round 1 failed")
     first.update(query=loop_entry["query"], complete=True,
                  taken_from="round 1 of the maps_loop conversation")
     return first
+
+
+def failed_entry(query_id: str, reason: str) -> dict:
+    """A question whose every try failed: answered with no towns, reported as a deviation."""
+    return {"query": query_id, "complete": True, "failed": True, "stop_reason": reason,
+            "towns": [], "listed": [], "parse": "failed", "rounds": []}
 
 
 def load_answers(path: Path, system: str) -> dict:
@@ -642,6 +651,11 @@ def load_queries(path: Path | None = None) -> dict[str, dict]:
     return {q["id"]: q for q in data["queries"] + data["reserve"]}
 
 
+def api_question_ids(data: dict) -> list[str]:
+    """Rival A's questions in their fixed order (gate 1: 5 of the 12, for the budget)."""
+    return list(data.get("api_queries") or [q["id"] for q in data["queries"]])
+
+
 def git(*args: str) -> str:
     done = subprocess.run(["git", "-C", str(REPO), *args], capture_output=True, text=True)
     return done.stdout.strip() if done.returncode == 0 else ""
@@ -661,7 +675,7 @@ def check_preregistered() -> str:
 
 
 def report(ledger: Ledger, out=print) -> None:
-    """Spend so far, by system, and what a full run would cost at the same rate."""
+    """Spend so far, by system and per question. A cost, not a rule."""
     by_system: dict[str, dict] = {}
     for e in ledger.entries:
         row = by_system.setdefault(e["system"], {"calls": 0, "queries": set(), "cost": 0.0,
@@ -672,24 +686,24 @@ def report(ledger: Ledger, out=print) -> None:
         row["input"] += (e.get("tokens") or {}).get("input", 0)
         row["output"] += (e.get("tokens") or {}).get("output", 0)
         row["grounded"] += sum((e.get("grounded_queries") or {}).values())
-    projected = 0.0
     for system, row in sorted(by_system.items()):
         per_query = row["cost"] / max(1, len(row["queries"]))
-        projected += 12 * per_query
-        out(f"{system:10s} calls {row['calls']:3d}  queries {len(row['queries']):3d}  "
+        out(f"{system:15s} calls {row['calls']:3d}  queries {len(row['queries']):3d}  "
             f"tokens in {row['input']:8d} out {row['output']:8d}  "
             f"grounded {row['grounded']:4d}  ${row['cost']:.4f}  (${per_query:.4f} per query)")
     out(f"total ${ledger.total():.4f}; "
         f"${ledger.total_without_free_queries():.4f} if no grounded query were free")
-    out(f"12 queries per system at these per-query costs: about ${projected:.2f}")
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("--system", choices=RUNNABLE + ("maps",))
-    parser.add_argument("--query", action="append", default=[], help="a query id, e.g. q03")
-    parser.add_argument("--all", action="store_true", help="the 12 main queries")
-    parser.add_argument("--reserve", action="store_true", help="the 6 reserve queries")
+    parser.add_argument("--system", choices=RUNNABLE + ("maps",), default="maps_loop",
+                        help="default maps_loop, the only system gate 1 runs on real questions")
+    parser.add_argument("--query", action="append", default=[], help="a query id, e.g. q04")
+    parser.add_argument("--all", action="store_true",
+                        help="rival A's fixed questions (api_queries in queries.json), in order")
+    parser.add_argument("--reserve", action="store_true",
+                        help="with --print-app-prompts: the 6 reserve queries (chat apps only)")
     parser.add_argument("--confirm-preregistered", action="store_true",
                         help="needed for real queries: the pre-registration commit is pushed")
     parser.add_argument("--dry-run", metavar="QUESTION",
@@ -717,30 +731,36 @@ def main(argv: list[str] | None = None) -> int:
         report(ledger)
         return 0
     try:
-        if args.system is None:
-            raise Stop("give --system (no_tools, search or maps_loop), or --report")
         if args.system == "maps":
             raise Stop("`maps` is not run on its own: it is round 1 of `maps_loop`. "
                        "Run --system maps_loop; both answer files are written.")
+        fixed: list[str] = []
         if args.dry_run:
             if args.query or args.all or args.reserve:
                 raise Stop("--dry-run takes its own question: do not combine it with query ids")
             todo = [(args.dry_run_id, args.dry_run)]
             answers_dir, commit = DATA_DIR / "dryrun", None
         else:
+            if args.system not in GATE1_SYSTEMS:
+                raise Stop(f"`{args.system}` is not run in gate 1 (budget): only "
+                           f"{', '.join(GATE1_SYSTEMS)} answers real questions. See README.md.")
+            if args.reserve:
+                raise Stop("gate 1 has no API reserve questions: the reserve is for the chat apps")
             queries = load_queries()
-            data = json.loads(QUERIES_PATH.read_text(encoding="utf-8"))
-            ids = list(args.query)
-            ids += [q["id"] for q in data["queries"]] if args.all else []
-            ids += [q["id"] for q in data["reserve"]] if args.reserve else []
+            fixed = api_question_ids(json.loads(QUERIES_PATH.read_text(encoding="utf-8")))
+            ids = list(args.query) + (fixed if args.all else [])
             unknown = [i for i in ids if i not in queries]
             if unknown or not ids:
                 raise Stop(f"unknown or missing query ids: {unknown or 'none given'}")
+            outside = [i for i in dict.fromkeys(ids) if i not in fixed]
+            if outside:
+                raise Stop(f"rival A answers only {', '.join(fixed)}, in that order; "
+                           f"not {', '.join(outside)}")
             if not args.confirm_preregistered:
                 raise Stop("real queries need --confirm-preregistered "
                            "(the pre-registration commit must be pushed first)")
             commit = check_preregistered()
-            todo = [(i, queries[i]["question"]) for i in dict.fromkeys(ids)]
+            todo = [(i, queries[i]["question"]) for i in fixed if i in ids]  # the fixed order
             answers_dir = ANSWERS_DIR
 
         runner = Runner(read_key(), ledger, DATA_DIR / "raw", args.max_usd,
@@ -754,12 +774,21 @@ def main(argv: list[str] | None = None) -> int:
             if known and known.get("complete"):
                 print(f"[{args.system} {query_id}] already answered: one run per query, skipped")
                 continue
+            earlier = fixed[: fixed.index(query_id)] if query_id in fixed else []
+            waiting = [q for q in earlier if not (answers["answers"].get(q) or {}).get("complete")]
+            if waiting:
+                raise Stop(f"rival A answers its questions in a fixed order ({', '.join(fixed)}): "
+                           f"{waiting[0]} comes before {query_id}")
             if args.system == "maps_loop":
                 def save(entry: dict) -> None:
                     answers["answers"][entry["query"]] = entry
                     save_answers(path, answers)
 
-                entry = runner.run_loop(query_id, question, known, save)
+                try:
+                    entry = runner.run_loop(query_id, question, known, save)
+                except RetriesUsedUp as failed:
+                    print(f"[maps_loop {query_id}] {failed} Recorded as failed (a deviation).")
+                    entry = failed_entry(query_id, "round 1 failed on every try")
                 save(entry)
                 maps_path = answers_dir / "maps.json"
                 maps_answers = load_answers(maps_path, "maps")
@@ -767,11 +796,15 @@ def main(argv: list[str] | None = None) -> int:
                     maps_answers["preregistration_commit"] = commit
                 maps_answers["answers"][query_id] = maps_entry(entry)
                 save_answers(maps_path, maps_answers)
-                print(f"[maps_loop {query_id}] {entry['rounds_used']} rounds "
+                print(f"[maps_loop {query_id}] {entry.get('rounds_used', 0)} rounds "
                       f"({entry['stop_reason']}), {len(entry['towns'])} towns: "
                       f"{', '.join(entry['towns'])}")
             else:
-                entry = runner.run_single(args.system, query_id, question)
+                try:
+                    entry = runner.run_single(args.system, query_id, question)
+                except RetriesUsedUp as failed:
+                    print(f"[{args.system} {query_id}] {failed} Recorded as failed (a deviation).")
+                    entry = failed_entry(query_id, "failed on every try")
                 answers["answers"][query_id] = entry
                 save_answers(path, answers)
                 print(f"[{args.system} {query_id}] parse {entry['parse']}, "

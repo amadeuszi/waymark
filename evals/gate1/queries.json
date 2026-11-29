@@ -3,6 +3,8 @@
   "test_date": "2026-12-05",
   "window": "07:00-10:00",
   "closing_sentence": "I'm going on Saturday 5 December 2026 and will leave between 7 and 10 in the morning.",
+  "api_queries": ["q01", "q04", "q07", "q09", "q11"],
+  "api_queries_note": "Rival A (the API system maps_loop) answers only these 5, in this order, one per start city, for the budget. No API reserve questions. The chat apps answer all 12, and the 6 reserve ones if needed.",
   "queries": [
     {
       "id": "q01",

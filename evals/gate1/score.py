@@ -4,6 +4,7 @@
     python3 evals/gate1/score.py app-template app_gemini   # answers file to fill in by hand
     python3 evals/gate1/score.py init-sheet                # one row per (system, query, town)
     python3 evals/gate1/score.py score                     # shares, verdicts, the decision
+    python3 evals/gate1/score.py cost                      # tokens and US$ per question and round
 
 The check sheet (check-sheet.csv) has one row per town a system listed. Each limit
 of the query gets `pass` or `break`, the fit fact gets `yes` or `no`, and every
@@ -33,7 +34,9 @@ QUERIES_PATH = HERE / "queries.json"
 ANSWERS_DIR = HERE / "answers"
 SHEET_PATH = HERE / "check-sheet.csv"
 
-API_SYSTEMS = ("no_tools", "search", "maps", "maps_loop")
+# The API systems gate 1 runs: maps_loop and its round 1 (`maps`), on the questions in
+# `api_queries`. `no_tools` and `search` are designed but not run (budget).
+API_SYSTEMS = ("maps", "maps_loop")
 APPS = {"app_gemini": "Gemini web app", "app_chatgpt": "ChatGPT web app"}  # tie: the first
 SYSTEMS = API_SYSTEMS + tuple(APPS)
 RIVAL_A = "maps_loop"  # the API system that decides; may only change before any real query
@@ -94,13 +97,20 @@ def pooled_verdict(pooled: Counts) -> str:
     return "stop"
 
 
-def rival_verdict(main: Counts, reserve: Counts | None) -> dict:
-    """A rival's verdict. `final` is None while a between still waits for the reserve round."""
+def rival_verdict(main: Counts, reserve: Counts | None, has_reserve: bool = True) -> dict:
+    """A rival's verdict. `final` is None while a between still waits for the reserve round.
+
+    A rival with no reserve questions (rival A) settles a between on its own questions
+    with the pooled rule.
+    """
     first = first_verdict(main)
     out = {"first": first, "final": first, "pooled": None}
     if first == "between":
         out["final"] = None
-        if reserve is not None:
+        if not has_reserve:
+            out["pooled"] = main
+            out["final"] = pooled_verdict(main)
+        elif reserve is not None:
             out["pooled"] = main + reserve
             out["final"] = pooled_verdict(out["pooled"])
     return out
@@ -134,6 +144,7 @@ def load_queries(path: Path) -> dict:
     data = json.loads(Path(path).read_text(encoding="utf-8"))
     out = {"main": [q["id"] for q in data["queries"]], "reserve": [q["id"] for q in data["reserve"]],
            "limits": {}, "questions": {}}
+    out["api"] = list(data.get("api_queries") or out["main"])  # rival A's own questions
     for query in data["queries"] + data["reserve"]:
         out["limits"][query["id"]] = [limit["type"] for limit in query["limits"]]
         out["questions"][query["id"]] = query["question"]
@@ -291,8 +302,8 @@ def check_sheet(queries: dict, answers: dict[str, dict], rows: list[dict]) -> No
                          + (f"\n  ... and {len(errors) - 40} more" if len(errors) > 40 else ""))
 
 
-def count_rows(rows: list[dict], system: str, which: str) -> Counts:
-    counted = [row for row in rows if row["system"] == system and row["set"] == which
+def count_rows(rows: list[dict], system: str, query_ids: list[str]) -> Counts:
+    counted = [row for row in rows if row["system"] == system and row["query"] in query_ids
                and row["counted"] == COUNTED]
     return Counts(len(counted), sum(breaks_a_limit(row) for row in counted),
                   sum(is_unfit(row) for row in counted))
@@ -306,20 +317,28 @@ def score(queries: dict, answers: dict[str, dict], rows: list[dict]) -> dict:
         answered = answers.get(system)
         if answered is None:
             continue
-        main_ids = [q for q in queries["main"] if q in answered]
-        reserve_ids = [q for q in queries["reserve"] if q in answered]
-        main = count_rows(rows, system, "main")
-        reserve_done = len(reserve_ids) == len(queries["reserve"])
-        reserve = count_rows(rows, system, "reserve") if reserve_done else None
+        own_main = queries["api"] if system in API_SYSTEMS else queries["main"]
+        own_reserve = [] if system in API_SYSTEMS else queries["reserve"]
+        main_ids = [q for q in own_main if q in answered]
+        reserve_ids = [q for q in own_reserve if q in answered]
+        main = count_rows(rows, system, own_main)
+        reserve_done = bool(own_reserve) and len(reserve_ids) == len(own_reserve)
+        reserve = count_rows(rows, system, own_reserve) if reserve_done else None
         entry = {
-            "main": main, "reserve": reserve,
+            "main": main, "reserve": reserve, "questions": len(own_main),
             "main_answered": len(main_ids), "reserve_answered": len(reserve_ids),
-            "no_towns": [q for q in main_ids + reserve_ids if not answered[q].get("towns")],
+            "no_towns": [q for q in main_ids + reserve_ids
+                         if not answered[q].get("towns") and not answered[q].get("failed")],
             "failed": [q for q in main_ids + reserve_ids if answered[q].get("failed")],
-            "unanswered": [q for q in queries["main"] if q not in answered],
-            **rival_verdict(main, reserve),
+            "unanswered": [q for q in own_main if q not in answered],
+            **rival_verdict(main, reserve, has_reserve=bool(own_reserve)),
         }
         result["systems"][system] = entry
+        outside = [q for q in answered if q not in own_main + own_reserve]
+        if outside:
+            result["deviations"].append(
+                f"{system}: answers outside its own questions ({', '.join(outside)}) "
+                "are not counted")
         if entry["unanswered"]:
             result["deviations"].append(
                 f"{system}: no answer for {', '.join(entry['unanswered'])}; "
@@ -363,11 +382,11 @@ def report(result: dict, out=print) -> None:
     out(f"Check sheet: {result['rows']} rows, {result['duplicates']} duplicates not counted, "
         f"{result['rechecked']} re-checked.")
     out("")
-    out("| System | Queries answered | Towns listed | Break a limit | Unfit | Rule on the main queries |")
+    out("| System | Questions answered | Towns listed | Break a limit | Unfit | Rule on its questions |")
     out("|---|---|---|---|---|---|")
     for system, entry in result["systems"].items():
         main = entry["main"]
-        out(f"| `{system}` | {entry['main_answered']} | {main.listed} | "
+        out(f"| `{system}` | {entry['main_answered']} of {entry['questions']} | {main.listed} | "
             f"{main.broken} ({percent(main.broken_share)}) | "
             f"{main.unfit} ({percent(main.unfit_share)}) | {entry['first']} |")
     out("")
@@ -378,7 +397,9 @@ def report(result: dict, out=print) -> None:
             continue
         line = f"Rival {label}: `{name}`: {counts_text(entry['main'])} -> {entry['first']}"
         if entry["first"] == "between":
-            if entry["pooled"] is None:
+            if name in API_SYSTEMS:
+                line += f"; settled on its own {entry['questions']} questions -> {entry['final']}"
+            elif entry["pooled"] is None:
                 line += (f"; reserve round needed ({entry['reserve_answered']} "
                          "reserve queries answered so far)")
             else:
@@ -391,6 +412,49 @@ def report(result: dict, out=print) -> None:
     for system, entry in result["systems"].items():
         if entry["no_towns"]:
             out(f"Note: `{system}` listed no towns for {', '.join(entry['no_towns'])}.")
+
+
+def cost_table(answers_path: Path, order: list[str], out=print) -> None:
+    """Tokens and US$ per question and per round of rival A. Reported, not part of the rule.
+
+    `output` is the visible answer; thinking is billed as output too and shown on its own.
+    Only the try that answered is in the answers file; failed tries are in the ledger
+    (`run.py --report`).
+    """
+    path = Path(answers_path)
+    answers = json.loads(path.read_text(encoding="utf-8")).get("answers", {}) if path.exists() else {}
+    if not answers:
+        out(f"Cost: no answers in {path.name} yet; the first real question measures it.")
+        return
+    out("| Question | Round | Tools offered | Tool calls | Input tokens | Output tokens "
+        "| Thinking tokens | US$ |")
+    out("|---|---|---|---|---:|---:|---:|---:|")
+    totals = []
+    for query in [q for q in order if q in answers] + [q for q in answers if q not in order]:
+        entry = answers[query]
+        rounds = entry.get("rounds") or []
+        sums = {"input": 0, "output": 0, "thinking": 0, "cost": 0.0}
+        for one in rounds:
+            tokens = one.get("tokens") or {}
+            thinking = tokens.get("of_which_thinking", 0)
+            values = {"input": tokens.get("input", 0), "output": tokens.get("output", 0) - thinking,
+                      "thinking": thinking, "cost": one.get("cost_usd") or 0.0}
+            for name in sums:
+                sums[name] += values[name]
+            calls = ", ".join(f"{tool} {n}" for tool, n in (one.get("tool_calls") or {}).items())
+            out(f"| {query} | {one.get('round')} | {', '.join(one.get('tools') or []) or 'none'} "
+                f"| {calls or 'none'} | {values['input']:,} | {values['output']:,} "
+                f"| {values['thinking']:,} | {values['cost']:.4f} |")
+        state = "" if entry.get("complete") else " (not finished)"
+        state = " (failed)" if entry.get("failed") else state
+        out(f"| **{query}**{state} | all {len(rounds)} | | | {sums['input']:,} | {sums['output']:,} "
+            f"| {sums['thinking']:,} | **{sums['cost']:.4f}** |")
+        if entry.get("complete") and not entry.get("failed"):
+            totals.append(sums["cost"])
+    if totals:
+        out(f"\nCost per question (a reported number, not a rule): mean ${sum(totals) / len(totals):.4f}, "
+            f"lowest ${min(totals):.4f}, highest ${max(totals):.4f}; "
+            f"{len(totals)} questions, ${sum(totals):.4f} in all.")
 
 
 def app_template(app: str, queries: dict, path: Path, reserve: bool) -> int:
@@ -423,7 +487,7 @@ def app_template(app: str, queries: dict, path: Path, reserve: bool) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("command", choices=("app-template", "init-sheet", "score"))
+    parser.add_argument("command", choices=("app-template", "init-sheet", "score", "cost"))
     parser.add_argument("app", nargs="?", choices=tuple(APPS), help="for app-template")
     parser.add_argument("--reserve", action="store_true",
                         help="app-template: add the 6 reserve queries")
@@ -440,6 +504,10 @@ def main(argv: list[str] | None = None) -> int:
             added = app_template(args.app, queries, path, args.reserve)
             print(f"{path}: {added} queries added. Fill in plan, model_shown, date and the towns.")
             return 0
+        loop_path = args.answers_dir / f"{RIVAL_A}.json"
+        if args.command == "cost":
+            cost_table(loop_path, queries["api"])
+            return 0
         answers = load_answers(args.answers_dir)
         rows = load_sheet(args.sheet) if args.sheet.exists() else []
         if args.command == "init-sheet":
@@ -450,6 +518,8 @@ def main(argv: list[str] | None = None) -> int:
         if not rows and not answers:
             raise ScoreError("no answers and no check sheet yet")
         report(score(queries, answers, rows))
+        print("")
+        cost_table(loop_path, queries["api"])
     except ScoreError as error:
         print(f"NOT SCORED: {error}", file=sys.stderr)
         return 2

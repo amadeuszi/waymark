@@ -15,6 +15,7 @@ changes its pitch. "Stop" is as good a result as "go".
 
 12 questions (plus 6 in reserve) about trips by train in Poland, written blind: no model was asked and no town was
 looked up. Each has hard limits and one fit fact. Full text and exact definitions: [`queries.json`](queries.json).
+The chat apps answer all 12; the API system answers 5 of them, one per start city: **q01, q04, q07, q09, q11**.
 
 | Id | From | Hard limits | Fit fact | Decided by |
 |---|---|---|---|---|
@@ -42,14 +43,22 @@ and then the same request: **"List up to 10 towns, only towns that fit."**
 
 ## Who answers
 
-**Test A, the API.** Four systems, one model, one run per question.
+**Test A, the API.** One system runs, once per question, on 5 questions.
 
 | System | Tools | Calls | Role |
 |---|---|---|---|
-| `maps_loop` | Google Maps + Google Search grounding | one conversation, up to 3 rounds | **decides (rival A)** |
-| `maps` | the same | round 1 of that conversation, no extra call | reported: what did the loop change? |
-| `search` | Google Search grounding | 1 | reported |
-| `no_tools` | none | 1 | reported |
+| `maps_loop` | round 1: Google Maps grounding; check rounds: Google Search grounding | one conversation, up to 3 rounds | **decides (rival A)** |
+| `maps` | Google Maps grounding | round 1 of that conversation, no extra call | reported: what did the loop change? |
+| `search` | Google Search grounding | not run: budget | designed only |
+| `no_tools` | none | not run: budget | designed only |
+
+- **Questions:** q01, q04, q07, q09, q11, in this order (`api_queries` in `queries.json`). No reserve questions
+  on the API side. If the spend stop ends the run early, the missing questions are listed as a deviation, never
+  swapped for others.
+- **One tool per request:** Google's API refuses Maps and Search in one request (HTTP 400, "'google_maps' and
+  'google_search' cannot be combined in the same request", trial call on 2026-11-29). So round 1 offers Maps
+  only, and the check rounds offer Search only, chained in one conversation (`previous_interaction_id`). Whether
+  the model calls the tool it is offered is its own choice; each round records the tool calls it made.
 
 - **Settings:** model `gemini-4-neon` on Google's Gemini Interactions API (`POST /v1beta/interactions`,
   `Api-Revision: 2026-05-20`), `thinking_level: high`, no system prompt, no location, all else default (model id,
@@ -119,15 +128,15 @@ Who checks: agents and code, no person. One agent fills the rows; an independent
 
 ## The rule
 
-For each rival, over all towns it listed for the 12 questions: the share that break at least one limit, and the
-share that are unfit. Shares are compared exactly, not rounded ([`score.py`](score.py)); a rival that lists no
+For each rival, over all towns it listed for its questions (A: 5, B: 12): the share that break at least one
+limit, and the share that are unfit. Shares are compared exactly, not rounded ([`score.py`](score.py)); a rival that lists no
 towns at all has shares of 0%.
 
 | Verdict | When |
 |---|---|
 | **stop** | 5% or fewer break a limit **and** 10% or fewer are unfit |
 | **go** | 15% or more break a limit |
-| **between** | anything else: the 6 reserve questions are run for that rival; with all 18 pooled, **go** only if 15% or more break a limit **or** 20% or more are unfit; else **stop** |
+| **between** | anything else. Rival B: the 6 reserve questions are run and all 18 pooled. Rival A has no reserve: its 5 questions stand as they are. Then **go** only if 15% or more break a limit **or** 20% or more are unfit; else **stop** |
 
 | B (better chat app) | A (`maps_loop`) | Decision |
 |---|---|---|
@@ -146,19 +155,23 @@ Made before the run by the coding agent that set up the test. The repo owner's p
 |---|---|---|
 | `maps_loop` | 8% | 7% (so: between) |
 | `maps` | 12% | 8% |
-| `search` | 15% | 8% |
-| `no_tools` | 22% | 10% |
+| `search` | not run | not run |
+| `no_tools` | not run | not run |
 
 ## Cost
 
-All API calls of the gate, the trial run included, stay under US$5. `run.py` keeps a ledger (tokens × list
-price), prints the total after every call and starts no call that could take it past `--max-usd` (default 4.50).
-List prices on 2026-11-29: input $3.00, output with thinking $15.00 per million tokens; Search and Maps grounding
-5,000 free requests a month, then $14 per 1,000.
+All API calls of the gate, trial calls included, stay under US$5: `run.py` keeps a ledger (tokens × list price),
+prints the total after every call and starts no call that could take it past `--max-usd` (default 4.50); the
+Google project also has a spend cap of PLN 20. What one question costs is not known before the run: the first real
+question measures it. **Cost per question is a reported number, not part of the rule:** `RESULTS.md` shows, per
+question and per round, the input, output and thinking tokens and the cost in US$ (`score.py cost`). List prices
+on 2026-11-29: input $3.00, output with thinking $15.00 per million tokens; Search and Maps grounding 5,000 free
+requests a month, then $14 per 1,000.
 
 ## What this test cannot show
 
-- One run per question and 12 questions (18 at most): the shares are rough, and small gaps mean nothing.
+- One run per question; 5 questions for the API, 12 (18 at most) for the chat apps: the shares are rough, and
+  small gaps mean nothing.
 - One model, one country, one Saturday, questions in English.
 - Every check is done by agents and code, none by a person.
 - The fit facts are only as good as OpenStreetMap and Wikidata: a real castle missing there counts as unfit.
@@ -169,9 +182,9 @@ List prices on 2026-11-29: input $3.00, output with thinking $15.00 per million 
 
 ```sh
 python3 -m unittest                                    # from the repo root
-python3 evals/gate1/run.py --system maps_loop --all --confirm-preregistered   # GEMINI_API_KEY in .env
+python3 evals/gate1/run.py --all --confirm-preregistered   # maps_loop on its 5 questions; GEMINI_API_KEY in .env
 python3 evals/gate1/run.py --print-app-prompts         # the text to type into the chat apps
-python3 evals/gate1/score.py init-sheet                # one row per listed town, then: score
+python3 evals/gate1/score.py init-sheet                # one row per listed town, then: score, cost
 ```
 
 Raw API responses go to `data/gate1/raw/` (not committed), the parsed lists to `answers/`. Each script has `--help`.
