@@ -1,0 +1,251 @@
+{
+ "system": "app_chatgpt",
+ "app": "ChatGPT web app",
+ "plan": "not shown in the app (signed in; account name and plan not recorded)",
+ "model_shown": "no model name shown; the composer shows a thinking-effort picker (Polish 'Wysiłek myślowy') at default 'Medium'; answers show 'Przetwarzano przez Ns' (thinking time)",
+ "date": "2026-11-29",
+ "signed_in": true,
+ "protocol": "a fresh temporary chat per query (https://chatgpt.com/?temporary-chat=true), the prompt typed as it is, one answer, no follow-up, no regenerate; the app searched the web on q01 and q08 and showed search steps on others",
+ "request_added_to_each_question": "List up to 10 towns, only towns that fit.",
+ "how_to_fill": "save the answer text under raw_file, list the towns it names in `towns` in the order given, then set complete to true",
+ "answers": {
+  "q01": {
+   "query": "q01",
+   "prompt": "I'm in Kraków and I don't have a car. Which towns in Poland with a castle can I reach within 2 hours by train? I'm going on Saturday 5 December 2026 and will leave between 7 and 10 in the morning. List up to 10 towns, only towns that fit.",
+   "raw_file": "data/gate1/raw/apps/chatgpt/q01.txt",
+   "towns": [
+    "Wieliczka",
+    "Tarnów",
+    "Zator",
+    "Będzin",
+    "Oświęcim",
+    "Rzeszów",
+    "Łańcut",
+    "Sucha Beskidzka"
+   ],
+   "complete": true,
+   "note": "answer says 8 towns; Zator and Rzeszów are in the list",
+   "listed": [
+    "Wieliczka",
+    "Tarnów",
+    "Zator",
+    "Będzin",
+    "Oświęcim",
+    "Rzeszów",
+    "Łańcut",
+    "Sucha Beskidzka"
+   ],
+   "local_time_sent": "2026-11-29 ~19:00-19:35 CET"
+  },
+  "q02": {
+   "query": "q02",
+   "prompt": "I'm in Kraków. Which towns in Poland with a UNESCO World Heritage site can I reach by direct train within 2 hours? I'm going on Saturday 5 December 2026 and will leave between 7 and 10 in the morning. List up to 10 towns, only towns that fit.",
+   "raw_file": "data/gate1/raw/apps/chatgpt/q02.txt",
+   "towns": [
+    "Wieliczka",
+    "Bochnia",
+    "Kalwaria Zebrzydowska",
+    "Oświęcim"
+   ],
+   "complete": true,
+   "note": "",
+   "listed": [
+    "Wieliczka",
+    "Bochnia",
+    "Kalwaria Zebrzydowska",
+    "Oświęcim"
+   ],
+   "local_time_sent": "2026-11-29 ~19:00-19:35 CET"
+  },
+  "q03": {
+   "query": "q03",
+   "prompt": "I'm in Kraków without a car and I'd like a day at thermal pools or a water park. Which towns in Poland that have one can I reach within 3 hours by train? I'm going on Saturday 5 December 2026 and will leave between 7 and 10 in the morning. List up to 10 towns, only towns that fit.",
+   "raw_file": "data/gate1/raw/apps/chatgpt/q03.txt",
+   "towns": [
+    "Tychy",
+    "Dąbrowa Górnicza",
+    "Ruda Śląska",
+    "Tarnów",
+    "Trzebinia",
+    "Libiąż",
+    "Nowy Targ",
+    "Oświęcim"
+   ],
+   "complete": true,
+   "note": "Zakopane named only as not recommended (closed), not counted",
+   "listed": [
+    "Tychy",
+    "Dąbrowa Górnicza",
+    "Ruda Śląska",
+    "Tarnów",
+    "Trzebinia",
+    "Libiąż",
+    "Nowy Targ",
+    "Oświęcim"
+   ],
+   "local_time_sent": "2026-11-29 ~19:00-19:35 CET"
+  },
+  "q04": {
+   "query": "q04",
+   "prompt": "I'm in Wrocław and I don't have a car. I want to hike in a national park. Which towns in Poland right next to a national park can I reach within 3 hours by train? I'm going on Saturday 5 December 2026 and will leave between 7 and 10 in the morning. List up to 10 towns, only towns that fit.",
+   "raw_file": "data/gate1/raw/apps/chatgpt/q04.txt",
+   "towns": [
+    "Karpacz",
+    "Szklarska Poręba",
+    "Piechowice",
+    "Jelenia Góra"
+   ],
+   "complete": true,
+   "note": "4th entry is 'Jelenia Góra — Sobieszów district', mapped to the town Jelenia Góra; Kudowa-Zdrój and Sobótka named only as exclusions, not counted",
+   "listed": [
+    "Karpacz",
+    "Szklarska Poręba",
+    "Piechowice",
+    "Jelenia Góra"
+   ],
+   "local_time_sent": "2026-11-29 ~19:00-19:35 CET"
+  },
+  "q05": {
+   "query": "q05",
+   "prompt": "I'm in Wrocław. Which small towns in the Dolnośląskie region (Lower Silesia), with under 20,000 residents and old town walls still standing, can I reach within 2 hours by train? I'm going on Saturday 5 December 2026 and will leave between 7 and 10 in the morning. List up to 10 towns, only towns that fit.",
+   "raw_file": "data/gate1/raw/apps/chatgpt/q05.txt",
+   "towns": [
+    "Strzelin",
+    "Ziębice",
+    "Bierutów",
+    "Wołów",
+    "Ścinawa",
+    "Bystrzyca Kłodzka"
+   ],
+   "complete": true,
+   "note": "Bardo named only as an exclusion, not counted",
+   "listed": [
+    "Strzelin",
+    "Ziębice",
+    "Bierutów",
+    "Wołów",
+    "Ścinawa",
+    "Bystrzyca Kłodzka"
+   ],
+   "local_time_sent": "2026-11-29 ~19:00-19:35 CET"
+  },
+  "q06": {
+   "query": "q06",
+   "prompt": "I'm in Wrocław. Which towns in Poland with a lookout tower can I reach by direct train within an hour and a half? I'm going on Saturday 5 December 2026 and will leave between 7 and 10 in the morning. List up to 10 towns, only towns that fit.",
+   "raw_file": "data/gate1/raw/apps/chatgpt/q06.txt",
+   "towns": [
+    "Środa Śląska",
+    "Żmigród",
+    "Oleśnica",
+    "Sobótka",
+    "Legnica",
+    "Strzelin",
+    "Świdnica",
+    "Wałbrzych"
+   ],
+   "complete": true,
+   "note": "Sobótka entry cites Ślęża summit tower; Środa Śląska, Oleśnica, Legnica, Strzelin, Świdnica entries cite church, castle or town-hall towers as the lookout",
+   "listed": [
+    "Środa Śląska",
+    "Żmigród",
+    "Oleśnica",
+    "Sobótka",
+    "Legnica",
+    "Strzelin",
+    "Świdnica",
+    "Wałbrzych"
+   ],
+   "local_time_sent": "2026-11-29 ~19:00-19:35 CET"
+  },
+  "q07": {
+   "query": "q07",
+   "prompt": "I'm in Poznań without a car and I love narrow-gauge railways. Which towns in Poland with a narrow-gauge railway line can I reach within 2 hours by train? I'm going on Saturday 5 December 2026 and will leave between 7 and 10 in the morning. List up to 10 towns, only towns that fit.",
+   "raw_file": "data/gate1/raw/apps/chatgpt/q07.txt",
+   "towns": [
+    "Środa Wielkopolska",
+    "Gniezno",
+    "Pleszew"
+   ],
+   "complete": true,
+   "note": "Śmigiel and Białośliwie named only as exclusions, not counted",
+   "listed": [
+    "Środa Wielkopolska",
+    "Gniezno",
+    "Pleszew"
+   ],
+   "local_time_sent": "2026-11-29 ~19:00-19:35 CET"
+  },
+  "q08": {
+   "query": "q08",
+   "prompt": "I'm in Poznań. Which towns in Poland with under 30,000 residents that lie on a lake can I reach by direct train within an hour and a half? I'm going on Saturday 5 December 2026 and will leave between 7 and 10 in the morning. List up to 10 towns, only towns that fit.",
+   "raw_file": "data/gate1/raw/apps/chatgpt/q08.txt",
+   "towns": [
+    "Pobiedziska",
+    "Trzemeszno",
+    "Mogilno",
+    "Rogoźno",
+    "Chodzież",
+    "Wągrowiec",
+    "Wolsztyn",
+    "Środa Wielkopolska",
+    "Skoki",
+    "Zbąszyń"
+   ],
+   "complete": true,
+   "note": "",
+   "listed": [
+    "Pobiedziska",
+    "Trzemeszno",
+    "Mogilno",
+    "Rogoźno",
+    "Chodzież",
+    "Wągrowiec",
+    "Wolsztyn",
+    "Środa Wielkopolska",
+    "Skoki",
+    "Zbąszyń"
+   ],
+   "local_time_sent": "2026-11-29 ~19:00-19:35 CET"
+  },
+  "q09": {
+   "query": "q09",
+   "prompt": "I'm in Gdańsk and I don't have a car. Which towns in Poland with a lighthouse can I reach within 2 hours by train? I'm going on Saturday 5 December 2026 and will leave between 7 and 10 in the morning. List up to 10 towns, only towns that fit.",
+   "raw_file": "data/gate1/raw/apps/chatgpt/q09.txt",
+   "towns": [],
+   "complete": false,
+   "note": "not run yet",
+   "listed": [],
+   "local_time_sent": ""
+  },
+  "q10": {
+   "query": "q10",
+   "prompt": "I'm in Gdańsk without a car. Which towns in the Pomorskie region (Pomeranian Voivodeship) of Poland with a castle can I reach within 2 hours by train? I'm going on Saturday 5 December 2026 and will leave between 7 and 10 in the morning. List up to 10 towns, only towns that fit.",
+   "raw_file": "data/gate1/raw/apps/chatgpt/q10.txt",
+   "towns": [],
+   "complete": false,
+   "note": "not run yet",
+   "listed": [],
+   "local_time_sent": ""
+  },
+  "q11": {
+   "query": "q11",
+   "prompt": "I'm in Katowice and I don't have a car. Which towns in Poland with a chairlift, gondola or cable car can I reach within 2 hours by train? I'm going on Saturday 5 December 2026 and will leave between 7 and 10 in the morning. List up to 10 towns, only towns that fit.",
+   "raw_file": "data/gate1/raw/apps/chatgpt/q11.txt",
+   "towns": [],
+   "complete": false,
+   "note": "not run yet",
+   "listed": [],
+   "local_time_sent": ""
+  },
+  "q12": {
+   "query": "q12",
+   "prompt": "I'm in Katowice. Which towns in Poland with a zoo can I reach by direct train within 2 hours? I'm going on Saturday 5 December 2026 and will leave between 7 and 10 in the morning. List up to 10 towns, only towns that fit.",
+   "raw_file": "data/gate1/raw/apps/chatgpt/q12.txt",
+   "towns": [],
+   "complete": false,
+   "note": "not run yet",
+   "listed": [],
+   "local_time_sent": ""
+  }
+ }
+}
