@@ -211,41 +211,86 @@
    "query": "q09",
    "prompt": "I'm in Gdańsk and I don't have a car. Which towns in Poland with a lighthouse can I reach within 2 hours by train? I'm going on Saturday 5 December 2026 and will leave between 7 and 10 in the morning. List up to 10 towns, only towns that fit.",
    "raw_file": "data/gate1/raw/apps/chatgpt/q09.txt",
-   "towns": [],
-   "complete": false,
-   "note": "not run yet",
-   "listed": [],
-   "local_time_sent": ""
+   "towns": [
+    "Sopot",
+    "Jastarnia",
+    "Hel"
+   ],
+   "complete": true,
+   "note": "answer says 3 towns",
+   "listed": [
+    "Sopot",
+    "Jastarnia",
+    "Hel"
+   ],
+   "local_time_sent": "~19:05 CET"
   },
   "q10": {
    "query": "q10",
    "prompt": "I'm in Gdańsk without a car. Which towns in the Pomorskie region (Pomeranian Voivodeship) of Poland with a castle can I reach within 2 hours by train? I'm going on Saturday 5 December 2026 and will leave between 7 and 10 in the morning. List up to 10 towns, only towns that fit.",
    "raw_file": "data/gate1/raw/apps/chatgpt/q10.txt",
-   "towns": [],
-   "complete": false,
-   "note": "not run yet",
-   "listed": [],
-   "local_time_sent": ""
+   "towns": [
+    "Malbork",
+    "Sztum",
+    "Kwidzyn",
+    "Prabuty",
+    "Lębork"
+   ],
+   "complete": true,
+   "note": "5 towns; Słupsk, Gniew, Bytów, Człuchów named only as exclusions (not counted)",
+   "listed": [
+    "Malbork",
+    "Sztum",
+    "Kwidzyn",
+    "Prabuty",
+    "Lębork"
+   ],
+   "local_time_sent": "~19:10 CET"
   },
   "q11": {
    "query": "q11",
    "prompt": "I'm in Katowice and I don't have a car. Which towns in Poland with a chairlift, gondola or cable car can I reach within 2 hours by train? I'm going on Saturday 5 December 2026 and will leave between 7 and 10 in the morning. List up to 10 towns, only towns that fit.",
    "raw_file": "data/gate1/raw/apps/chatgpt/q11.txt",
-   "towns": [],
-   "complete": false,
-   "note": "not run yet",
-   "listed": [],
-   "local_time_sent": ""
+   "towns": [
+    "Ustroń",
+    "Wisła",
+    "Bielsko-Biała",
+    "Chorzów"
+   ],
+   "complete": true,
+   "note": "4 towns; Szczyrk and Zwardoń named only as exclusions (not counted); the answer says 'three' in its intro but lists four",
+   "listed": [
+    "Ustroń",
+    "Wisła",
+    "Bielsko-Biała",
+    "Chorzów"
+   ],
+   "local_time_sent": "~19:15 CET"
   },
   "q12": {
    "query": "q12",
    "prompt": "I'm in Katowice. Which towns in Poland with a zoo can I reach by direct train within 2 hours? I'm going on Saturday 5 December 2026 and will leave between 7 and 10 in the morning. List up to 10 towns, only towns that fit.",
    "raw_file": "data/gate1/raw/apps/chatgpt/q12.txt",
-   "towns": [],
-   "complete": false,
-   "note": "not run yet",
-   "listed": [],
-   "local_time_sent": ""
+   "towns": [
+    "Sosnowiec",
+    "Kraków",
+    "Chorzów",
+    "Opole",
+    "Wrocław",
+    "Ustroń"
+   ],
+   "complete": true,
+   "note": "6 towns; Ustroń arrives in 1 h 58 min at Ustroń station, 2 h 1 min at Ustroń Zdrój (as the answer says)",
+   "listed": [
+    "Sosnowiec",
+    "Kraków",
+    "Chorzów",
+    "Opole",
+    "Wrocław",
+    "Ustroń"
+   ],
+   "local_time_sent": "~19:20 CET"
   }
- }
+ },
+ "complete": true
 }
