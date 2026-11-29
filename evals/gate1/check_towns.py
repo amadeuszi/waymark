@@ -234,7 +234,7 @@ def in_named_boundary(lat: float, lon: float, name: str) -> list[str]:
 
 
 RATE_LIMIT_WAIT = 65.0  # WDQS has answered "1 req / min" during outages: wait past the minute
-MAX_WAIT = 600.0  # a Retry-After longer than this is capped, not obeyed blindly
+MAX_WAIT = 1800.0  # WDQS has asked for 1000 s; a longer Retry-After is capped, not obeyed blindly
 FETCH_TRIES = 6
 
 
@@ -253,7 +253,7 @@ def retry_wait(error: urllib.error.HTTPError, attempt: int) -> float:
 def fetch_json(url: str, cache_key: str, opener=None, sleep=time.sleep) -> dict:
     """GET a JSON document (Wikidata), cached under data/gate1/check/ like Overpass answers.
 
-    HTTP 429 waits out the rate limit (Retry-After, at least 65 s, at most 10 min), for at most
+    HTTP 429 waits out the rate limit (Retry-After, at least 65 s, at most 30 min), for at most
     FETCH_TRIES tries; 5xx and network errors wait 15, 30, 45 s ...
     """
     opener = opener or urllib.request.urlopen
@@ -726,13 +726,16 @@ def main(argv: list[str] | None = None) -> int:
                         help="fill: settle a name by hand, as query:listed name=node/<id>")
     parser.add_argument("--missing", action="append", default=[],
                         help="fill: a name that is no place in Poland, as query:listed name=reason")
+    parser.add_argument("--skip", action="append", default=[],
+                        help="fill: leave the rows of this question for a later run (e.g. q02 while "
+                             "the Wikidata Query Service rate-limits)")
     args = parser.parse_args(argv)
     QUERIES.update(json.loads(QUERIES_PATH.read_text(encoding="utf-8")))
     if args.command == "stations":
         build_stations(QUERIES, QUERIES["api_queries"])
         return 0
     by_id = {q["id"]: q for q in QUERIES["queries"]}
-    ids = list(by_id)  # the 12 main questions
+    ids = [qid for qid in by_id if qid not in args.skip]  # the 12 main questions, less any skipped
     chosen = {key: int(node.removeprefix("node/")) for key, node in parse_settled(args.place).items()}
     missing = parse_settled(args.missing, "no such place in Poland")
     rows = load_sheet(args.sheet)
