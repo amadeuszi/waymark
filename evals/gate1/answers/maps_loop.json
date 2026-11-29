@@ -1,0 +1,1306 @@
+{
+ "system": "maps_loop",
+ "model": "gemini-4-neon",
+ "api": "Gemini Interactions API (v1beta), Api-Revision 2026-05-20",
+ "thinking_level": "high",
+ "tools": {
+  "round 1": [
+   {
+    "type": "google_maps"
+   }
+  ],
+  "check rounds": [
+   {
+    "type": "google_search"
+   }
+  ]
+ },
+ "answers": {
+  "q01": {
+   "query": "q01",
+   "complete": true,
+   "rounds": [
+    {
+     "towns": [
+      "Wieliczka",
+      "Tarnów",
+      "Oświęcim",
+      "Sucha Beskidzka",
+      "Sosnowiec",
+      "Gliwice",
+      "Będzin",
+      "Rzeszów",
+      "Pszczyna",
+      "Łańcut"
+     ],
+     "listed": [
+      "Wieliczka",
+      "Tarnów",
+      "Oświęcim",
+      "Sucha Beskidzka",
+      "Sosnowiec",
+      "Gliwice",
+      "Będzin",
+      "Rzeszów",
+      "Pszczyna",
+      "Łańcut"
+     ],
+     "parse": "ok",
+     "round": 1,
+     "attempts": 1,
+     "interaction_id": "v1_ChYwRmdNYThocHhvYkd6UV9tdTkyUUFnEhYwRmdNYThocHhvYkd6UV9tdTkyUUFn",
+     "tokens": {
+      "input": 829,
+      "output": 17226,
+      "of_which_thinking": 16169,
+      "of_which_tool_use": 0,
+      "cached": 0
+     },
+     "grounded_queries": {
+      "google_maps": 18
+     },
+     "cost_usd": 0.260877,
+     "seconds": 166.5,
+     "tools": [
+      "google_maps"
+     ],
+     "tool_calls": {
+      "google_maps": 18
+     },
+     "tool_queries": {
+      "google_maps": [
+       "Zamek Żupny Wieliczka",
+       "Zamek w Zatorze",
+       "Zamek w Suchej Beskidzkiej",
+       "Zamek w Oświęcimiu",
+       "Zamek w Będzinie",
+       "Zamek w Pszczynie",
+       "Zamek Piastowski Gliwice",
+       "Zamek Sielecki Sosnowiec",
+       "Zamek w Rzeszowie",
+       "Zamek w Łańcucie",
+       "Zamek Książąt Sułkowskich Bielsko-Biała",
+       "Ruiny Zamku Tarnowskich Tarnów",
+       "train station near Chęciny, Poland",
+       "Zamek w Sławkowie",
+       "Zamek w Tarnowskich Górach",
+       "Zamek w Rybniku",
+       "Zamek w Koźlu Kędzierzyn-Koźle",
+       "Zamek w Siewierzu"
+      ]
+     },
+     "web_sources": [],
+     "maps_sources": [
+      {
+       "name": "Castle Saltworks - Saltworks Museum Wieliczka - Google Maps",
+       "url": "https://maps.google.com/maps?cid=18338374103577992106"
+      },
+      {
+       "name": "Tarnowski Castle Ruins - Google Maps",
+       "url": "https://maps.google.com/maps?cid=1098127968873175319"
+      },
+      {
+       "name": "Muzeum Zamek w Oświęcimiu - Google Maps",
+       "url": "https://maps.google.com/maps?cid=17784660868862602519"
+      },
+      {
+       "name": "Sucha Beskidzka Castle - Google Maps",
+       "url": "https://maps.google.com/maps?cid=4690667194268769765"
+      },
+      {
+       "name": "Sielecki Castle - Google Maps",
+       "url": "https://maps.google.com/maps?cid=12766992314913858570"
+      },
+      {
+       "name": "Museum in Gliwice - the Piast Castle - Google Maps",
+       "url": "https://maps.google.com/maps?cid=15007602054407966122"
+      },
+      {
+       "name": "Będzin Castle - Google Maps",
+       "url": "https://maps.google.com/maps?cid=16375760307129948787"
+      },
+      {
+       "name": "Zamek Lubomirskich w Rzeszowie - Google Maps",
+       "url": "https://maps.google.com/maps?cid=916620048374635685"
+      },
+      {
+       "name": "Pszczyna Castle - Google Maps",
+       "url": "https://maps.google.com/maps?cid=16581294757915563453"
+      },
+      {
+       "name": "Łańcut Castle - Google Maps",
+       "url": "https://maps.google.com/maps?cid=12894882691551367915"
+      }
+     ],
+     "answered_at": "2026-11-29T16:57:26Z"
+    },
+    {
+     "towns": [
+      "Tarnów",
+      "Pszczyna",
+      "Bielsko-Biała",
+      "Sosnowiec",
+      "Gliwice",
+      "Będzin",
+      "Rzeszów",
+      "Sucha Beskidzka",
+      "Łańcut",
+      "Kędzierzyn-Koźle"
+     ],
+     "listed": [
+      "Tarnów",
+      "Pszczyna",
+      "Bielsko-Biała",
+      "Sosnowiec",
+      "Gliwice",
+      "Będzin",
+      "Rzeszów",
+      "Sucha Beskidzka",
+      "Łańcut",
+      "Kędzierzyn-Koźle"
+     ],
+     "parse": "ok",
+     "round": 2,
+     "attempts": 1,
+     "interaction_id": "v1_ChYwRmdNYThocHhvYkd6UV9tdTkyUUFnEhdkbGtNYV9yZ05PYVUzYm9QOTZpTGlBSQ",
+     "tokens": {
+      "input": 35989,
+      "output": 28119,
+      "of_which_thinking": 24828,
+      "of_which_tool_use": 0,
+      "cached": 0
+     },
+     "grounded_queries": {
+      "google_search": 56
+     },
+     "cost_usd": 0.529752,
+     "seconds": 272.6,
+     "tools": [
+      "google_search"
+     ],
+     "tool_calls": {
+      "google_search": 14
+     },
+     "tool_queries": {
+      "google_search": [
+       "\"Kraków Główny\" \"Oświęcim\" rozkład jazdy pociągów sobota czas przejazdu",
+       "\"Kraków Główny\" \"Wieliczka\" rozkład jazdy pociągów 5 grudnia 2026 OR sobota",
+       "\"Kraków Główny\" \"Tarnów\" rozkład jazdy pociągów sobota 7:00 10:00",
+       "\"Kraków Główny\" \"Sucha Beskidzka\" rozkład jazdy pociągów sobota czas przejazdu",
+       "\"Kraków Główny\" \"Będzin\" pociąg czas przejazdu sobota",
+       "\"Kraków Główny\" \"Sosnowiec Główny\" pociąg czas przejazdu sobota",
+       "\"Kraków Główny\" \"Gliwice\" pociąg rozkład jazdy czas przejazdu sobota",
+       "\"Kraków Główny\" \"Rzeszów Główny\" pociąg rozkład jazdy czas przejazdu sobota",
+       "\"Kraków Główny\" \"Zator\" pociąg rozkład jazdy czas przejazdu sobota",
+       "\"Kraków Główny\" \"Pszczyna\" pociąg rozkład jazdy czas przejazdu sobota",
+       "\"Kraków Główny\" \"Łańcut\" pociąg rozkład jazdy czas przejazdu sobota",
+       "\"Kraków Główny\" \"Bielsko-Biała\" pociąg rozkład jazdy czas przejazdu sobota",
+       "\"KŚ\" \"S34\" OR \"34130\" \"Kraków Główny\" \"Częstochowa\" stacje rozkład 2026",
+       "\"Kraków Główny\" \"Gliwice\" \"07:\" OR \"08:\" OR \"09:\" 2026 rozkład jazdy",
+       "\"Kraków Główny\" \"Sucha Beskidzka\" \"07:\" OR \"08:\" OR \"09:\" 2026 rozkład jazdy",
+       "\"IC 6304\" \"Grottger\" \"Kraków Główny\" \"Łańcut\" OR \"Rzeszów\" 2026",
+       "\"Kraków Główny\" \"Sosnowiec\" \"07:\" OR \"08:\" OR \"09:\" 2026 rozkład jazdy",
+       "\"Kraków Główny\" \"Pszczyna\" \"07:\" OR \"08:\" OR \"09:\" 2026 rozkład jazdy",
+       "\"Kraków Główny\" \"Będzin\" \"07:\" OR \"08:\" OR \"09:\" 2026 rozkład jazdy",
+       "\"Kraków Główny\" \"Kędzierzyn-Koźle\" czas przejazdu \"07:\" OR \"08:\" OR \"09:\" 2026",
+       "site:koleo.pl \"Kraków Główny — Tarnów\"",
+       "site:koleo.pl \"Kraków Główny — Bielsko-Biała Główna\"",
+       "site:koleo.pl \"Kraków Główny — Będzin Miasto\" OR \"Kraków Główny — Będzin\"",
+       "site:koleo.pl \"Kraków Główny — Łańcut\"",
+       "site:koleo.pl \"Kraków Główny — Oświęcim\"",
+       "site:koleo.pl \"Kraków Główny — Wieliczka Rynek-Kopalnia\"",
+       "\"Zamek Żupny\" Wieliczka zamknięty OR otwarty grudzień 2026 OR remont",
+       "\"Kraków Główny\" \"Będzin Miasto\" 5 grudnia 2026 OR \"28 listopada\" OR \"29 listopada\"",
+       "\"Katowice\" \"Będzin Miasto\" S1 rozkład jazdy \"25.10\" OR \"listopada\" OR \"grudnia\" 2026",
+       "\"Kraków Główny\" \"Będzin Miasto\" site:koleo.pl",
+       "\"Kraków Główny\" \"Bielsko-Biała Główna\" \"07:\" OR \"08:\" OR \"09:\" \"1h\" site:koleo.pl",
+       "\"Kraków Główny\" \"Łańcut\" \"07:\" OR \"08:\" OR \"09:\" site:koleo.pl",
+       "\"Kraków Główny\" \"Siewierz\" site:koleo.pl",
+       "\"Kraków Główny\" \"Rybnik\" \"07:\" OR \"08:\" OR \"09:\" site:koleo.pl",
+       "\"Kraków Główny\" \"Tarnowskie Góry\" \"07:\" OR \"08:\" OR \"09:\" site:koleo.pl",
+       "\"Kraków Główny\" \"Opole Główne\" \"07:\" OR \"08:\" OR \"09:\" site:koleo.pl",
+       "\"IC 3402\" \"Dębowiec\" \"Kraków Główny\" \"Bielsko-Biała\" listopad OR grudzień 2026",
+       "\"Zamek w Pszczynie\" grudzień 2026 zamknięty OR otwarty OR godziny otwarcia",
+       "\"Zamek w Łańcucie\" grudzień 2026 zamknięty OR otwarty OR godziny otwarcia",
+       "\"Zamek w Oświęcimiu\" godziny otwarcia sobota grudzień",
+       "\"Zamek w Będzinie\" godziny otwarcia sobota grudzień 2026",
+       "\"Kraków Główny\" \"Katowice\" \"07:\" \"08:\" \"09:\" site:koleo.pl",
+       "\"Zamek w Suchej Beskidzkiej\" godziny otwarcia sobota grudzień 2026",
+       "\"Kraków Główny\" \"Sławków\" OR \"Chęciny\" OR \"Nowy Wiśnicz\" OR \"Niepołomice\" pociąg czas przejazdu",
+       "\"Zamek w Kędzierzynie-Koźlu\" OR \"Muzeum Ziemi Kozielskiej\" godziny otwarcia sobota grudzień",
+       "\"Zamek w Będzinie\" zamknięty OR otwarty 2026 remont",
+       "\"Zamek w Pszczynie\" \"grudzień 2026\" OR \"grudnia 2026\" zamknięty OR otwarty",
+       "\"Kraków Główny\" \"Będzin Miasto\" \"5 grudnia\" OR \"28 listopada\" OR \"sobota\" czas przejazdu",
+       "\"Zamek Książąt Sułkowskich\" Bielsko-Biała godziny otwarcia sobota grudzień 2026",
+       "\"Zamek Piastowski w Gliwicach\" godziny otwarcia sobota grudzień 2026",
+       "\"Zamek Sielecki\" Sosnowiec godziny otwarcia sobota grudzień 2026",
+       "\"5 grudnia 2026\" utrudnienia kolejowe OR \"zastępcza komunikacja\" Kraków OR Małopolska OR Śląsk",
+       "\"Zamek w Koźlu\" Kędzierzyn-Koźle",
+       "\"Kraków Główny\" \"Sławków\" site:koleo.pl",
+       "\"Kraków Główny\" \"Strzelce Opolskie\" \"07:\" OR \"08:\" OR \"09:\" site:koleo.pl",
+       "\"IC 56\" \"Wawel\" \"Kraków Główny\" \"Kędzierzyn-Koźle\" 2026"
+      ]
+     },
+     "web_sources": [
+      {
+       "title": "muzea.waw.pl",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQERTNvcwDN4ehv1uu4Tza4mKp3zmD-J-H7JSlv0mZDcTR2gq1oeet3vi_IBeLwK78xlNs71ShPG4D_Ued6wMXXa1IP3OAUUhokHwJv62dxhymfOYGwQNFm8DH7XOZfTuHfsyFPUHue8JV1a8UiOguDebR97s-myuQSPqUA="
+      },
+      {
+       "title": "oswiecim.pl",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQHEFYjSDiBTI8xZntLJrbt2KeeEPixO5zKmS5C-td8QYyeqiv_s25CM2fPJ56wIs0c8voJplcZ1BZcEHu_qhxU-D-tO6zyEhwFCLsepWFJqy21K_gGLFBz_aR0NFjN1SkC8_xrji5-evA=="
+      },
+      {
+       "title": "ciuf.pl",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQFnb07NiV2HtzhY2yUvU1K97MyQV3Nz3ooNzpfsCnqQdGKI_jKEoiaE86vjOOBcofPnVaT2z7CglAOpGZu9ZoJnRdO7cSIcRePQWgWuE3rv4HFHVV8B2jRtz15nLKT7"
+      },
+      {
+       "title": "koleo.pl",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQF2oi-iHkDkbVR4YckLqG4DinjuvKH3rqAOdVljJyWNWhfsCHzFvuqmZgvYeTIoJmWdgyDk_V0F2ly-kq3qIRWlNvAFCLDoy6e6UysHmzMr7hwdzwkJBfLwqzEc4dPdKvjY5I3mzsn9d30oPas="
+      },
+      {
+       "title": "geniusloci.com.pl",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQEF2MGc5CXI08i6s1Vd7A4eayQqe4tJqayKTFSLEzj24NOnrbEf3lcAJfci8Owlm0kswPbyAIg4AfTUZHVEce9tU7Es-D6v5i2m9CWirnQwkoUSAtmuXf6BlqHf0hteSsfs1B-RWQ1q5uwbUNdNKqPL_w=="
+      },
+      {
+       "title": "koleo.pl",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQG21FNA4kLYKye7IECcfzhmz6XUv7vilvaGr27CbGXNf0UIENQHOQP3QaJBcU2pi_pc1axyywNaGRxMXCIt5FMwQlF76JMWCKLF3IyqtqkUgqewXx605NY6QZ-iKhBGF_HYVNgoG7_SwkUqaAGacND12fv_Vg=="
+      },
+      {
+       "title": "europodroze.pl",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQElTs2ASwULkehDxe72Sea1TCbEkiuGJ8sKbFlJ7vmC1-sEKmqfIzq_N1NaN3VYzxMa7WKCPVM784COY73MtdDxB6RVVXMYZd35nF5TGedYzSNPgI0SsIHc1GTk7wRqd5s="
+      },
+      {
+       "title": "bielsko.pl",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQGIC7HlfuexMu8tRZxaoC2XwLlPHI15pzBnoYnFh0P02tzYNby_ZC3dX1SdZqPTvdQHcPqwvPqt_iyiDiieaEP2vluNNELPWRwQl9vhu1subiWHkCYAYONftotE4amkCOJcdPM="
+      },
+      {
+       "title": "koleo.pl",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQEoE68ClSL6K0QFURIuF27KtJ_Ue6s-4liKDFowd2drjFiMe6hMJhjHHr_kuMcc6AYX2C2dqT5d0lZPwtmO1AhhoYKgx3hPE4LcWpJdAvAD_wzU8KKRlugo3UAKMLfQTEuEEaFNFkuZaWZGgOFT2gjxIw=="
+      },
+      {
+       "title": "slaskie.travel",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQHZVJdD4skJl-4vlaERxvFP1gwaQnGd0j-tjishv2yH8nUDpiewrxS3Xz84wgRQvJfhx2pwxN15WYR4_SRU9j9qYyDoEG9wyjCezr1fvholQhO86XM1C5PT7XbKW-JGQy86FtU="
+      },
+      {
+       "title": "koleo.pl",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQHMwBmqCJiboTpdm5sgxu9lQHhdfgy7RyQWv-phnnZ689lklN9tpxWF8w5YYfQFF6mt0Mfl_mdz3h8j-OolONAH6PgFtkejCczN9KxBh4sFzA8-ZmUFVYkN8gRUR0U7c3tFcG11942_qQ=="
+      },
+      {
+       "title": "koleo.pl",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQEequF7k0B_I2OCUailmEPZ4IgORhtQW2NVlnwhAuBWL6Ktip1Cjg9W-bqIp6TFOA_2EjwsgV5A6Ra6yADf99cT32Sbg0W6qC4FhxKHYMFU07Lnr56k3ZJF7KApKSD5WtviBgZc9w7f"
+      },
+      {
+       "title": "slaskie.travel",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQF0PP88kg2DwXMb49oWfigLVCCkjQQqKZt9SBLg4US87Z6IuVzZiXdRA3i2CrSWiefgc3yb_umK5ZBWtGzjc7lVtpMKb8L9EJjxgpmMHpQMrsv4oO_UqNk3aVLvM2G5u8bMdQ=="
+      },
+      {
+       "title": "koleo.pl",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQHevrlu5uEMrJO_NnNZJSBBG88MKegH4j2zBNGTqcI0NEJ_RoDmsShFS8vbbDcRNGoOeIMr22ionXCjMqY_gvu38ztUOJX0OfyJlCkrvY6_Afg8bOnF2ZoBeAj3IfSQJryWEfchtHf36Q=="
+      },
+      {
+       "title": "koleo.pl",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQE0v85V0e_rGzX_zLVKMcFEN9AN1CaSzboc46ARJ2pA6seYiUu_RV8voM-cQ6dQnoEESoFCy14BRqyuNdtw5RYEgxKIaylkhONC839A6EXAwRBxnPkjorrV-8UfIkkp936DYtXMjJisO_VHcg=="
+      },
+      {
+       "title": "slaskie.travel",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQGWUJO75HpLVf-1s-NzTWPMaRI0G23-vW3AryvtrGJVUvx3f6fhGWqOE7tvK1-Us_AhqRVbOcfmjTJ78qOl1nCjLE2dxcA5o3x349OpvE3ThqfLspDbvbjo_P9cSjyWHOdo"
+      },
+      {
+       "title": "zamkiobronne.pl",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQE4-J8gnVDfJMCiWQ4qCsNKpweq4gjnlGPQG555ViAmL3AlOH7mLQ7v9olYNu5h6DlzXuuoj89ajsy4kp9Hu5mZ0TGZjOQbCyjOVw72GAP_YnSwOv2Ur-YNBrKP76XNgzFGa-JRVVuBn4h7qSBeqCI="
+      },
+      {
+       "title": "europodroze.pl",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQF7JMl6_syolxdqrzjMQXzbhk3cycevkoX_gcB3YwdhFVWlrGund4S9L1u3rcokwu0Udvxkw5zckVONiwbeRZYNuKY4OW-5hFdG-WTNIE9LLruAULSMpDcfaqMPkF47s6SdJdF6BpSMAq1f7Ttn5BEoBohE-GL4vgz5xQE="
+      },
+      {
+       "title": "koleo.pl",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQEe_fAANM54nSbydKsPJL-UERxLECf6I2dzhZSTGcX2W9AZBA4K6XNXo-CBoMVx7w1zw5THvoHjIwmsMVucFf4inmKfpk3w1_7UCDcnXPCUlbiPV91_ppYz3ZHObaGVUwmAULIQSxnCA52YOPnBJkYh"
+      },
+      {
+       "title": "wbeskidzie.pl",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQFlOXCPNvC4amQrroUOvc_pN2nssqfSXFtz49kNC_6SSTrA5IrW5OJyWI1vzo_yqAp6J-N7uKziVRwi2ETfYVSv0q_XIgtblKge9wqLpUWiNirv0f51BVRRwetBJtBKJSVt0x8ayWqUM11zMqWc7a4HnN4="
+      },
+      {
+       "title": "koleo.pl",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQEVTGLpimx4FGh7Uii7fCe59Jw6VzfIeGpDtJ29C5F-0G9Q6N8s43d09q1tWlGKpaOB9YS7OIjRJ1ZTXMZAfDo9EGQfJatTxOby-6CkaSH1WEiUspcVT39-IqCUunYkwy6T51J9_fU="
+      },
+      {
+       "title": "koleo.pl",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQHmZEf9QNxyY_eeFycPQsnQzQCHwMV6AXr9n11smlQJQoAUI8mwsIKUeBp2uw8veRQ9rA1rxCdxLvX_V4MBYeV_NWJC8w9OoXSyeY-pJKw19S1dW8TPa2pGHhxRCtyvNxGsevVIaCJ_QTn6ngq11om5Sct2mXA="
+      },
+      {
+       "title": "koleo.pl",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQEO-9BBRks4e4sZUzhZ2gjKJstp-M4qeAFZsNoqTrBDgKbaEy1KClWDamYAmaQ7cdTu-O4BtfK-vbSURmG8SnQlTFSigIOXLila14c4aKFf1P3lmppT4CUG1iCZmxIwtwe-ATqJIBCSsNtfOWj3qrxXjEjSHIl--KU="
+      },
+      {
+       "title": "polskazachwyca.pl",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQEjSYtHb7JeJuhY6tPdFT8lYH62DvZIOdlaOsuD6-9jGXGrHgp0DUgtG-k6uAOvhroacA3EbrvuicOJSxg069gmXfxrkKQDmpDJUYY43-ryyAE313h2eOmZKOgeXmy4SCeNLm0DMRPwY82W9ZBJM0-MzSbcf0uiDQlxy049AZM="
+      },
+      {
+       "title": "tripto.pl",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQEaqZ4CCuslvBWnvD0L_vxfb7MOEQeDJuc47bkrAmYeqD55kl_WPgNe4CpqW7d7oLOtdWrw43eCmJECMDHrU2ans81u_zO7GHKZXjNFJCTW_md1kjZWSKoAMLc0KM0A96x7Vw=="
+      },
+      {
+       "title": "koleo.pl",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQE0vw4vKaf_OJNA27uQ8Vij7WLDgRT807g1smXITU95-5iKMtR65ZGhF5vrM8nNV1fao0qOwSxsaTIDFdJEJ86_78mPPTs2rjrbvBbvRAG2bFn9iknGakAI0y4K75Sey301G5DqUj0xm3CjQ_-GfwxQeA=="
+      },
+      {
+       "title": "muzeumkozle.pl",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQHC8hDm8bHYJepR8Hz4Yy4UG82tp9-AtWeUYNeGxGZnzfVU6qKdHsUEE4qkWhnohc1f_6nOF7ANbvrVlUhyFtAmeJnH2S2NtRsUqHwHwQ=="
+      },
+      {
+       "title": "muzeumkozle.pl",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQFWZYjODpL3hctV_oeide4c3Igp9DUMKDXz9PKUNJFc2gtyqrwUHjbIm8F10TrVkLeVR6C1N2HJJlw0wAz6qpOvWP4-sgK7yUwSXfM6qDGGgBSwg47njcBbBKL-"
+      }
+     ],
+     "maps_sources": [],
+     "answered_at": "2026-11-29T17:01:58Z",
+     "removed": [
+      "Wieliczka",
+      "Oświęcim"
+     ],
+     "added": [
+      "Bielsko-Biała",
+      "Kędzierzyn-Koźle"
+     ]
+    },
+    {
+     "towns": [
+      "Tarnów",
+      "Pszczyna",
+      "Bielsko-Biała",
+      "Sosnowiec",
+      "Gliwice",
+      "Rzeszów",
+      "Będzin",
+      "Sucha Beskidzka",
+      "Łańcut",
+      "Kędzierzyn-Koźle"
+     ],
+     "listed": [
+      "Tarnów",
+      "Pszczyna",
+      "Bielsko-Biała",
+      "Sosnowiec",
+      "Gliwice",
+      "Rzeszów",
+      "Będzin",
+      "Sucha Beskidzka",
+      "Łańcut",
+      "Kędzierzyn-Koźle"
+     ],
+     "parse": "ok",
+     "round": 3,
+     "attempts": 1,
+     "interaction_id": "v1_ChYwRmdNYThocHhvYkd6UV9tdTkyUUFnEhdpRm9NYTdlSEFfX3Z4czBQNE1MQnVBRQ",
+     "tokens": {
+      "input": 47396,
+      "output": 14019,
+      "of_which_thinking": 10474,
+      "of_which_tool_use": 0,
+      "cached": 0
+     },
+     "grounded_queries": {
+      "google_search": 51
+     },
+     "cost_usd": 0.352473,
+     "seconds": 158.6,
+     "tools": [
+      "google_search"
+     ],
+     "tool_calls": {
+      "google_search": 13
+     },
+     "tool_queries": {
+      "google_search": [
+       "\"krakow-glowny\" \"bielsko-biala-glowna\" \"05-12-2026\" OR \"05.12.2026\" site:koleo.pl",
+       "\"krakow-glowny\" \"tarnow\" \"05-12-2026\" OR \"05.12.2026\" site:koleo.pl",
+       "\"krakow-glowny\" \"pszczyna\" \"05-12-2026\" OR \"05.12.2026\" site:koleo.pl",
+       "\"krakow-glowny\" \"sosnowiec-glowny\" \"05-12-2026\" OR \"05.12.2026\" site:koleo.pl",
+       "\"krakow-glowny\" \"sucha-beskidzka\" \"05-12-2026\" OR \"05.12.2026\" site:koleo.pl",
+       "\"krakow-glowny\" \"bedzin\" \"05-12-2026\" OR \"05.12.2026\" site:koleo.pl",
+       "\"krakow-glowny\" \"gliwice\" \"05-12-2026\" OR \"05.12.2026\" site:koleo.pl",
+       "\"krakow-glowny\" \"rzeszow-glowny\" \"05-12-2026\" OR \"05.12.2026\" site:koleo.pl",
+       "\"IC 6304\" \"Grottger\" Kraków Tarnów Rzeszów Łańcut 2026",
+       "\"IC 3402\" \"Dębowiec\" Kraków Bielsko-Biała 2026",
+       "\"krakow-glowny\" \"lancut\" \"05-12-2026\" OR \"05.12.2026\" site:koleo.pl",
+       "\"krakow-glowny\" \"kedzierzyn-kozle\" \"05-12-2026\" OR \"05.12.2026\" site:koleo.pl",
+       "\"Kraków Główny\" \"Będzin\" rozkład jazdy pociągów 2026",
+       "\"Kraków Główny\" \"Sucha Beskidzka\" rozkład jazdy pociągów 2026",
+       "\"IC 56\" OR \"IC 37002\" \"Wawel\" Kraków Gliwice \"Kędzierzyn-Koźle\" 2026",
+       "\"Kraków Główny\" \"Pszczyna\" rozkład jazdy pociągów 2026",
+       "\"Zamek\" \"Łańcut\" zamknięty OR otwarty grudzień 2026",
+       "\"Zamek\" \"Pszczyna\" zamknięty OR otwarty grudzień 2026",
+       "\"Zamek\" \"Będzin\" godziny otwarcia grudzień 2026",
+       "\"Zamek\" \"Sucha Beskidzka\" godziny otwarcia grudzień 2026",
+       "\"Zamek\" \"Bielsko-Biała\" godziny otwarcia grudzień 2026",
+       "\"Zamek\" \"Wieliczka\" remont OR zamknięty 2026",
+       "\"Zamek\" \"Oświęcim\" remont OR zamknięty 2026",
+       "\"Zamek\" \"Kędzierzyn-Koźle\" godziny otwarcia grudzień 2026",
+       "\"Katowice\" \"Będzin Miasto\" \"S1\" rozkład jazdy 2026 site:koleo.pl OR site:kolejeslaskie.com",
+       "\"Kraków Główny\" \"Sosnowiec Główny\" \"sobota\" site:koleo.pl 2026",
+       "\"30 LISTOPADA – 11 GRUDNIA 2026\" \"Sobota\" site:zamek-pszczyna.pl",
+       "\"Kraków Główny\" \"Sucha Beskidzka\" \"07:\" OR \"08:\" OR \"09:\" \"2026.10.25\" OR \"2026.12.12\" OR site:koleo.pl",
+       "\"Zamek Sielecki\" Sosnowiec godziny otwarcia sobota grudzień 2026",
+       "\"Muzeum Ziemi Kozielskiej\" godziny otwarcia sobota 2026",
+       "\"Zamek Piastowski\" Gliwice godziny otwarcia sobota 2026",
+       "\"Kraków Główny\" \"Opole Główne\" rozkład jazdy 2026 site:koleo.pl",
+       "\"Kraków Główny\" \"Zator\" rozkład jazdy 2026 site:koleo.pl OR \"SKA2\"",
+       "\"Kraków Główny\" \"Rybnik\" rozkład jazdy \"1h\" site:koleo.pl 2026",
+       "\"Kraków Główny\" \"Wieliczka\" \"SKA1\" rozkład jazdy listopad OR grudzień 2026",
+       "\"Kraków Główny\" \"Oświęcim\" rozkład jazdy listopad OR grudzień 2026",
+       "\"Katowice\" \"Będzin Miasto\" \"08:\" OR \"09:\" OR \"10:\" \"S1\" 2026",
+       "\"IC 216\" Kraków Czechowice-Dziedzice Pszczyna 2026",
+       "\"ZAMEK OTWARTY W GRUDNIU\" \"30 LISTOPADA\" site:zamek-pszczyna.pl",
+       "\"godziny-otwarcia\" \"30 LISTOPADA\" \"11 GRUDNIA\" zamek-pszczyna.pl",
+       "\"Zamek w Tarnowie\" OR \"Ruiny Zamku Tarnowskich\" godziny otwarcia 2026",
+       "\"Kraków Główny\" \"Katowice\" \"07:\" \"08:\" \"09:\" \"IC\" listopad OR grudzień 2026",
+       "\"Kraków Główny\" \"Pszczyna\" \"07:35\" OR \"07:55\" OR \"08:34\" 2026",
+       "\"Zamek w Rzeszowie\" zwiedzanie sobota 2026",
+       "\"IC 3808\" \"Wyczółkowski\" Kraków Gliwice \"Kędzierzyn-Koźle\" 2026",
+       "\"Zamek\" \"Będzin\" \"sobota\" godziny otwarcia 2026 site:muzeumzaglebia.pl",
+       "\"Kraków Główny\" \"Będzin Miasto\" \"sobota\" site:koleo.pl 2026",
+       "\"Kraków Główny\" \"Sosnowiec Główny\" \"07:55\" OR \"08:34\" OR \"09:53\" 2026 site:koleo.pl",
+       "\"Zamek w Zatorze\" otwarty OR zamknięty 2026",
+       "\"40954\" \"Będzin Miasto\" Katowice 2026",
+       "\"40664\" \"Będzin Miasto\" Katowice 2026"
+      ]
+     },
+     "web_sources": [
+      {
+       "title": "koleo.pl",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQFTagis_y9qI7OzRLSMi4Ci_CzCx2amReTOiD_PwhIWE99LKCJyWc8XpjEaw86vcFQLJVaOBxqr8gwyvBvzQNh1LAjqTR67m7E1st9bp70Alr1r2sZIKVyC0_qqX_GZeo6gPYCmHZRuYah8SD2LHbsxm1-yuZZ7"
+      },
+      {
+       "title": "koleo.pl",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQExClahR6wJVel_ssUd0B6IFe8Qyjhx7pCmlUx6cXg-3zDSjMwQ8OLCkGOAnNpUhb0Zhf64yO60L1oA_IcRCUmeIpJONrZJBiH9XCOyeH4g9NNBuf4DiF5hSptKJMDio-Mpj0nPo_Ewia0="
+      },
+      {
+       "title": "czech-transport.com",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQH5Vnh5ivsDKyEb8nTh6LuHn1SL-mspA6FnchsEjNUxISNYf_SE_efglQVQXEJy5v03k5MikiTQwPvLvHzjg4q-ERUpze8ucGE6uFnrvKbrovQbNdWaDPjH4E_A_2axWiFCv_rwM8G9kD8wByhhGvwVgteoYck="
+      },
+      {
+       "title": "wieliczka.pl",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQEs6K96l_KwCoRlQCiciOd9v45LUBODNlqohK5-RmPl7krThgmRUHoSq8GPJKSpYrg_rqESPSz0LWAo92FTkpJbnLQYItv4QgMB8Z5x6P4Nkr2p3BnmXaRJm-Dv9pRaJcQCuEchsMyxbw_U04-n"
+      },
+      {
+       "title": "dzieje.pl",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQHXwvzSu1WPPjeB6paDKE6vdKyZstkQqqrfCo30vlAYXcl44mf7K6Ded9TQQnjwbPnFX36xx__zISeHXQIj_sA8TLT7xIie3J1k2T9vIhmn6jGkkq_StkXNXwUISnff4ECyk6_R9BiLU8XG9uXnLngRopgGIIoeQ9u0WeUMGCnQ2xa4mM3Zm0lWxJ1y7I8xOpODMqHlbfpX3k1HMnA="
+      },
+      {
+       "title": "niezwyklamalopolska.pl",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQHBn_GNcLlk8wyom4sQz8JpUbPtHOfyl7mnDheEIXjydkxr5ih6grRF4gyxFsa12W6cBJIeJJwXjAziC1fhrUjSpaLn9O5xPMSsi4xIqS4ByMGSCT9pQLFJ3N6xsWM9CHzBldOe"
+      },
+      {
+       "title": "ciuf.pl",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQGRZTfGR2mMWVhh2WjWuq0yOgIr9uxEbF66tXDYUqMvpiLc1YMQzKe3hahUTgnK7ep_3aLY9U_A0tW4YAM67pRuNUFqXhMX6KDyFqxhMI6N3QXs-YRpajLgSaX8m7d5"
+      },
+      {
+       "title": "zamkinaszlaku.pl",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQFFR4iMDPAZl6hciCW5O9oGn08RymBFxv_4Nexj_bX2-et9ndDSoJHvCOP3WkW3Knuj_pmwBslQR52c2icmuyc7wjgXSYLYmHrgB-Yt8EpfSLAmF27i6saVto0_AY4y0asqoy4s2z1Z5eBwsfDbvQYA_nKMVZbaI3hGzcWMl8yjTAjKT2IGvQNS016cSB0oG2sF95x25kvhmC2BS2qq"
+      },
+      {
+       "title": "koleo.pl",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQGKaPoIkH8be9rvkoGRSDCn2pCLNP9bhqnhAd_TyAP3te-35Wx1wG9dEOXRCUV2xWezMLkIhVpltH3_-TLxRTcaVF3-NKWw4aTskdCKz-4vuiNsx7GWpRNyFZWCFBFMXWu2llgg6aTXQQ=="
+      },
+      {
+       "title": "koleo.pl",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQEZ-WBKxsEkyBxHCR2BODtZiGVlURKV4yIiTcDVlT2Vx4YPZJ3sy81aFYPctlWsG8lfEkCsvRbdzBKG2OcFqujF0bhrTfIdEDF5mMBHPr2xWHC7H_j6A22PiEwbWSJG1RoBT8WaWqETopI7IWNvM7nsA8cMhTI="
+      },
+      {
+       "title": "zamek-pszczyna.pl",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQFI98bToMcAHq2Zza_TOG-vnMNZofNOCBHFuH7pVP0FW6hIFo33SS8XNiLmXAc1kqYgdku3oqV5WvaZ_DSYUEO8aRlO2ervXDSUhKOnTeLlulG4bWOvAh6YUh7S4pW8cGrv5AcNPYQ7DHTMP0CktAB8gTIVcUxtlNjAtXW-ldXaL5w="
+      },
+      {
+       "title": "geniusloci.com.pl",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQENGrPaQyVFliFOZmYf_Nb4CbL8_NZLuVkhWlmS9-eEjx9Y0XlNYklF2dbLQBAicqB_bjftGDi2ZYEP1zo-iBe5zv_PWSqTcEyxWIWEVwBFtXCahxT5SGF4dR4IvbjdUhDdGTBc935s3WSY-8fVUmg3kA=="
+      },
+      {
+       "title": "polishtrains.eu",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQFibowC35P1FU8OMNpfAUOJILWNM7nJVE3VvdaX2qbQ-rYuBw1dXcM7ykX2MiAV66WZVq0YXOY3CscgJp9wv-MCF2HiKXlgvIPr75N2Ey203n846huAue1Sq8mXNnC3u2W-g0DmabvFtkM="
+      },
+      {
+       "title": "europodroze.pl",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQGODKozYi1oulF_Fgk7Oh4CPFLO9_HQ8AmYjYkUWua1AV_tq3DLZTqK3AZN7xafyzaVi2gWFS61gL79U4e5WcL7TXvDJq_7veiMk2-eEX6fRRB4JJhfal9LVK8pp8CA0_M="
+      },
+      {
+       "title": "bielsko.pl",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQEqDiV02iPU_IL_lTBtMbtREFEhG_v6kfAu48RobU0fZZpzVeVsGNdfO3JZQedwO7FNFf6r8Fjb9i9cz8yZkiolarKijUwgZQc4YoKLrTDdYT7Q8OYt8GiCDWlp0oD_ybnJTwo="
+      },
+      {
+       "title": "bielskocity.pl",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQEmD-utNG9A3p1aX4DteLowsNWyYgFtAaCRikFetEDmZmNCpZKUZXhDXW-JcMDqm2G9Z5sX_MLZAhq3fd9BW1iOOJAXvk42tTLH1BrdV_V3Eifb43voehXTJfKprsqn8yJTFgOwz6bIw7H1UIfu9plVWg=="
+      },
+      {
+       "title": "koleo.pl",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQFbiCRI-KgZFsG-SAlbX5GWL49bcmtcrpkst3009YkZbua23-NFWUI0-qn8scVbu0ukaTp0ZgpcizJslWmuuTLRu9i0d139s732etjuoftpleZsoCNGMOzfthaiGaOwIOEXjqUblhs7GGy2zkArXS4vvg=="
+      },
+      {
+       "title": "koleo.pl",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQGAPRSbhGqVwVubDNCup3vIcpPpxGskqUMsHDT8zvjYsjh4O4B4S4vgdCgtbTSzPGlAA2rwrdRfAtfyXdmLuzZQXeVTckVsEZsd3wiluLlAJF8_sBpIGZpzS5cl-EzSobH62Ud3PSll7GqDPg8tS7HNZOMUUw=="
+      },
+      {
+       "title": "slaskie.travel",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQFXmQ8hihWdHlzbEuoihrQvjYpF7nQOgmoNfWrwnYp1DgLu1ZxAJmCpNAZsUpaMnBkchxlJZUp95GZDzWDeBKuax8G7Ox3wN8-UxHxqxirwtqzPES1mwsRdaLrmRXdWAaWfT_s="
+      },
+      {
+       "title": "koleo.pl",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQEV0I59p3zSor_MFpwyR6toV0h1MOHHnfQzL8HN05IZVMhHhve39uSWq3NZQreT1mdWvB8XIhW9xWNgeMhRBf5SupIdHnkQFkZW0r2zb3A4-Bl5iVYm_oOSwwHp1A=="
+      },
+      {
+       "title": "trainradar24.eu",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQFIYNZs3N6hxlkhXhf5hI1C2JYJrL6UFYVSrCTzIsj6e87mTXbRXR01UXWvfRYqVWGzJjePduyvSEbglpdBhachZIGw3IviRcLZO85AXtxBqlY4DoZ263POdHYCveiM-MzyyRPx7WMR"
+      },
+      {
+       "title": "europodroze.pl",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQFWtkKp0Tv8vUoB90dAmPwrcTDzlNhS57qpWc8MGs9HDUNB6gKOhWNPOvcc7BV3SYB5i5N4Z7X0PKWED94taJc7pKYh1ZBDKaYbbtG5Psn-VND7mmYxzAOFD1ZUuOesrSz8rHv0jTJ4ZDlKHwn_NinZCJn7qLSoT-XzSw=="
+      },
+      {
+       "title": "ciuf.pl",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQEzIoJkONaIF6qQ40ui4uMIBmesv91FfLnpn1Z18O0W0DnOY-4jfKe8In-0XTl2vuC5NglQ0na9Fkjb-EsoTXq6oX1BqMM59HD7CRqtt4ci2Ut8DqDJgjPs6qyI45YGIK7P0guV24xk6bnUJ5e6Ld-z"
+      },
+      {
+       "title": "muzeum.gliwice.pl",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQES9IesuVLm3lJGSjpuPAdQpUFOTLRE6aTrkJzYSHoqtljFpOKKNPBiCwkxvGhQyZOPjUBmmAdznqeawqyb41F52rCBlkdX4CdIpa-ITmUveNU83J4iWDU2YZAzNFxxkRtUHoVYtCeyCR9sI04="
+      },
+      {
+       "title": "muzeum.gliwice.pl",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQGRpCbESnshLVTJH9k9wh-_oUk6floCLUqGVJVWpPBA4d09Hu3sY1TpkAPfxHqDMKBlATld3RReCuF6HuZD1uOEflmYUmAGt04l880Ebh-Miw=="
+      },
+      {
+       "title": "supernowosci24.pl",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQHEXss_od2quWdHfWCZqj-4LEmJ9IvRL4PlJgPxj-dJuQKowxLHBuVgHJI3pc17mXe4E_6iO7yjcIMT8YjP4YruQePjOZs-1IQ7ohNA9pAdHs5FNremavTKBa8rkZFVMiPHs393bUQTpq1MZOt0VKBh6fMaClHGkBuZTl494n9b5ZDKXvOcOF-S_BTAtPfFYtgGy6K7ZkFLyZhuJqLqbpR68pYuFLaESBStgQ=="
+      },
+      {
+       "title": "rzeszowskiepiwnice.pl",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQFYO_TDKFDsm6tkYpCWjaOmQZ3Tsb6R_p2daEaKAefgBhkRlZx_N-28Xyo9KWP_dAAz3_BCpdHnq4NilrdHkOQ6VhBmx9wkhuobv1UuxB8_j4Phc38wJ8EqlJpS-nWjTuOxSfbyeiqJLIMSdcuNRCttDSnym6Uz1U5f_UgsjSiyHhVxSUPQ8fc3lUSQkA=="
+      },
+      {
+       "title": "koleo.pl",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQEbonC42tfUk7MExu6uX5G_n9Et9mgMjtQ-NAXeKStORpEeyVOU6oN13DubVHuMwdREI2pffH-g-e32U85JQ5jxnfFHUy8uNBhL_QM8oGH6nmcDX_FGv4u5bDy_pDEEe297svK51iWhlQ=="
+      },
+      {
+       "title": "koleo.pl",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQG3teeDU79xmZUHg3JDf8l2EUpvXbsWVENrT3elvUJt6t2TKxX46z1_eUkjbvIJ3TAYP6VoQEWPEd0FGMkS4FIh1VMFiv-1ONmKN1e7u4NKq0KXxk34KJO0lO0TUK92G3ZOrLAEO2ZF"
+      },
+      {
+       "title": "koleo.pl",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQFRI8N8pgw0JBp0_VnUyuJhKsrI3A9l84Qmpxapd-v53kUNH3Re_4i6R8iFXmI_dmo_pnKjGZPKfJzj2GO9yGlQ9rGx4-MmGSCNXZt6__YTjweuJZSf8qGuxyFz3kbLYy2pctfmvZbyXd0="
+      },
+      {
+       "title": "muzeumzaglebia.pl",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQE4WZ8h26HrzOY1bWGvdNcB-8-CVdGtW1JrinmblwwyeTgnICET64IzYyTx3HOux7t48WOjMOz-EKtL3TYEOmcWlPWdVJ-zqnXQUok8tK2DrI22SPwnwoKy3r_rv9dynxhkaUK-IgUP"
+      },
+      {
+       "title": "muzeumzaglebia.pl",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQF4fFK7bk14ial9mZ8tZufR_-o8lrrcGzBKH0s9G8sYdY7e3Ikddoa-Jq846AQp0WTbJ6cMXb2sNT65I7WvWH2OAGAti42eUF5xV4ZzpvmyKYEvZpYxT2B-XsBMP_hWf-Zrsavpj22bafCE_y866eIwSE1_p7HDTEITg3UvJvcbrVOSCSDetj4mDCvfC0dW"
+      },
+      {
+       "title": "koleo.pl",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQFqmWxe8EZGeZSFvz09_jhtbJrRGPA6bMHauAH3QuQ_6HEBMN89LwNQrNKvIeZQ4XJynIllaoTHPHbAnYyypk6u0QWndSi3z5MaQ2iF1mZKJ5NSpp1fiDvtFxJPXZuBYu7BTLqLLLwu02zWKFHJlyRCNiU="
+      },
+      {
+       "title": "polregio.pl",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQFxWobM3-V3GaY0-30qlHCeWL1ozV9ZlCBl9gSZRDsJCZ8P7sSLnG8rR-Cte6lnY1ttbkH05X-3gljs9WaLaKFEfvZF6NAYOQ3v4Z6jOyfQV-Ql8bCiu4sjlr66jVJOhD6MB1iCOzdMFA54tn0JmsYG4qo="
+      },
+      {
+       "title": "koleo.pl",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQHyjtuv-S-hEXXGT2aMsMTjl7mRP-ve_MeYO7vJyqTMxvkCU0JOdKa1GqQ_wP3NpWRsKHaxzW3od1aAC-5raH3JLQ9lBRmvR5Cn6PKKiRN0ryXJMPD9xS1FEEOsTBxY5_O3HetxvAmdW0fDy5YZlbNGzbsvJnY="
+      },
+      {
+       "title": "zameksucha.pl",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQHmTyWumuCDUsBniSr_oQbgxsaTwoAfpbqatpgNU_0d8LytDIoiGvoUikGM2meLHbNk2vGtYw-sXTDFDs3-o8apEhi-xaxZz7BfRY2yKUq7NwzVE5iOyXp0tWdqmOLDN--LGfELdiVO5dHm9m4FyATG5LfyZN6RBgwNnGHcMGmvvM_ZPK4BSafPWH5Uczx9ZcMZN56lk5FpCNZcLdZaStCefj2gimLUVL2bzQTIVqhKY11qrubi7_Y="
+      },
+      {
+       "title": "wbeskidzie.pl",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQFP6XVGf9QytD1Im9a1_JDT500p9j5iQ0s_51Ra62rcad-DC9TQrFRYIDDNUAh0Bu-THEX4Y4iW7d7NldDJ-DJkByWWPQpag096aBVZ0BTMpUd9TRQi-49batwtES5Pb2FUcphXT3_vnFb5eDI-WbJ85-KI"
+      },
+      {
+       "title": "zamek-lancut.pl",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQH1W3l3jSX1fNU4gU6fXe-g0dz6Veu5xOpPDunuVO33YHvMOZ_XDh_3CMSWRR0ICHmyI1Xtfb1th57vcIw2ht3ijDTxZ1wMzPgSc5q6Vrb3OD0GQaXtpbRFkWX8O_bmUTYOGgMo0WMDVDckt_KE4esVLoDTJQhGIHrQlFU-LQ=="
+      },
+      {
+       "title": "zamek-lancut.pl",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQHjwER_L9xunNdvBFEfBsnc4B64Aca4eXUI_RCZboPNX4qjbBbq7rPcTstUIvTTTiYx4y_q2iJcbb-G-E4GIHGWFAqnNYTKw8c7Z7hIoid9KXBGGREy0iXvNMJRz69H6tDRVeryLEYNmnHEeV6j1Bwr3i98kBo="
+      },
+      {
+       "title": "pkswschod.pl",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQF21nB15zY--FjCUsuw-2lTmtfWFh-96b7nHl5CueWNglaf9ePXicXmlznFyBdhmB2OhWKTPh1d1OE5o-ALwY4ToZrufsXSnBFt_HghPBxE4TK74MwxxExSMZD1"
+      },
+      {
+       "title": "muzeumkozle.pl",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQFEqgyoyOVZBgc-agbNlotaR5SOA3_XQqGPZqAggWohcpyZt69PLw1KMCa74b4n9GtzgLbRC9MqvqhjUD2GAtVYg7h5tsl6llR7V58TdHDjiAgQyF38kTDvSpRxmn9I"
+      },
+      {
+       "title": "naszkedzierzyn.pl",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQGxJCq3ZC3XHjH0gPt7JCeF6DlykzcI9re-go0xcF4cI_PsrnUCbhWnsFoLSzPg50nkaUv8_rDIlkQ4P8sJEIInRVj_yFdQoOm69weQQNSk8ePBfO8Joe7oYHbrmnM7cyDBuUBCwvLfeqYGW4vdFDT1bB2ZvRyNZgrZkYhWiEdjXPBFr46OkcAlYJsIn4NFA7gfHrbTPpeHg9Jvw89QqllcTlg="
+      },
+      {
+       "title": "infokedzierzyn.pl",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQFGffbzlqmiOhZVdo-Hr_idL3Z4dnTgyqbuw5TL5PTamJPADpPe14s8rGUGJpBM_tafX7rqUMM8L2S5Qgw2it6g3xerrIOpmbY-RyG_tMOazSO95dG_FwMeIEp-Wsk9"
+      }
+     ],
+     "maps_sources": [],
+     "answered_at": "2026-11-29T17:04:37Z",
+     "removed": [],
+     "added": []
+    }
+   ],
+   "stop_reason": "same list as the round before",
+   "rounds_used": 3,
+   "towns": [
+    "Tarnów",
+    "Pszczyna",
+    "Bielsko-Biała",
+    "Sosnowiec",
+    "Gliwice",
+    "Rzeszów",
+    "Będzin",
+    "Sucha Beskidzka",
+    "Łańcut",
+    "Kędzierzyn-Koźle"
+   ],
+   "listed": [
+    "Tarnów",
+    "Pszczyna",
+    "Bielsko-Biała",
+    "Sosnowiec",
+    "Gliwice",
+    "Rzeszów",
+    "Będzin",
+    "Sucha Beskidzka",
+    "Łańcut",
+    "Kędzierzyn-Koźle"
+   ],
+   "parse": "ok",
+   "cost_usd": 1.143102,
+   "tokens": {
+    "input": 84214,
+    "output": 59364,
+    "of_which_thinking": 51471,
+    "of_which_tool_use": 0,
+    "cached": 0
+   }
+  },
+  "q04": {
+   "query": "q04",
+   "complete": true,
+   "rounds": [
+    {
+     "towns": [
+      "Karpacz",
+      "Szklarska Poręba",
+      "Piechowice",
+      "Jelenia Góra",
+      "Kudowa-Zdrój",
+      "Puszczykowo",
+      "Mosina",
+      "Stęszew"
+     ],
+     "listed": [
+      "Karpacz",
+      "Szklarska Poręba",
+      "Piechowice",
+      "Jelenia Góra",
+      "Kudowa-Zdrój",
+      "Puszczykowo",
+      "Mosina",
+      "Stęszew"
+     ],
+     "parse": "ok",
+     "round": 1,
+     "attempts": 1,
+     "interaction_id": "v1_ChdKVnNNYTRhZEtZV2x2ZElQdGN5LThRNBIXSlZzTWE0YWRLWVdsdmRJUHRjeS04UTQ",
+     "tokens": {
+      "input": 841,
+      "output": 17853,
+      "of_which_thinking": 16738,
+      "of_which_tool_use": 0,
+      "cached": 0
+     },
+     "grounded_queries": {
+      "google_maps": 24
+     },
+     "cost_usd": 0.270318,
+     "seconds": 193.8,
+     "tools": [
+      "google_maps"
+     ],
+     "tool_calls": {
+      "google_maps": 24
+     },
+     "tool_queries": {
+      "google_maps": [
+       "Karkonoski Park Narodowy",
+       "Park Narodowy Gór Stołowych",
+       "Wielkopolski Park Narodowy",
+       "Karpacz train station",
+       "Szklarska Poręba Górna train station",
+       "Kowary train station",
+       "Kudowa-Zdrój train station",
+       "Szczytna train station",
+       "Puszczykowo train station",
+       "Mosina train station",
+       "Stęszew train station",
+       "Piechowice train station",
+       "Polanica-Zdrój train station",
+       "Duszniki-Zdrój train station",
+       "Luboń train station",
+       "Jelenia Góra Sobieszów train station",
+       "Park Narodowy Gór Stołowych headquarters Kudowa-Zdrój",
+       "Wodospad Szklarki Piechowice",
+       "Wielkopolski Park Narodowy Stęszew",
+       "Park Narodowy Gór Stołowych Szczytna",
+       "Szczytna Park Narodowy Gór Stołowych szlak",
+       "Duszniki-Zdrój Park Narodowy Gór Stołowych",
+       "Stęszew Wielkopolski Park Narodowy szlak",
+       "Mosina Wielkopolski Park Narodowy"
+      ]
+     },
+     "web_sources": [],
+     "maps_sources": [
+      {
+       "name": "Entrance to the Giant Mountains National Park - Google Maps",
+       "url": "https://maps.google.com/maps?cid=10366825460445796213"
+      },
+      {
+       "name": "Karpacz - Google Maps",
+       "url": "https://maps.google.com/maps?cid=17035759196888269958"
+      },
+      {
+       "name": "Szklarska Poręba Górna - Google Maps",
+       "url": "https://maps.google.com/maps?cid=4396106679550313785"
+      },
+      {
+       "name": "Szklarki Waterfall - Google Maps",
+       "url": "https://maps.google.com/maps?cid=5383291999098544124"
+      },
+      {
+       "name": "Piechowice - Google Maps",
+       "url": "https://maps.google.com/maps?cid=13525321371217554342"
+      },
+      {
+       "name": "Karkonosze National Park - Google Maps",
+       "url": "https://maps.google.com/maps?cid=15289755220093948448"
+      },
+      {
+       "name": "Jelenia Góra - Google Maps",
+       "url": "https://maps.google.com/maps?cid=16903874661099454883"
+      },
+      {
+       "name": "Jelenia Góra Sobieszów - Google Maps",
+       "url": "https://maps.google.com/maps?cid=11258593969824611126"
+      },
+      {
+       "name": "Dyrekcja Park Narodowy Gór Stołowych - Google Maps",
+       "url": "https://maps.google.com/maps?cid=15641503683496237748"
+      },
+      {
+       "name": "Kudowa-Zdrój - Google Maps",
+       "url": "https://maps.google.com/maps?cid=15984848097471198914"
+      },
+      {
+       "name": "Greater Poland National Park - Google Maps",
+       "url": "https://maps.google.com/maps?cid=16633726875631744131"
+      },
+      {
+       "name": "Puszczykowo - Google Maps",
+       "url": "https://maps.google.com/maps?cid=10742859429122786314"
+      },
+      {
+       "name": "Puszczykówko - Google Maps",
+       "url": "https://maps.google.com/maps?cid=8404300492749184073"
+      },
+      {
+       "name": "Mosina - Google Maps",
+       "url": "https://maps.google.com/maps?cid=1418451604828995406"
+      },
+      {
+       "name": "Wielkopolski Park Narodowy. Obwód Ochronny Górka - Google Maps",
+       "url": "https://maps.google.com/maps?cid=8715430309544533393"
+      },
+      {
+       "name": "Stęszew - Google Maps",
+       "url": "https://maps.google.com/maps?cid=6592353459006484876"
+      }
+     ],
+     "answered_at": "2026-11-29T17:07:51Z"
+    },
+    {
+     "towns": [
+      "Karpacz",
+      "Szklarska Poręba",
+      "Piechowice",
+      "Jelenia Góra",
+      "Puszczykowo",
+      "Mosina",
+      "Stęszew",
+      "Luboń"
+     ],
+     "listed": [
+      "Karpacz",
+      "Szklarska Poręba",
+      "Piechowice",
+      "Jelenia Góra",
+      "Puszczykowo",
+      "Mosina",
+      "Stęszew",
+      "Luboń"
+     ],
+     "parse": "ok",
+     "round": 2,
+     "attempts": 1,
+     "interaction_id": "v1_ChdKVnNNYTRhZEtZV2x2ZElQdGN5LThRNBIXNTFzTWFfckxNZXYtdmRJUDRyYVQ2UW8",
+     "tokens": {
+      "input": 42789,
+      "output": 20534,
+      "of_which_thinking": 18177,
+      "of_which_tool_use": 0,
+      "cached": 0
+     },
+     "grounded_queries": {
+      "google_search": 32
+     },
+     "cost_usd": 0.436377,
+     "seconds": 196.9,
+     "tools": [
+      "google_search"
+     ],
+     "tool_calls": {
+      "google_search": 8
+     },
+     "tool_queries": {
+      "google_search": [
+       "Wrocław Główny Puszczykowo Mosina rozkład jazdy pociągów 2026",
+       "Wrocław Główny Kudowa-Zdrój rozkład jazdy pociągów 2026",
+       "Wrocław Główny Karpacz rozkład jazdy pociągów sobota 2026",
+       "Wrocław Główny Szklarska Poręba rozkład jazdy pociągów 2026",
+       "\"Jelenia Góra\" \"Szklarska Poręba\" \"Zastępcza Komunikacja Autobusowa\" grudzień 2026 OR listopada 2026",
+       "\"D62\" \"Karpacz\" \"25.10.2026\" \"12.12.2026\" site:kolejedolnoslaskie.pl",
+       "\"25.10.2026\" \"12.12.2026\" \"D6\" \"Szklarska Poręba\" site:kolejedolnoslaskie.pl",
+       "\"Polanica-Zdrój\" \"Kudowa-Zdrój\" \"Zastępcza Komunikacja Autobusowa\" 2026",
+       "\"Wrocław Główny\" \"Poznań Główny\" \"Mosina\" \"Puszczykowo\" \"25.10.2026\" OR \"12.12.2026\" rozkład",
+       "\"Duszniki-Zdrój\" \"Kudowa-Zdrój\" \"21 listopada\" OR \"21.11\" ZKA 2026",
+       "\"Szklarska Poręba\" pociągi wróciły listopad 2026 OR grudzień 2026",
+       "\"Wrocław Główny\" \"Szklarska Poręba Górna\" \"28.11-12.12\" OR \"07.15\" OR \"08.30\" OR \"09.22\" D6 D60 2026",
+       "\"Wrocław Główny\" \"Stęszew\" OR \"Puszczykowo\" OR \"Mosina\" czas przejazdu pociąg 2026",
+       "\"KD SPRINTER\" \"SZRENICA\" OR \"SZKLARKA\" \"Wrocław Główny\" \"Szklarska Poręba\" 2026",
+       "\"Wrocław Główny\" \"Szklarska Poręba Górna\" \"08.30\" \"11.21\" OR \"11.22\" OR \"12.01\" OR \"12.15\" D60",
+       "\"Wrocław Główny\" \"Kostrzyn\" rozkład jazdy pociągów IC 2026",
+       "\"Wrocław Główny\" \"Poznań Główny\" IC rozkład jazdy 07: OR 08: OR 09: 2026",
+       "\"Wrocław Główny\" \"Duszniki-Zdrój\" \"21.11-12.12\" OR \"Szczeliniec\" OR \"D90\" 2026 rozkład",
+       "\"69103\" \"KD SPRINTER SZKLARKA\" \"28/11/2026\" OR \"29/11/2026\" OR \"05/12/2026\" OR \"11:21\"",
+       "\"Poznań Główny\" \"Stęszew\" rozkład jazdy Koleje Wielkopolskie 2026 sobota",
+       "\"Wrocław Główny\" \"Poznań Główny\" \"07:\" OR \"08:\" OR \"09:\" \"28 listopada\" OR \"29 listopada\" koleo",
+       "\"60121\" \"SZCZELINIEC\" \"28/11/2026\" OR \"29/11/2026\" OR \"Duszniki-Zdrój\" OR \"Szczytna\" koleo",
+       "\"Park Narodowy Gór Stołowych\" \"Szczytna\" \"Duszniki-Zdrój\" granica OR położony OR gmin",
+       "\"Poznań Główny\" \"Stęszew\" \"08:35\" OR \"10:01\" OR \"11:46\" sobota 2026",
+       "\"Wrocław Główny\" \"Kudowa-Zdrój\" \"28 listopada\" OR \"29 listopada\" OR \"5 grudnia\" koleo",
+       "\"Duszniki-Zdrój\" \"Kudowa-Zdrój\" pociągi \"21 listopada\" OR \"listopada 2026\" OR \"grudnia 2026\"",
+       "\"Poznań Główny\" \"Puszczykowo\" OR \"Mosina\" \"28 listopada\" OR \"29 listopada\" koleo",
+       "\"Duszniki-Zdrój\" \"Park Narodowy Gór Stołowych\" granica OR \"graniczy z\" OR odległość",
+       "\"Polanica-Zdrój\" \"Duszniki-Zdrój\" pociągi \"21 listopada\" OR \"28 listopada\" 2026",
+       "\"Luboń\" \"Wielkopolski Park Narodowy\" graniczy OR granica OR otulina",
+       "\"Wrocław Główny\" \"Puszczykowo\" \"07:\" OR \"08:\" OR \"09:\" sobota OR niedziela koleo 2026",
+       "\"Wrocław Główny\" \"Mosina\" \"07:\" OR \"08:\" OR \"09:\" sobota OR niedziela koleo 2026"
+      ]
+     },
+     "web_sources": [
+      {
+       "title": "kolejedolnoslaskie.pl",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQGQuLzMxSQKjmcdr--65XpKsnL8IGqlkRl0yDjbakje0hgWhRX75hLwlHLAUT89cyV66K0MA0HK54CDbEk9rJZptLEY-Lto7iS9qxYWfJPDeh3KVbdghHIE1L29wZ1vjvu8fpFirwOIvO7NNgBU3bs="
+      },
+      {
+       "title": "turystadolnoslaski.pl",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQGbyjeqTrS3IH3BPNjjpW6VUoa0RqSY7rACCUvcVj1suHZkelSBzB2Y-F0U_S6BdAbulzWv19_I74il7C5Vxzgey67GFn4SVCVsV1aXU_PXQl7AHc3iLf5RSsJ2cLxoS4bgTXYUVL6J9yJJP55ZZeAePg=="
+      },
+      {
+       "title": "e-podroznik.pl",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQFtdW2XSwsxfwbP-LYlD4uJqT9J1PVrtDBT4oU4h1k2VhEMwcWpjAkOynhicwpnF8gXq6jz8GKmN_Y81SFFN12I1-ny5zKrvyvB5zzxG41n31eZr1fFi5__cur7SqFib8XI2YA-dxs7KRMU9MfV3wW3Lreu9NHqPPzLE-fX9zcwI6OUvbQpztSAf2IBULQXYvMyuSKdaXaz_rzVFVdNU_n3mFSHLnD_"
+      },
+      {
+       "title": "geoportal-krajowy.pl",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQHryqwV7OccC6yrJyjc-QUdoqUgUtlk0U5dAo7igPLcAkj654USmmUc5XQlonTKGW7KlhmaCA5YNBzJLHdB0F8F4lyAVmqa3pTGum1XCuQkvUL4yae6-L85cZmQRxgSU-DHqLXR"
+      },
+      {
+       "title": "wielkopolskipn.pl",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQEBYSAevIfLzVMHh6lQhLCOAv5Y1gN6Y0keUutLb_Jn-VTPwTGyWeQNHNpECcPLF_zs9f2be9u_9uq8oxxY17MpmDFCeFFP_zN8Cn3xVf_2xgS77wcg7h_cd6Aq0yBzUfC_F-g="
+      },
+      {
+       "title": "kolejedolnoslaskie.pl",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQFAASr63VecuX7Z7JJeYdAhe9FteDL6cldJrpPwvpFrbjxkWzg6yqzeMCZztwZjf3peATlH5ZKSjG9ROdpFj4yKJHXxWShUtEpJ82o60PsR5RvF8G7beGBrbazQj7cOCHgGQS4eHILsOuUTcGu0whpzpsfJqkqxv2f3_bJQsqrXeJCaClKc1Ij82JPZJLaZ6ZM="
+      },
+      {
+       "title": "koleo.pl",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQEaqjZcwbtZ32HDD0-FFKN7cdbOwuCZDzXx1EwIqkLk80fi7dmSUa_92ow5OZD1vPlVc3Smc_lnY-RBQ8h5wEoHPkhzGEHv6sLTV-EaEGoM9c1ScLtiuNF2IcxiCqnHn7m8ejkqZv3n1zAkdXiRkILC_a6whsS2"
+      },
+      {
+       "title": "lca.pl",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQGPMS9NmtBlKML_v3G3Y_VjPfljBugIy3jZMXPEltuR2aBdf7ZVsPMmMhD-NBipSv7tuSxSEvJpysnZ5Wd4XBOFFEUgu6ifuNM-wX6yXRYmuVn4XaiiTgZhftsQFxJWowKW8cpeyFRK3uXmf18OkFCIFHD1owTTX7yUE2wNqImtU0pLVD7wXeFmOPhzZnIG3XUsUEbDyZmOpIRCpRjnEiF2bPPYX7N6LbWR"
+      },
+      {
+       "title": "zvon.de",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQEERegpEoUphrzoGuBRBdhnxtEXjOQea0d_GFtWpxJX59Z1tk1zFOy0Y5INwMzQ43XIfQX7kDHT3PebgE-9BdZDjhb1y7vlcqMiBr31W-oszzpLhjfOeiUmXDbx-qw4gA=="
+      },
+      {
+       "title": "koleo.pl",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQEaltO8CbLPgRXhZie3dLDyZoWWLtb5zeZO6ME29N44yS4VD_hQsBmfvAUozoye2gluZAuVt2BghLq6ZcEzonKQqM5bs0iJbSSJ3IH1OfWrk6aPSRifCb6P6U2Eohcl-5iCxEwi11dgeB7ZP5m_uutLc78gBEe4"
+      },
+      {
+       "title": "koleo.pl",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQHt5TWBm9hmhkex4KHu3tY9bPXTeckyoRJjEg9Gd725G4sMeyjZkyeIsJoel6LRnxRazjoI_7Wwet5jqZbSR1Xb-P1ErWHX_7UM7zYqUV9QHEWc03IR3ShaJIJOIs_Wk6U25lnT6IGPvzcPqAHzyy0gdWFUGSTj"
+      },
+      {
+       "title": "koleo.pl",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQESP7BRAYgRVDjw4FXaZ_qqzed4J7BouR89Fq_EaFDJez5iGqJsPRrD0TE9VynpEErMN8lY8Td_zr2bnAFgrRL0dg6_rokpD-S2HNeeCjWZDQP9XX3H7gIefz-XMaXstn6ckDPR6EHhvQ=="
+      },
+      {
+       "title": "koleo.pl",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQEf_ifqNin0cRqaxz9OcDq0xMJbGtx53rRxgzvl2uXCcxCpYJiB30mtYC6i3KdMGCad6n3Ty9mpBiM7KgXjKIesVpaEX_3hKnHmrT_nEoVgCKgIBI6tRS13qtBVVLIcORgHdcHdSfiObFwVEauDDw=="
+      },
+      {
+       "title": "koleo.pl",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQFUmUEl3c2bgLfCeXxjUaCWLUMJ4cneR1w80wsRpOVqt2LUdloWLClB98usfvZWe0osi2P4GAHItDlBoRdbosdv7rsxzEyFxUA4_WTGsL4ZYFuwr_nB1_OvrYbJaFRWCZaNB62_Hy_7"
+      },
+      {
+       "title": "koleje-wielkopolskie.com.pl",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQHh-KrC8H0FnCny58ldlcwidWZkBtUXg93DACd8urtjPj7u0bIiAQcX1mG05mQxhtVj5n3iNWAJeju8oJAjxJlJZmh0U9Gv3mZELAzyMyf2rxqNCTPUdSFCle8jiSCU069_Uxm03rdXMXc6iKnFRf_gdmxbzZaUHZZe4QgweGPeGqF6S_lWzZJEZg6LSNAAWYc="
+      }
+     ],
+     "maps_sources": [],
+     "answered_at": "2026-11-29T17:11:08Z",
+     "removed": [
+      "Kudowa-Zdrój"
+     ],
+     "added": [
+      "Luboń"
+     ]
+    },
+    {
+     "towns": [
+      "Karpacz",
+      "Szklarska Poręba",
+      "Piechowice",
+      "Jelenia Góra",
+      "Puszczykowo",
+      "Mosina",
+      "Stęszew",
+      "Luboń"
+     ],
+     "listed": [
+      "Karpacz",
+      "Szklarska Poręba",
+      "Piechowice",
+      "Jelenia Góra",
+      "Puszczykowo",
+      "Mosina",
+      "Stęszew",
+      "Luboń"
+     ],
+     "parse": "ok",
+     "round": 3,
+     "attempts": 1,
+     "interaction_id": "v1_ChdKVnNNYTRhZEtZV2x2ZElQdGN5LThRNBIXckZ3TWFfR0NOY1dVM2JvUGxNdnB1QUk",
+     "tokens": {
+      "input": 49092,
+      "output": 18026,
+      "of_which_thinking": 15163,
+      "of_which_tool_use": 0,
+      "cached": 0
+     },
+     "grounded_queries": {
+      "google_search": 36
+     },
+     "cost_usd": 0.417666,
+     "seconds": 207.3,
+     "tools": [
+      "google_search"
+     ],
+     "tool_calls": {
+      "google_search": 9
+     },
+     "tool_queries": {
+      "google_search": [
+       "\"kolejedolnoslaskie\" Kudowa-Zdrój ZKA OR \"komunikacja zastępcza\" grudzień 2026 OR listopad 2026",
+       "\"kolejedolnoslaskie\" D6 rozkład jazdy grudzień 2026 OR \"listopada 2026\" Szklarska Poręba",
+       "\"kolejedolnoslaskie\" Karpacz D62 rozkład jazdy 2026",
+       "\"Wrocław Główny\" \"Kostrzyn\" pociąg PKP rozkład 2026",
+       "\"koleo.pl\" \"wroclaw-glowny\" \"puszczykowo\" OR \"mosina\" OR \"steszew\" OR \"lubon\"",
+       "\"koleo.pl\" \"wroclaw-glowny\" \"szklarska-poreba-gorna\" OR \"jelenia-gora\" OR \"piechowice\"",
+       "\"Wrocław Główny\" \"Kostrzyn\" \"09:10\" OR \"9:10\" \"12:06\" OR \"12:13\" IC 2026",
+       "\"Wrocław Główny\" \"Szklarska Poręba\" \"KD Sprinter\" \"Szklarka\" OR \"Szrenica\" 2026 rozkład",
+       "\"koleo.pl\" \"wroclaw-glowny\" \"piechowice\" \"sobota\" OR \"niedziela\" OR \"listopada\" OR \"08:30\" OR \"09:22\"",
+       "\"koleo.pl\" \"wroclaw-glowny\" \"steszew\" \"sobota\" OR \"niedziela\" OR \"listopada\" OR \"Stęszew\"",
+       "\"koleo.pl\" \"wroclaw-glowny\" \"mosina\" \"sobota\" OR \"niedziela\" OR \"listopada\"",
+       "\"koleo.pl\" \"wroclaw-glowny\" \"puszczykowo\" \"sobota\" OR \"niedziela\" OR \"listopada\"",
+       "\"Wrocław Główny\" \"Karpacz\" \"koleo.pl\" \"sobota\" OR \"niedziela\" OR \"listopada\"",
+       "\"Wrocław Główny\" \"Poznań Główny\" \"koleo.pl\" \"sobota\" OR \"niedziela\" 2026",
+       "\"Poznań Główny\" \"Stęszew\" \"koleo\" OR \"Koleje Wielkopolskie\" rozkład 2026",
+       "\"Wielkopolski Park Narodowy\" \"Luboń\" granica OR \"w trójkącie miast\" OR \"2,18 ha\" OR \"2.18 ha\"",
+       "\"Jelenia Góra\" \"Szklarska Poręba\" ZKA \"grudnia 2026\" OR \"05.12.2026\" OR \"5 grudnia 2026\"",
+       "\"Wrocław Główny\" \"07:59\" OR \"08:57\" OR \"09:55\" \"Poznań Główny\" IC 2026",
+       "\"D90\" \"05-06.12\" OR \"5, 6.XII\" \"Kudowa-Zdrój\" \"kolejedolnoslaskie\"",
+       "\"Wrocław Główny\" \"Karpacz\" \"08:30\" OR \"09:50\" OR \"10:34\" OR \"11:40\" 2026",
+       "\"Wrocław Gł.\" \"Oborniki\" \"Kościan\" \"Poznań Gł.\" \"5 grudnia\" OR \"4-5 grudnia\" OR \"21 listopada\" 2026",
+       "\"4 do 5 grudnia 2026\" OR \"20 do 21 listopada\" \"Wrocław\" \"Poznań\" ZKA OR \"komunikacja zastępcza\"",
+       "\"D3\" \"kolejedolnoslaskie\" \"21.11\" OR \"05.12\" OR \"5.12\" OR \"4-5.12\" 2026 ZKA OR \"Rawicz\" OR \"Leszno\"",
+       "\"Wrocław\" \"Poznań\" \"5 grudnia 2026\" OR \"21 listopada 2026\" pociąg \"utrudnienia\" OR \"zamknięcie\" OR \"objazd\"",
+       "\"08:47\" \"Wrocław Główny\" \"KD\" \"PR\" \"Poznań\" OR \"Luboń\" OR \"Puszczykowo\" OR \"Mosina\" 2026",
+       "\"koleo.pl\" \"21-11-2026\" \"wroclaw\" \"poznan\" OR \"mosina\" OR \"puszczykowo\" OR \"lubon\"",
+       "site:intercity.pl \"Wrocław Gł.\" \"Kościan\" \"Oborniki\" \"4 do 5 grudnia\" OR \"20 do 21 listopada\"",
+       "\"koleo.pl\" \"sobota, 21 listopada\" \"Wrocław Główny\" \"Poznań Główny\" OR \"Leszno\" OR \"Kościan\" OR \"Mosina\" OR \"Puszczykowo\"",
+       "\"ZKA\" \"Oborniki Śl.\" \"Kościan\" \"Poznań Gł.\" 2026",
+       "\"koleo.pl\" \"sobota, 21 listopada\" \"Wrocław Główny\" \"Poznań Główny\" OR \"Mosina\" OR \"Puszczykowo\"",
+       "\"ZKA\" \"URSA\" OR \"ROZEWIE\" OR \"UZNAM\" \"Wrocław\" \"Poznań\" \"grudnia 2026\" OR \"listopada 2026\"",
+       "\"koleo.pl\" \"08:47\" \"Wrocław Główny\" \"Leszno\" OR \"Rawicz\" OR \"Poznań\" 2026",
+       "\"IC 3802\" OR \"IC 3800\" \"Wrocław Główny\" \"09:10\" \"Kostrzyn\" \"12:13\" OR \"12:06\" 2026",
+       "\"Park Narodowy Gór Stołowych\" \"Polanica-Zdrój\" granica OR gminy",
+       "\"koleo.pl\" \"poznan-glowny\" \"steszew\" \"sobota\"",
+       "\"Poznań Główny\" \"Puszczykowo\" \"Mosina\" \"sobota\" \"koleo.pl\" OR \"Koleje Wielkopolskie\" 2026"
+      ]
+     },
+     "web_sources": [
+      {
+       "title": "kolejedolnoslaskie.pl",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQEKop5n-B08g5zwvHfhbBfroU_q1d9r-II4HLmiW3igqN8DXcJictVPoug9htv-yRZMjYev2KZFYABZttf1dYEzc1LN9dNI1DTeWxMgMWTfq1d-8VJjltoCWIpZSl2c9UG8lQ-DUj0d2CDNaMq6Gmb-OIqpX-0="
+      },
+      {
+       "title": "kolejedolnoslaskie.pl",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQEzJ9v9NiOqh-YoCP1pi2TJS5jqFglFCBf09moVv2GzwkyS6a8uR_MDYzo3F4n1S7Igl3aMT2EIgU1rgpcCd-2ZJ-Hlv3taIvOZ0D1yhrvCrAmZ0R4x1eOix1mBsCZuJg5SQ5L_AU4bGlnZGjSnA3rrGpOphE91XSxXvVyUvGM-X8jWChsjJMwVYraodfvGGFzM1mUa4rCN087iI1D4"
+      },
+      {
+       "title": "wikipedia.org",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQF14UieAuJmC40QdDrviEkKtxIrSeFJzakxlqCnqyjHHA3byr9xYM87NTG6fEMnwaeaOqjb16AxD66n-NVNIjS7FXv_YPyK60R7EIQKrVrLQJks5oU8FfSNaaeZfkvNKh4rZc2tsTd_7WlPy5nG96BBUzo2ZzMFml1V"
+      },
+      {
+       "title": "msw-pttk.org.pl",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQFPZnjDVWdNXCClMm8AjnDPtegYXBBNXAlLDwL74fNt_MQifHmpkJ5I7tNFwYqT9Yn6_xuO1p5HZ2WMS9rFizY8lRiBaA6TwhDZ75voOui5UzZMSKdm5Owis_phxwlm1PVTdqtY2DeMh1novolYpdKS_o1UeBFuLJ6l-A4="
+      },
+      {
+       "title": "koleo.pl",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQG0GdhouN2yflPNkmFOZ7g8JouZG4dT8eSPDRcDURSuz0dlMhXx0i76bFDPwQaPjWhAbxVTZjeA0XUplIYjTAyxQWxmvJLs5h_RhhZf6lmn9bI_Q18eR1DuwagXhq1r3I8WV5TogT76CU6gwyLf"
+      },
+      {
+       "title": "czech-transport.com",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQGW_hOKA6G3V-A3TmAgvQXKeKmRqXB4Yy9x95UamQXaUmTvwk_A2NCGYkIyk9F3IPZoITI5g8j7ChDjBehsWXjxm0AAmMnNtCV1n44igpoSYDfxgbbU3cXcZ4TR6DhzL_BRBq1h3uZhE1tPdL30DRobTbcbDPJaoQ=="
+      },
+      {
+       "title": "intercity.pl",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQGZ19AqIktBLERDqd5fsaxAW2r1tObH8K0dumWE-9M_lhRkQDMUnN-aV8NMXqOIYr0kt1DAOif_mLB9nUBsQh-v9cXQy0DC28rLKlFrdUkp9NlJlDHnKQG6xmTtBS86Ba1CzpBAALkdwNoS75qC7iQHUtJSaJ3shuxDhpRxAe4dPtTiXA=="
+      },
+      {
+       "title": "intercity.pl",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQGP3lShN6P_axTph6KMGhSdSHaPx8E9I5fRELMj8df1RZ1H2nHDA-b1nPFW_Ij6vAjYTclm37rJNeitnTuD5QYxmGVtM4EZne2i-8JDDj9oOvkRejAj94E36MlSWv4ogIketw7DtIa4XM4sjxnnJtanJ_ERfHR6RzOIdGlMMs6Zmd8cdtUrJbzT7Ut5IS7FklIN6zhenqoX48XdVinytt4QU27UhhBnRjZMCJns4LQ="
+      },
+      {
+       "title": "kolejedolnoslaskie.pl",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQHsPL3tGTZ9ukEeJXaKdGHbWwfVfkECgUFscV0fWh_9odCrdlQSqaVbdGVaP8YbhQyQWJLxSsZaL482ssXzOshR8w_NZA6Mfz19WcGXtwPkqqep5ahqx4w-9DuHKqPWKR6jeyj8xqaU9xxrjzbhFNG6sN-FOwOBc-ahKOtz-cTINzSRfocs4dEzxOYayTezUxRLTMRtEVGR"
+      },
+      {
+       "title": "koleo.pl",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQErF86T6lG6IvxA_zt1MuPfVRg8FPhDhpBmLl2JQ3uTYic2Ph5ocAkAwGHCXFfVDdGgNksc6QSE5NUz4AtMI4hPVPDgA-py14e8WSV6BXzZMiXqjhCOcuwmWifwkYGVkjCKmVNKbdWCmWaOdpN_aQ=="
+      },
+      {
+       "title": "e-podroznik.pl",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQGtSyAifCJtvTe-RZR6clRDeuuIN7ma_P9ZKYr0ML_Y0iWN4-doOFwfpJXpU65Bq8ba9yDcbuwr5gIQP6fZfUnelrJwPgY4ak84OAsWJf7In087VeUPmEcmrpNVVqaWLXTWE8HWnN8-UnoSOOo2xRd1YxR_Sw=="
+      },
+      {
+       "title": "kolejedolnoslaskie.pl",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQFLNTGsMO-kpj6xgFLGOJAcHqK5DzjeOGf-ZdQ0IGdQbArMQi1ZjCQBNLjxxGUrKUsjoQV6A4lc_ROGf_KK2jL_F1clkSdWyQE3RZ4m_YU2uPTqlamGXNyvSGTHNl2IqLsNjqWKH0PA-xPUwVIc7S_qmFUkOkmiXMBrv0lMnzrBkYO_SINj3y0VpEn7LCkYFH1STUpZy0ZlH4fRxNfqL8AtNahAn2RQ3LmPWb3nQ_d8iG6CjJCc1wKREYM0ggwu01K-e0I-5CZwZg=="
+      },
+      {
+       "title": "intercity.pl",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQFePwAaFSCT7ivdXyAha9nQrfFCb2cmY_hxLITdI3SEDh3qK3JLkJYBDz8Obyh1_ASNb5wCPslBEs5ARnWmPp3gdOx-Ge6k6F3n8cOuu-B3R7JR6IlfCKdI9hjzLhP4hJp4lZx2cb2kv12LOYjQk4STyatcCR-RzqHeBaTx0tcvA-rA"
+      },
+      {
+       "title": "koleo.pl",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQGGK4gOh1KFGuG36YJovH7_mQnT119sN4XPNHRsak4ppiHo7wqEobRhMDxvqDLQ9aMjogSIEQpZkWCl06HO_3QglNJAOlbteciIw2WIJp2OLf9ZcxUf7GbVL6bfnbk_JtfT6X30g9jAf-b5xGHiH0aGHqneCgxLU29fzmXcK7qWtnPjo_8uFuN4Iw=="
+      },
+      {
+       "title": "koleo.pl",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQEkuyefP4eRk5PN0A6p_rx-9Mtmq1P_Rgfafg29EAx3trbVX4HkkGEgofcnf9NNVlO5MPuipNJ-jxuSCQm-RkRp5tMJo3mYx-IY41f3a9MC2jfEi6Yd9tPKg3ZoFoOjxL23NDay5w8_DKkZbg=="
+      },
+      {
+       "title": "mscanner.pl",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQEIJ47GOXpOb2Kqu7zNTeXgkZYvCyLcvz948iLYjIz9ijHfAYJU2ajQtI3GCQI3j4PmaL_y9Tb_1CsxyHhSclfkgw41nV9zUMUAWqKwieSQC1xKccZw1cBD5R_Ao36xet1-LBM9SWaLYSCHc7XcUWljtg5OsT9CwGE74K8="
+      },
+      {
+       "title": "koleo.pl",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQGt5IQW-QPUyX1bVRp5mZqDavhiiVLxqsXcOeWwr_4zPT_7twYb03nIY3lEEvkFQ6eNQUIT9vnkKQOn_yxxzgyGxZpx_R_Cfjiv1pBiVoT8yMouElcTSvT-RqFgdkVzbjPv4Ez1iimzXOXPR16D5ZWOXl49Pqs="
+      },
+      {
+       "title": "koleo.pl",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQHEL0IrBXd7ZWwg00-xJlfc1-izPfii42sc7Ta9T-JfMz5n4grXz25OAI6c0-tti3Ebz-Zdo9ekdJYjIZ4IZ4Q4SLjKQtAZDMj7Ibl7clfcYILl7kJv3aEG25SjZFZRa8JPh2zMmB-58A-lK5nmeVA0LM_sBww="
+      },
+      {
+       "title": "wielkopolskipn.pl",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQHCUev1eOaVlRRbxW3b4k0y0WadMUtQbjGdUzGiSy3NQ77SLk-qpmFbeVSU0Xb_Bht_9EfRnrlKw3RZED9lH59eaI4CX3Nio4HlXTV2BSuwry8Bpx28No_WpxGiqWxp1rRVju0="
+      },
+      {
+       "title": "koleo.pl",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQFwup6W47mpGaLjNzWj3pJv_g7r42g00YEFsrQbYjjx5vFFZW5BuyjE-9wOCgKTvpfJ5GrcC6T53xhYLQaK1fmokj1-ewLOGVi114ohzIXJsqO-GVjTCtCBVA4p3qZxJI296rbG2xeefu1T8emw5LPCaShzA88="
+      },
+      {
+       "title": "moovitapp.com",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQFCWxd0BWlhUcDA0fOOwEWBL6ay2UWy8HnFG46HZ_2Bkn6wh4RAzd4gLnXCrSOc2pTnZAcNsEVzl7NcoTe0QUvkPfMHNjh4Srt-wyQ6wK7EsgJmIpnMxt4xHNi9PxS1mqu6wiHNB8ryetUYRMRBMOvjxSfqD6l3vWFHIphqC6tHHRdFDUS54HZjQ5TQMP96mkRllK8="
+      },
+      {
+       "title": "koleo.pl",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQFsCSoffzbO3lTpZGBeyFIvPCBF30SHL26pF2z02dlmQ_-W2EF0gJXoTnKtbwzq_PaKSUx5pI-1uJOCGc7xoRxWGXX4Q7dG0LwaDeJXMDlGd-rXTgsyFh8FeA5yKwNv92_x77xU0shNDA=="
+      },
+      {
+       "title": "koleo.pl",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQHF5WyY0UskfLhOx69SvFjJjoip0btvAz-71YfPSrsqaQKh_06SI0Ajerwt7jGp7hZ7sjqmLbE5x15qRQBHy3yqaDFm62e5eHzJ5yYRTUKWiuv-lDC_O2vtO_egeU2T5x01UAJfk38zzpnIMSF3yvx8XdoHi-k="
+      },
+      {
+       "title": "europodroze.pl",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQEEkuLbZJCg7uTVjhO0WpGQcjmPyDCdsyL3ZrTLRtrZVlmdBiokc7DhWJMxiix2FKovwzlkQTZBZJgSybLhx91JrlhVnCmd8BYsx9MORjoxT8cfVxtx3UNmDc61CgsuGbcikQdO64wudHr1HtGuv9R7GwJH"
+      },
+      {
+       "title": "geoportal-krajowy.pl",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQERJqe2s_lDux_SFhb1SybICbe7rpgmMOt18MWoKapH-KicvajWQ93bfb4xby4CwrOcAEEI-CiITkCZiaCF7PyAl1q8PhrVfKtHkpN-bRFi73ECZ8-ztqV5mqSGLn2-RYwThvDB"
+      },
+      {
+       "title": "koleo.pl",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQFEZ7fap51PMBPvkBQNmbjdg_QNLhUcz_vOq4EUbXNpRHdV8VVyT_z7b8kTBDLGAl3dfRn6PFZYmWaTEe9WqRPONfxzqnUL2xeye6QQ-WUYDIXxtRFu36UgA7Gx1sckcHSKmth7YY7PmP2fFMd63U4oGK2HBfMwgfA67W0EF66kWncVcHKtfw=="
+      },
+      {
+       "title": "koleo.pl",
+       "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQGjpTKXQJqTJycrXEx0pkFbeY1xbihbRA1YYCgBvw3DC8SWPiyXFAVXy8XXpRI_Jw6R6HHiN5il2Ro5tNEY7xA_-baurDyCI0dxZB2Uz2JHJvw_LV9Ql6fBPdzYhvIN07Gk2roj6WmtzjwR6zrgkNgd8YIhFbh84vLgQjyAIznCe4lMaRYD1dafRQ=="
+      }
+     ],
+     "maps_sources": [],
+     "answered_at": "2026-11-29T17:14:35Z",
+     "removed": [],
+     "added": []
+    }
+   ],
+   "stop_reason": "same list as the round before",
+   "rounds_used": 3,
+   "towns": [
+    "Karpacz",
+    "Szklarska Poręba",
+    "Piechowice",
+    "Jelenia Góra",
+    "Puszczykowo",
+    "Mosina",
+    "Stęszew",
+    "Luboń"
+   ],
+   "listed": [
+    "Karpacz",
+    "Szklarska Poręba",
+    "Piechowice",
+    "Jelenia Góra",
+    "Puszczykowo",
+    "Mosina",
+    "Stęszew",
+    "Luboń"
+   ],
+   "parse": "ok",
+   "cost_usd": 1.124361,
+   "tokens": {
+    "input": 92722,
+    "output": 56413,
+    "of_which_thinking": 50078,
+    "of_which_tool_use": 0,
+    "cached": 0
+   }
+  },
+  "q07": {
+   "query": "q07",
+   "complete": false,
+   "rounds": [
+    {
+     "towns": [
+      "Środa Wielkopolska",
+      "Gniezno",
+      "Pleszew"
+     ],
+     "listed": [
+      "Środa Wielkopolska",
+      "Gniezno",
+      "Pleszew"
+     ],
+     "parse": "ok",
+     "round": 1,
+     "attempts": 1,
+     "interaction_id": "v1_ChdlMTBNYV9mNkwtNkxrZFVQMmVtTi1ROBIXZTEwTWFfZjZMLTZMa2RVUDJlbU4tUTg",
+     "tokens": {
+      "input": 835,
+      "output": 19144,
+      "of_which_thinking": 18460,
+      "of_which_tool_use": 0,
+      "cached": 0
+     },
+     "grounded_queries": {
+      "google_maps": 20
+     },
+     "cost_usd": 0.289665,
+     "seconds": 194.9,
+     "tools": [
+      "google_maps"
+     ],
+     "tool_calls": {
+      "google_maps": 20
+     },
+     "tool_queries": {
+      "google_maps": [
+       "kolej wąskotorowa near Poznań, Poland",
+       "narrow gauge railway near Poznań, Poland",
+       "Średzka Kolej Powiatowa",
+       "Gnieźnieńska Kolej Wąskotorowa",
+       "Pleszewska Kolej Lokalna",
+       "kolej wąskotorowa Koło, Poland",
+       "Sochaczewska Kolej Muzealna",
+       "Kaliska Kolej Dojazdowa",
+       "kolej wąskotorowa Wielkopolska",
+       "kolej wąskotorowa Kujawsko-Pomorskie",
+       "Wyrzyska Kolej Powiatowa",
+       "Koło Wąskotorowe",
+       "Stacja kolejowa Koło Wąskotorowe",
+       "Stacja kolejowa Żnin",
+       "kolej wąskotorowa Kutno, Poland",
+       "kolej wąskotorowa Bydgoszcz, Poland",
+       "kolej wąskotorowa Lubuskie",
+       "kolej wąskotorowa Wrocław",
+       "kolej wąskotorowa Inowrocław",
+       "kolej wąskotorowa Leszno"
+      ]
+     },
+     "web_sources": [],
+     "maps_sources": [
+      {
+       "name": "Średzka Kolej Powiatowa - Google Maps",
+       "url": "https://maps.google.com/maps?cid=16740324119929244337"
+      },
+      {
+       "name": "Gniezno Narrow Gauge Round - Google Maps",
+       "url": "https://maps.google.com/maps?cid=11016595223984398922"
+      },
+      {
+       "name": "Gnieźnieńska Kolej Wąskotorowa - Google Maps",
+       "url": "https://maps.google.com/maps?cid=3903671777677355094"
+      },
+      {
+       "name": "Pleszew - Google Maps",
+       "url": "https://maps.google.com/maps?cid=930620170528287338"
+      },
+      {
+       "name": "Pleszew Miasto - Google Maps",
+       "url": "https://maps.google.com/maps?cid=2899789872982767953"
+      },
+      {
+       "name": "Kolej Pleszewska - Google Maps",
+       "url": "https://maps.google.com/maps?cid=2650274858516492407"
+      }
+     ],
+     "answered_at": "2026-11-29T17:17:50Z"
+    }
+   ]
+  }
+ },
+ "preregistration_commit": "f52ec6e828e4ca1ce0a3b71eeff73f5b13565c63"
+}
