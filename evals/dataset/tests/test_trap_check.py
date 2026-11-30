@@ -175,6 +175,31 @@ class PrefilterTest(unittest.TestCase):
                                   r'\["historic"="castle"\];\);out tags center;$')
 
 
+class RealSourcesTest(unittest.TestCase):
+    """The Overpass-backed sources, with Overpass and Wikidata faked."""
+
+    def test_places_near_keeps_only_places_within_the_radius(self):
+        answer = {"elements": [dict(id=p["id"], lat=p["lat"], lon=p["lon"], tags=p["tags"]) for p in PLACES]}
+        sent = []
+        with mock.patch.object(trap_check.check_towns, "overpass", lambda q: sent.append(q) or answer):
+            near = trap_check.overpass_places_near(TABLE[:2], 2.2)
+        self.assertEqual([p["tags"]["name"] for p in near], ["Startowo", "Zamkowo"])
+        self.assertEqual(len(sent), 1, "one box query for all the stations")
+        self.assertIn('node["place"~"^(city|town|village)$"](', sent[0])
+        self.assertEqual(trap_check.overpass_places_near([], 2.0), [])
+
+    def test_admin_adds_the_inside_poland_cell(self):
+        item = trap_item()
+        with mock.patch.object(trap_check.check_towns, "judge_admin", return_value={}), \
+                mock.patch.object(trap_check.check_towns, "in_poland", return_value=False):
+            cells = trap_check.overpass_admin(item, PLACES[1])
+        self.assertEqual(cells["place"][0], "break")
+
+    def test_a_fitting_place_outside_poland_does_not_break_a_trap(self):
+        fakes = Fakes({2: [castle(21)]}, admin={2: {"place": ("break", "outside Poland", "OSM")}})
+        self.assertTrue(trap_check.check_item(trap_item(), [DAY], fakes.sources()).ok)
+
+
 class CommandTest(unittest.TestCase):
     def run_main(self, items: list[dict], objects: dict, *argv: str) -> tuple[int, str]:
         with tempfile.TemporaryDirectory() as folder:

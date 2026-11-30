@@ -10,14 +10,14 @@ fit, the trap is wrong, not the system, so every trap is checked by code before 
 1. the start station's table from gate 1's `station_table` (the timetable of the snapshot), on
    each covered Saturday unless --date names days: a place kept on any of them counts;
 2. the stations inside the time limit (a direct train for a direct-train question), and the OSM
-   places (city, town, village) in Poland near them, the start city included;
+   places (city, town, village) near them, the start city included;
 3. gate 1's own rail check (`check_towns.judge`) on each place: no car, direct train, train time;
 4. the fit check on each place that keeps those limits: gate 1's `fit_objects` with the item's rule
    (its Overpass filters, its tag match through `fit_matches`, or its lookup). For a tag rule, one
    Overpass query first fetches the matching objects in a box around all the places, widened by
    PREFILTER_KM; only places within PREFILTER_KM of one of them get the per-place query;
-5. the region and population limits, for the places that fit (a value that cannot be found counts
-   as kept, so a trap is never passed by a missing fact).
+5. for the places that fit: inside Poland, and the region and population limits (a value that
+   cannot be found counts as kept, so a trap is never passed by a missing fact).
 
 Exit 0 when every trap checked has no fitting place, 1 when one has, 2 on a setup error. The
 timetable is read from $WAYMARK_DATA_DIR (DESIGN.md 6, step 0); every Overpass and Wikidata answer
@@ -46,7 +46,6 @@ __all__ = ["Sources", "TrapReport", "check_item", "kept_by_rail", "reachable_sta
 
 PREFILTER_KM = 30.0  # wider than any Polish town's own boundary reaches from its centre
 SEARCH_MARGIN_KM = 0.2  # places are fetched a little beyond the radius; gate 1's check decides
-STATIONS_PER_QUERY = 100
 TRAP_RULE_ID = "_trap_check"
 
 
@@ -56,7 +55,7 @@ class Sources:
     stations: Callable[[dict, dt.date], tuple[list[dict], str]]  # item, day -> (station table, start id)
     places_near: Callable[[list[dict], float], list[dict]]       # stations, km -> OSM place nodes
     fits: Callable[[dict, list[dict]], dict[int, list[dict]]]    # item, places -> place id -> fit objects
-    admin: Callable[[dict, dict], dict]                          # item, place -> gate 1 cells
+    admin: Callable[[dict, dict], dict]       # item, place -> gate 1 cells: in Poland, region, population
 
 
 @dataclass
@@ -122,14 +121,13 @@ def check_item(item: dict, days: list[dt.date], sources: Sources) -> TrapReport:
                 kept.setdefault(place["id"], place)
     report.kept = sorted(kept.values(), key=lambda place: place["tags"].get("name", ""))
     found = sources.fits(item, report.kept)
-    admin_limits = [l for l in item["limits"] if l["type"] in check_towns.ADMIN_LIMITS]
     for place in report.kept:
         objects = found.get(place["id"], [])
         if not objects:
             continue
-        cells = sources.admin(item, place) if admin_limits else {}
+        cells = sources.admin(item, place)
         if any(cell[0] == "break" for cell in cells.values()):
-            continue  # it fits, but breaks the region or population limit
+            continue  # it fits, but lies outside Poland or breaks the region or population limit
         report.fitting.append({"place": place, "objects": objects, "admin": cells})
     return report
 
@@ -172,25 +170,42 @@ def real_sources() -> Sources:
             tables[key] = (train_time.station_table(feed, day, start, window), start)
         return tables[key]
 
-    return Sources(stations=stations, places_near=overpass_places_near, fits=overpass_fits,
-                   admin=lambda item, place: check_towns.judge_admin(gate1_query(item), place))
+    return Sources(stations=stations, places_near=overpass_places_near, fits=overpass_fits, admin=overpass_admin)
 
 
 def overpass_places_near(stations: list[dict], km: float) -> list[dict]:
-    """OSM place nodes (city, town, village) in Poland within `km` of any of the stations."""
+    """OSM place nodes (city, town, village) within `km` of any of the stations.
+
+    One query fetches every place node in a box around the stations; the distances are measured here
+    (an `around` per station inside Poland's area took minutes). A place near a border station may lie
+    outside Poland: that is checked later, for the places that fit (see overpass_admin).
+    """
+    if not stations:
+        return []
     kinds = "|".join(check_towns.PLACE_KINDS)
-    radius = round(km * 1000)
-    places: dict[int, dict] = {}
-    for start in range(0, len(stations), STATIONS_PER_QUERY):
-        batch = stations[start:start + STATIONS_PER_QUERY]
-        parts = "".join(f'node(area.pl)(around:{radius},{float(s["lat"]):.6f},{float(s["lon"]):.6f})'
-                        f'["place"~"^({kinds})$"];' for s in batch)
-        query = f'[out:json][timeout:180];area["ISO3166-1"="PL"][admin_level=2]->.pl;({parts});out body;'
-        print(f"  places near stations {start + 1}-{start + len(batch)} of {len(stations)} …",
-              file=sys.stderr, flush=True)
-        for e in check_towns.overpass(query).get("elements", []):
-            places[e["id"]] = {"id": e["id"], "lat": e["lat"], "lon": e["lon"], "tags": e.get("tags", {})}
-    return list(places.values())
+    south, west, north, east = widened_box(stations, km)
+    query = (f'[out:json][timeout:180];node["place"~"^({kinds})$"]'
+             f'({south:.4f},{west:.4f},{north:.4f},{east:.4f});out body;')
+    print(f"  places near {len(stations)} stations …", file=sys.stderr, flush=True)
+    points = [(float(s["lat"]), float(s["lon"])) for s in stations]
+    dlat = km / 110.0
+    dlon = km / (110.0 * math.cos(math.radians(max(abs(north), abs(south)))))
+    places = []
+    for e in check_towns.overpass(query).get("elements", []):
+        lat, lon = e["lat"], e["lon"]
+        if any(abs(lat - s_lat) <= dlat and abs(lon - s_lon) <= dlon
+               and check_towns.km_between(lat, lon, s_lat, s_lon) <= km for s_lat, s_lon in points):
+            places.append({"id": e["id"], "lat": lat, "lon": lon, "tags": e.get("tags", {})})
+    return places
+
+
+def overpass_admin(item: dict, place: dict) -> dict:
+    """Gate 1's cells for the limits that need Overpass or Wikidata: inside Poland, region, population."""
+    cells = check_towns.judge_admin(gate1_query(item), place)
+    inside = check_towns.in_poland(place["lat"], place["lon"])
+    cells["place"] = ("pass" if inside else "break", "inside Poland" if inside else "outside Poland",
+                      "OpenStreetMap via Overpass: is_in the boundary of Poland")
+    return cells
 
 
 def overpass_fits(item: dict, places: list[dict]) -> dict[int, list[dict]]:
