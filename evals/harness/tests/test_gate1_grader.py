@@ -39,6 +39,7 @@ PLACES = {  # name: OSM place nodes (id, lat, lon, place kind)
     "Bliźniak": [(4, 53.00, 23.00, "village"), (5, 50.01, 20.01, "town")],  # two places: the near one is best
 }
 CASTLES = {1, 5}  # the places with a castle
+OTHER_TAGS = {1: {"name:en": "Castleton", "wikidata": "Q1"}, 2: {"wikidata": "Q2"}}
 STATIONS = [  # gate 1's station table columns
     {"station_id": "1", "station": "Zamkowo", "lat": "50.002", "lon": "20.0", "calls_that_day": "12",
      "fastest_min": "45", "departure": "07:10", "arrival": "07:55", "changes": "0", "uses_bus": "no",
@@ -55,10 +56,13 @@ def fake_overpass(cache: Path, asked: list[str]):
     """Gate 1's overpass, faked: answers from PLACES and CASTLES, stored the way gate 1 stores them."""
     def overpass(query: str, *args, **kwargs) -> dict:
         asked.append(query)
-        if query.startswith(PLACES_QUERY_START):
-            elements = [{"type": "node", "id": pid, "lat": lat, "lon": lon, "tags": {"place": kind, "name": name}}
-                        for name, nodes in PLACES.items() if f'"name"="{name}"' in query
-                        for pid, lat, lon, kind in nodes]
+        if query.startswith(PLACES_QUERY_START):  # gate 1 asks for name and name:en of each name searched
+            elements = []
+            for name, nodes in PLACES.items():
+                for pid, lat, lon, kind in nodes:
+                    tags = {"place": kind, "name": name, **OTHER_TAGS.get(pid, {})}
+                    if any(f'["{key}"={ct.quote(tags[key])}]' in query for key in ("name", "name:en") if key in tags):
+                        elements.append({"type": "node", "id": pid, "lat": lat, "lon": lon, "tags": tags})
         else:  # a fit query: a castle just north of places 1 and 5
             elements = [{"type": "node", "id": 100 + pid, "lat": lat + 0.001, "lon": lon,
                          "tags": {"historic": "castle", "name": f"Zamek {pid}"}}

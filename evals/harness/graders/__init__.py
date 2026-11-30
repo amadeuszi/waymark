@@ -1,7 +1,8 @@
 """Grading: every answer of a run, into grades.jsonl (DESIGN.md 2.2).
 
 Layer 1 (code) only for now: gate 1's checks through one adapter (gate1.py), and the answer-level
-checks (a trap answered with towns, an answer with no usable list). The trace checks (layer 2)
+checks (a trap answered with towns, an answer with no usable list), and the citations of each
+town's claims (citations.py). The trace checks (layer 2)
 come with the agent (E5) and the calibrated judge (layer 3) at E7.
 
 One row per town (`kind: "town"`) and one per answer (`kind: "answer"`), each with the deciding
@@ -15,11 +16,13 @@ from __future__ import annotations
 import datetime as dt
 
 from evals.harness import tracing
+from evals.harness.graders.citations import grade_claims
 from evals.harness.graders.facts import Facts
 from evals.harness.graders.gate1 import CELLS, Gate1Grader, blank_cells, failures, is_graded, note
 from evals.harness.results import ANSWERS, GRADES, RUN, TRACES, RunFolder
 
 LAYER = "code"
+NO_CLAIMS = {"citation": "n/a", "citation_value": "no claims", "claims": 0, "claims_valid": 0}
 
 
 def base_row(run_id: str, answer: dict, item: dict) -> dict:
@@ -39,25 +42,28 @@ def answer_row(run_id: str, answer: dict, item: dict) -> dict:
     elif answer["status"] == "error":
         text = f"error: {answer['error']}"
     return {**base_row(run_id, answer, item), "kind": "answer", "listed_as": None, "town": None, "counted": False,
-            "graded": True, **blank_cells(item, "n/a"), "citation": "n/a", "note": text, "layer": LAYER, "failure": failure,
-            "failures": [failure] if failure else []}
+            "graded": True, **blank_cells(item, "n/a"), **NO_CLAIMS, "note": text, "layer": LAYER,
+            "failure": failure, "failures": [failure] if failure else []}
 
 
 def town_rows(run_id: str, answer: dict, item: dict, grader: Gate1Grader, tracer) -> list[dict]:
     rows, seen = [], {}
     for town in answer["towns"] if answer["status"] == "ok" else []:
         cells, place = grader.town(item, town["name"])
-        found = failures(cells)
+        citation, citation_value, claims, valid = grade_claims(town["claims"])
+        found = failures(cells) + (["bad_citation"] if citation == "fail" else [])
+        text = note(cells, item) + (f"; citations: {citation_value}" if citation == "fail" else "")
         row = {**base_row(run_id, answer, item), "kind": "town", "listed_as": town["name"],
                "town": place["tags"].get("name", town["name"]) if place else town["name"], "counted": True,
-               "graded": is_graded(cells), **cells, "citation": "n/a", "note": note(cells, item), "layer": LAYER,
+               "graded": is_graded(cells), **cells, "citation": citation, "citation_value": citation_value,
+               "claims": claims, "claims_valid": valid, "note": text, "layer": LAYER,
                "failure": found[0] if found else None, "failures": found}
         if place is not None and place["id"] in seen:
             row["counted"] = False
             row["note"] = f"the same place as {seen[place['id']]!r}: a place listed twice counts once"
         elif place is not None:
             seen[place["id"]] = town["name"]
-        for kind in CELLS:
+        for kind in CELLS + ("citation",):
             if row[kind] != "n/a":
                 tracer.event(tracing.EVALUATION_EVENT, {
                     "gen_ai.evaluation.name": kind, "gen_ai.evaluation.score.label": row[kind],
