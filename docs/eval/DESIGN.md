@@ -171,7 +171,8 @@ function per name. New names are rare and need code review.
 
 **Facts cache.** Grading looks things up: OpenStreetMap through Overpass, Wikidata, and train times from the
 timetable. Every lookup is stored with its date and source under a snapshot id; gate 1's `check_towns.fetch_json`
-already caches this way under `data/gate1/check/` (about 5 MB). A refresh is an explicit command that makes a new
+already caches this way under `data/gate1/check/` (about 5 MB; in a worktree, under `$WAYMARK_DATA_DIR`, see
+step 0 in [section 6](#6-todays-build-split)). A refresh is an explicit command that makes a new
 snapshot id, and each run records the id it used. A trimmed copy covering the recorded answers goes into
 `evals/replay/`, so CI grades with no network ([2.7](#27-continuous-integration)).
 
@@ -511,7 +512,7 @@ evals/
 ├── results/            one folder per run, and the generated README.md table
 └── prices.json         dated prices with source URLs
 .github/workflows/ci.yml
-data/                   raw responses and caches (ignored by git)
+data/                   raw responses and caches (ignored by git; WAYMARK_DATA_DIR can point elsewhere)
 ```
 
 Typical commands:
@@ -562,7 +563,7 @@ practice when two people build in parallel.
 | Branch | `eval/dataset-v1` | `eval/harness` |
 | Milestone | E1 | E2 and E3 |
 | Ends with | 18 dev items that pass validation and match gate 1; the held-out split written, only its hash in the repo | `run`, `grade` and `report` on `nearest` and on `replay` of gate 1's systems, offline; the replay check in CI |
-| Steps | 11 | 16 |
+| Steps | setup step 0, then 11 commits | setup step 0, then 16 commits |
 | Needs the other | nothing | from step 10: A's steps 2 to 5 |
 
 **Gate 1 is still moving.** This split was written against `origin/gate-1` as merged into `eval/design` on
@@ -585,6 +586,31 @@ into `main`.
 - A change to a shared interface is its own commit, and the other workstream hears about it before it lands.
 - Newer gate 1 data comes in by merge only: merge `origin/gate-1` (or `main`, once gate 1 is merged into it) with
   a merge commit when you need it. No rebase, no squash, no files copied across.
+
+**Step 0 for both: reach the local data (setup, no commit).** Gate 1's facts cache (`data/gate1/check/`, about
+5 MB) and the timetable (`data/gtfs/polish_trains.zip`, about 37 MB) are ignored by git, so they live only in the
+main checkout; a new worktree has no `data/` folder. New code finds them through one environment variable,
+`WAYMARK_DATA_DIR` ([6.3](#63-shared-interfaces)): the folder that holds `gate1/check/` and `gtfs/`, by default
+`data/` at the repo root. The maintainer's setup points it at the main checkout's `data/` (on the maintainer's
+machine, `~/life/waymark/data`). From inside any worktree:
+
+```bash
+export WAYMARK_DATA_DIR="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/data"
+ls "$WAYMARK_DATA_DIR/gate1/check" "$WAYMARK_DATA_DIR/gtfs/polish_trains.zip"   # both must exist
+export WAYMARK_HELDOUT_DIR=<private folder>   # A only, for step 10 (open question 3)
+```
+
+- An agent whose shell forgets variables between commands writes `WAYMARK_DATA_DIR=… ` in front of each command
+  that needs the data. Unit tests never do: they use small fake tables and feeds.
+- No absolute path goes into code or committed config; the code only reads the variable.
+- Gate 1's `check_towns` builds its paths from its own file (`CHECK_DIR`, `CACHE_DIR` = `CHECK_DIR / "overpass"`,
+  `GTFS_PATH`), so in a worktree it would miss the cache and call Overpass again. Code that calls it (A's
+  `trap_check.py`, B's `graders/gate1.py`) first sets those three module constants from `WAYMARK_DATA_DIR`. Gate 1
+  reads them when a function runs, so its files stay unchanged.
+- A symlink `data` → the main checkout's `data/` would also work, but `.gitignore`'s `data/` matches only a
+  folder, not a symlink named `data`, so `git add -A` would commit it. It would need its own line in
+  `.git/info/exclude` (`.gitignore` stays as it is), checked with `git check-ignore -v data`. The variable avoids
+  that.
 
 **Merge order.** The pull requests go into `main` one at a time, each after the one before it:
 
@@ -617,10 +643,11 @@ blind: it never opens gate 1's answers (`evals/gate1/answers/`, `check-sheet.csv
 | `evals/data/v1/DATA-CARD.md` | the data card ([2.1](#21-datasets)) |
 | `evals/dataset/**` | `__init__.py`, `jsonschema_lite.py`, `fit_rule.py`, `convert_gate1.py`, `load.py`, `validate.py`, `trap_check.py`, `tests/` |
 
-Steps, one commit each, about 5 to 10 minutes:
+Step 0 is setup and makes no commit; steps 1 onward are one commit each, about 5 to 10 minutes:
 
 | # | Step | Done when |
 |---|---|---|
+| 0 | Setup: step 0 of [section 6](#6-todays-build-split), `WAYMARK_DATA_DIR` and `WAYMARK_HELDOUT_DIR` set | the `ls` check passes; the held-out folder exists outside the repo |
 | 1 | Copy [`schema/item.schema.json`](schema/item.schema.json) to `evals/schema/` | the two files are equal |
 | 2 | `jsonschema_lite.py`: `validate(instance, schema) -> list[str]` for the subset the two schemas use: `type` (with `null` and lists of types), `required`, `properties`, `additionalProperties` (false or a schema), `enum`, `pattern`, `minLength`, `minItems`, `minProperties`, `minimum`, `exclusiveMinimum`, `items`, local `$ref`, `oneOf`, `anyOf` | each keyword has a passing and a failing test; the examples in 2.1, 2.5 and 6.3 pass their schemas |
 | 3 | `fit_rule.py`: `fit_matches(match, tags) -> bool`, the tag-match grammar of [2.1](#21-datasets) | each form of `match` keeps one tag set and drops another in a test |
@@ -629,8 +656,8 @@ Steps, one commit each, about 5 to 10 minutes:
 | 6 | Equivalence tests against gate 1, for all 18: the limits equal `queries.json`; the Overpass filters equal the strings in gate 1's `FIT` dict; `fit_matches` gives the same verdict as `FIT[...]["keep"]` on a keep set and a drop set of tags | the tests pass |
 | 7 | `validate.py`, run as `python3 -m evals.dataset.validate <file.jsonl>`: the schema, plus what a schema cannot check: unique ids, the id prefix matches the split (`d` dev, `h` held-out), `{date}` exactly once, the fields each limit type needs (`max_minutes` for `train_time`, `under` for `population`, and so on) | exits 0 on `dev.jsonl`; on a copy with one broken field it exits 1 and prints `file:line: field: problem` |
 | 8 | `snapshot.json`: the timetable file, its URL, version, first and last day covered and sha256 (from gate 1's `METHOD.md`), and the facts snapshot id | a test: a date inside the range passes, one outside fails |
-| 9 | `trap_check.py`: for a trap item, list the places that keep every limit (starting from gate 1's `station_table` for the start station), run the fit check on each, print the ones that fit | a test on a small fake table: 0 fits passes, 1 fit fails |
-| 10 | The held-out split: about 15 new items (`h01` onwards), 2 or 3 of them traps, the same kinds of request as dev with new starts and new things asked for. Written to the private folder the maintainer names, outside the repo; checked with `validate.py` and `trap_check.py`; only `heldout.sha256` committed. The longest step, about 30 minutes | 13 to 17 items; every trap fits 0 places; the hash matches the file; no held-out text in any commit |
+| 9 | `trap_check.py`: for a trap item, list the places that keep every limit (starting from gate 1's `station_table` for the start station), run the fit check on each, print the ones that fit. Real runs read the timetable and the facts from `WAYMARK_DATA_DIR` (step 0) | a test on a small fake table: 0 fits passes, 1 fit fails |
+| 10 | The held-out split: about 15 new items (`h01` onwards), 2 or 3 of them traps, the same kinds of request as dev with new starts and new things asked for. Written as `heldout.jsonl` to `$WAYMARK_HELDOUT_DIR`, the private folder the maintainer names, outside the repo; checked with `validate.py` and `trap_check.py` (on the data of step 0); only `heldout.sha256` committed. The longest step, about 30 minutes | 13 to 17 items; every trap fits 0 places; the hash matches the file; no held-out text in any commit |
 | 11 | `DATA-CARD.md` | it covers scope, writers, splits, snapshot, licences and how to refresh ([2.1](#21-datasets)) |
 
 **Acceptance criteria (A):**
@@ -658,16 +685,17 @@ scope:** the dataset files and their loader (A); the `waymark` system and the tr
 |---|---|
 | `evals/schema/answer.schema.json` | the answer schema, copied from [6.3](#63-shared-interfaces) |
 | `evals/schema/result.schema.json` | the shapes of `run.json`, a `grades.jsonl` row and `summary.json` |
-| `evals/harness/**` | `__init__.py`, `__main__.py`, `cli.py`, `systems/`, `graders/`, `providers.py`, `stats.py`, `cost.py`, `tracing.py`, `results.py`, `report.py`, `requirements-tracing.txt`, `README.md`, `tests/` |
+| `evals/harness/**` | `__init__.py`, `__main__.py`, `cli.py`, `systems/`, `graders/`, `providers.py`, `stats.py`, `cost.py`, `tracing.py`, `results.py`, `report.py`, `paths.py`, `requirements-tracing.txt`, `README.md`, `tests/` |
 | `evals/replay/**` | the stored facts for the recorded answers, `expected-summary.json` |
 | `evals/results/**` | the run folders and the generated `README.md` table |
 | `evals/prices.json` | dated prices with source URLs ([2.4](#24-cost-and-latency)) |
 | `.github/workflows/ci.yml` | the CI ([2.7](#27-continuous-integration)) |
 
-Steps, one commit each, about 5 to 10 minutes:
+Step 0 is setup and makes no commit; steps 1 onward are one commit each, about 5 to 10 minutes:
 
 | # | Step | Done when |
 |---|---|---|
+| 0 | Setup: step 0 of [section 6](#6-todays-build-split), `WAYMARK_DATA_DIR` set | the `ls` check passes |
 | 1 | Copy [`schema/answer.schema.json`](schema/answer.schema.json) to `evals/schema/`; write `result.schema.json` | a test loads both; the answer examples in 2.5 and 6.3 have every required field |
 | 2 | The package: `__main__.py`, `cli.py` with `run`, `grade` and `report`; the `System` protocol and `RunContext` of [2.5](#25-system-interface). Until step 10, items come from `--items <file.jsonl>`, read line by line; a test fixture holds 3 items | `python3 -m evals.harness --help` lists the three commands |
 | 3 | `results.py`: the run id, the run folder, `run.json`, appending JSONL rows | a test writes a run folder and reads it back; rows written before a crash are kept |
@@ -678,10 +706,10 @@ Steps, one commit each, about 5 to 10 minutes:
 | 8 | `providers.py` and the `plain` system: model calls over standard-library HTTP as gate 1 does, `chat` spans, usage turned into cost | tests pass with a fake provider; no test calls a paid API |
 | 9 | The `command` system: one process per item, JSON on stdin, an answer on stdout | tests with a tiny script: a good answer, bad JSON, a timeout and a crash; the last three become `error` answers |
 | 10 | Merge `origin/eval/dataset-v1` (after A's step 5). `--split dev` loads items with A's `load_split`; every answer is checked with A's `validate`, and an invalid one becomes an `error` answer | `run --system replay:gate1/maps_loop --split dev` writes valid answers |
-| 11 | `graders/gate1.py`, the one adapter to gate 1's checks: it turns an item into the shapes gate 1's functions expect, grades the fit with the item's rule through A's `fit_matches`, and writes `grades.jsonl` rows with gate 1's check-sheet columns, the deciding layer and the failure type. For gate 1's items it builds the same Overpass query text as gate 1, so the stored facts are reused | the graded rows of gate 1's 4 systems match, on the verdict columns, every row of `check-sheet.csv` that was decided when B last merged gate 1 (gate 1 writes today's date into the source text, so sources are not compared); once `score.py` scores the sheet, the shares it reports match too. Checked again after gate 1 is merged into `main` |
+| 11 | `graders/gate1.py`, the one adapter to gate 1's checks: it turns an item into the shapes gate 1's functions expect, grades the fit with the item's rule through A's `fit_matches`, and writes `grades.jsonl` rows with gate 1's check-sheet columns, the deciding layer and the failure type. For gate 1's items it builds the same Overpass query text as gate 1, so the stored facts in `$WAYMARK_DATA_DIR/gate1/check/` (step 0) are reused | the graded rows of gate 1's 4 systems match, on the verdict columns, every row of `check-sheet.csv` that was decided when B last merged gate 1 (gate 1 writes today's date into the source text, so sources are not compared); once `score.py` scores the sheet, the shares it reports match too. Checked again after gate 1 is merged into `main` |
 | 12 | Citation and trap grading: a claim's source is present and on an allowed list (one constant, reviewed in the pull request); a trap item answered with towns is a `missed_trap`. Checking that each source resolves is left for later | each failure type of [2.2](#22-graders) that code can give has a test |
 | 13 | `report.py`: `summary.json` (each metric with its value, 95% interval and counts) and `evals/results/README.md` | a report on the replay runs shows every code-graded metric of [1.3](#13-what-good-means-the-metrics) with an interval |
-| 14 | `evals/replay/`: the facts trimmed to what the recorded answers need, and `expected-summary.json`; the four replay runs committed as the first results | with the network blocked, `run`, `grade` and `report` reproduce `expected-summary.json` exactly |
+| 14 | `evals/replay/`: the facts trimmed to what the recorded answers need (copied from `$WAYMARK_DATA_DIR/gate1/check/`), and `expected-summary.json`; the four replay runs committed as the first results | with the network blocked, `run`, `grade` and `report` reproduce `expected-summary.json` exactly |
 | 15 | `ci.yml`: on `pull_request` only, a read-only token, actions pinned to a commit sha. Job 1: unit tests, `validate.py` on dev, the replay eval against the expected summary. Job 2: installs `requirements-tracing.txt` (pinned versions, each released at least 2 weeks earlier and checked on OSV.dev) and runs the tracing tests | CI is green with no secrets; the replay check fails when one number in `expected-summary.json` is changed (tried locally, not pushed) |
 | 16 | `evals/harness/README.md`: how to run, how to add a system, how to read the results | a reader can run the replay eval from it alone |
 
@@ -693,8 +721,8 @@ Steps, one commit each, about 5 to 10 minutes:
 - The grades of gate 1's 4 systems match every row of `check-sheet.csv` that was decided when B last merged
   gate 1, and the shares `score.py` reports once it scores the sheet (it refuses while any row is undecided). The
   check runs again once gate 1 is merged into `main`; a difference is fixed, or explained in B's pull request.
-- `nearest` runs, grades and reports on dev, on the maintainer's machine (free; it needs the local timetable file,
-  and the network once for facts).
+- `nearest` runs, grades and reports on dev, on the maintainer's machine (free; it needs the local timetable file
+  through `WAYMARK_DATA_DIR`, and the network once for facts).
 - The `--max-usd` refusal is tested, and no test calls a paid API.
 - The statistics tests reproduce [2.3](#23-statistics-for-small-samples).
 - CI is green with no secrets, fails when the replay summary changes, and its tracing job shows `gen_ai.*`
@@ -718,6 +746,7 @@ files in `evals/schema/` are the ones in force.
 | `load_snapshot(root: Path = Path("evals/data/v1")) -> dict` | `evals/dataset/load.py` | A | B: the runner refuses a date the snapshot does not cover |
 | `validate(instance, schema: dict) -> list[str]` | `evals/dataset/jsonschema_lite.py` | A | B: checks every answer. Empty when valid; otherwise one message per problem, with its JSON path |
 | `fit_matches(match: dict \| list, tags: dict[str, str]) -> bool` | `evals/dataset/fit_rule.py` | A | B: grades the fit |
+| `WAYMARK_DATA_DIR`, an environment variable: the folder holding `gate1/check/` and `gtfs/`; unset means `data/` at the repo root | read by `data_dir()` in `evals/dataset/load.py` (A) and in `evals/harness/paths.py` (B), each its own copy of the same few lines | both | everything that reads the facts cache or the timetable ([step 0](#6-todays-build-split)) |
 
 What the schemas cannot say on their own:
 
@@ -783,9 +812,11 @@ traces of the agent's loop are worth looking at in a viewer.
 **Proposed default: an agent**, workstream A's (step 10 of [6.1](#61-workstream-a-dataset-v1)), which never opens
 gate 1's answers. To stay blind, the maintainer sees only a summary before the hash is committed (how many
 questions of each kind, the start cities, the traps), not the questions themselves. Both splits are checked by
-code anyway: `validate.py` for the shape, `trap_check.py` for the traps. Standard or not: a held-out set is
-standard; hiding its questions from the person who tunes the system is what public benchmarks with hidden test sets
-do, and rare in product teams. It is the stricter, nice-to-have choice.
+code anyway: `validate.py` for the shape, `trap_check.py` for the traps. Where it lives by default: one file,
+`heldout.jsonl`, in `$WAYMARK_HELDOUT_DIR`, which the maintainer sets to a `heldout/v1/` folder in their private,
+backed-up plans repository, outside this public one; if the variable is unset, step 10 stops and asks. Standard or
+not: a held-out set is standard; hiding its questions from the person who tunes the system is what public
+benchmarks with hidden test sets do, and rare in product teams. It is the stricter, nice-to-have choice.
 
 ## Sources
 
