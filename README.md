@@ -79,7 +79,7 @@ flowchart TD
     E["You: change my plan"] --> A
     M["Each morning:<br/>weather check"] --> A
     A["Agent loop<br/>think · call a tool · read"] <--> T["Tools: train times,<br/>guides, maps, weather"]
-    A --> C{"Every limit<br/>checked by code"}
+    A --> C["Check every limit<br/>in code"]
     C -->|fails| A
     C -->|passes| P["Proposed plan"]
     P --> Y["You approve"]
