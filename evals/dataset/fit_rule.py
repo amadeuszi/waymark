@@ -18,9 +18,22 @@ An item's `fit.osm` holds Overpass filters (which objects to fetch around a town
     {...}                       every key of one match object must hold
     [{...}, {...}]              a list of match objects: any one of them is enough
 
-The last two forms go beyond the design's table: gate 1's lake rule (q08) keeps a named lake
-with water=lake or reservoir, or with no water tag and a name starting "Jezioro" or "Zalew",
-and the first five forms cannot say "no water tag" or "starts with".
+The `missing` and `starts` forms go beyond the design's table: gate 1's lake rule (q08) keeps a
+named lake with water=lake or reservoir, or with no water tag and a name starting "Jezioro" or
+"Zalew", and the first five forms cannot say "no water tag" or "starts with".
+
+A match looks at one object. Some questions need two kinds of object, each in range: gate 1's
+r04 wants a beach area *and* a coastline way. An item says that with an optional `all_of` list
+next to `match` (also beyond the design's table, and additive: items without it read as before):
+
+    "osm": {"filters": [...],
+            "match": {"natural": {"in": ["beach", "coastline"]}},          # which objects count
+            "all_of": [{"what": "natural=beach area", "match": {"natural": "beach"}},
+                       {"what": "natural=coastline way", "match": {"natural": "coastline"}}]}
+
+The grader keeps the objects in range that pass `match`, as before, then asks `missing_parts`
+which parts of `all_of` none of them matches; any part missing means the place does not fit
+(gate 1 empties its found objects the same way).
 
 Gate 1 wrote each of these as Python per question (the FIT dict in evals/gate1/check_towns.py);
 here they are data, so a new question needs no code. A form this file does not know raises
@@ -30,9 +43,9 @@ ValueError: a rule that cannot be read must stop the grader, not drop every obje
 from __future__ import annotations
 
 import re
-from typing import Mapping
+from typing import Iterable, Mapping
 
-__all__ = ["fit_matches"]
+__all__ = ["fit_matches", "missing_parts"]
 
 NUMBER = re.compile(r"^[0-9]+(\.[0-9]+)?$")
 
@@ -46,6 +59,22 @@ def fit_matches(match: dict | list, tags: Mapping[str, str]) -> bool:
     if not isinstance(match, dict) or not match:
         raise ValueError(f"a match is a non-empty object or a list of them, got {match!r}")
     return all(_holds(key, condition, tags.get(key)) for key, condition in match.items())
+
+
+def missing_parts(all_of: list, kept: Iterable[Mapping[str, str]]) -> list[str]:
+    """The `what` of each part of `all_of` that no kept object matches, in order; [] when all are there.
+
+    `kept` holds the tags of the objects in range that pass the item's `match`. An empty `all_of`
+    (the item has none) asks for nothing, so it returns [].
+    """
+    if not isinstance(all_of, list):
+        raise ValueError(f"all_of is a list of parts, got {all_of!r}")
+    for part in all_of:
+        if not isinstance(part, dict) or set(part) != {"what", "match"} or not isinstance(part["what"], str):
+            raise ValueError(f"an all_of part is {{\"what\": text, \"match\": ...}}, got {part!r}")
+        fit_matches(part["match"], {})  # a part that cannot be read raises even when nothing is kept
+    kept = list(kept)
+    return [part["what"] for part in all_of if not any(fit_matches(part["match"], tags) for tags in kept)]
 
 
 def _holds(key: str, condition: object, value: str | None) -> bool:

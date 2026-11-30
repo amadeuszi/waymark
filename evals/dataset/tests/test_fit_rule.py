@@ -1,10 +1,10 @@
-"""Tests for fit_rule: each form of `match` keeps one tag set and drops another."""
+"""Tests for fit_rule: each form of `match` keeps one tag set and drops another; all_of parts."""
 
 from __future__ import annotations
 
 import unittest
 
-from evals.dataset.fit_rule import fit_matches
+from evals.dataset.fit_rule import fit_matches, missing_parts
 
 
 class FormTest(unittest.TestCase):
@@ -64,6 +64,49 @@ class FormTest(unittest.TestCase):
         self.assertTrue(fit_matches(match, {"railway": "narrow_gauge"}))
 
 
+BEACH_AND_COAST = [{"what": "natural=beach area", "match": {"natural": "beach"}},
+                   {"what": "natural=coastline way", "match": {"natural": "coastline"}}]
+
+
+class AllOfTest(unittest.TestCase):
+    """all_of: each part must be matched by one of the kept objects (gate 1's r04: beach and coastline)."""
+
+    def test_every_part_there(self):
+        kept = [{"natural": "coastline"}, {"natural": "beach", "surface": "sand"}]
+        self.assertEqual(missing_parts(BEACH_AND_COAST, kept), [])
+
+    def test_a_part_missing_is_named(self):
+        self.assertEqual(missing_parts(BEACH_AND_COAST, [{"natural": "beach"}]), ["natural=coastline way"])
+        self.assertEqual(missing_parts(BEACH_AND_COAST, [{"natural": "coastline"}] * 3), ["natural=beach area"])
+
+    def test_nothing_kept_misses_every_part_in_order(self):
+        self.assertEqual(missing_parts(BEACH_AND_COAST, []), ["natural=beach area", "natural=coastline way"])
+
+    def test_no_all_of_asks_for_nothing(self):
+        self.assertEqual(missing_parts([], [{"natural": "beach"}]), [])
+        self.assertEqual(missing_parts([], []), [])
+
+    def test_kept_may_be_a_generator(self):
+        kept = (tags for tags in [{"natural": "beach"}, {"natural": "coastline"}])
+        self.assertEqual(missing_parts(BEACH_AND_COAST, kept), [])
+
+    def test_a_part_uses_the_full_match_grammar(self):
+        parts = [{"what": "a chair lift", "match": {"aerialway": {"in": ["chair_lift", "mixed_lift"]}}},
+                 {"what": "a named piste", "match": [{"piste:type": "downhill", "name": {"missing": False}}]}]
+        self.assertEqual(missing_parts(parts, [{"aerialway": "mixed_lift"}, {"piste:type": "downhill"}]),
+                         ["a named piste"])
+
+    def test_bad_parts_raise_even_when_nothing_is_kept(self):
+        for all_of in ({"what": "x", "match": {"a": "b"}},
+                       [{"match": {"a": "b"}}],
+                       [{"what": "x", "match": {"a": "b"}, "extra": 1}],
+                       [{"what": 1, "match": {"a": "b"}}],
+                       [{"what": "x", "match": {"a": {"like": "b"}}}],
+                       [{"what": "x", "match": {}}]):
+            with self.subTest(all_of=all_of), self.assertRaises(ValueError):
+                missing_parts(all_of, [])
+
+
 class SchemaAgreesTest(unittest.TestCase):
     """Every form the matcher reads is one the item schema accepts, and no other."""
 
@@ -83,6 +126,25 @@ class SchemaAgreesTest(unittest.TestCase):
         for bad in ({"a": {"like": "v"}}, {"a": {"missing": "yes"}}, {"a": {"starts": []}}):
             with self.subTest(bad=bad):
                 self.assertTrue(validate(bad, tag_match))
+
+    def test_schema_accepts_all_of_parts_and_no_other_shape(self):
+        import json
+        from pathlib import Path
+
+        from evals.dataset.jsonschema_lite import validate
+
+        schema = json.loads((Path(__file__).resolve().parents[2] / "schema" / "item.schema.json")
+                            .read_text(encoding="utf-8"))
+        osm = schema["$defs"]["fit"]["properties"]["osm"]
+        osm = {**osm, "$defs": schema["$defs"]}
+        filters = ['way{where}["natural"="beach"]', 'way{where}["natural"="coastline"]']
+        good = {"filters": filters, "match": {"natural": {"in": ["beach", "coastline"]}}, "all_of": BEACH_AND_COAST}
+        self.assertEqual(validate(good, osm), [])
+        self.assertEqual(validate({"filters": filters, "match": {"natural": "beach"}}, osm), [], "all_of is optional")
+        for bad in (BEACH_AND_COAST[:1], [{"what": "", "match": {"natural": "beach"}}] * 2,
+                    [{"match": {"natural": "beach"}}] * 2, [{"what": "a", "match": {"natural": "beach"}, "x": 1}] * 2):
+            with self.subTest(bad=bad):
+                self.assertTrue(validate({**good, "all_of": bad}, osm))
 
 
 class BadRuleTest(unittest.TestCase):

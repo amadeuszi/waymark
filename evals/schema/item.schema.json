@@ -67,7 +67,20 @@
           "additionalProperties": false,
           "properties": {
             "filters": {"type": "array", "minItems": 1, "items": {"type": "string", "pattern": "\\{where\\}"}},
-            "match": {"$ref": "#/$defs/match"}
+            "match": {"$ref": "#/$defs/match"},
+            "all_of": {
+              "type": "array",
+              "minItems": 2,
+              "items": {
+                "type": "object",
+                "required": ["what", "match"],
+                "additionalProperties": false,
+                "properties": {
+                  "what": {"type": "string", "minLength": 1},
+                  "match": {"$ref": "#/$defs/match"}
+                }
+              }
+            }
           }
         },
         "lookup": {"enum": ["world_heritage", "national_park"]}
