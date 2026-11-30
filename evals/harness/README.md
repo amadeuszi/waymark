@@ -49,7 +49,9 @@ for them again. `python3 -m evals.harness <command> --help` lists every option.
 
 **Paid runs** are by hand only, never in CI. `--max-usd` is required: before each call the budget
 guard adds the most that call could cost and refuses it if the total could pass the cap (gate 1's
-`Ledger`). Set a spend cap at the provider as well. Keys come from the environment or `.env`
+`Ledger`). Failed tries count too, as in gate 1: a failed response that reports usage is priced
+from it, a refused call (4xx) costs nothing, and a try with no usage back (a timeout, a 5xx) is
+counted at the most it could have cost. Set a spend cap at the provider as well. Keys come from the environment or `.env`
 (`GEMINI_API_KEY`, `OPENAI_API_KEY`, `OPENROUTER_API_KEY`) and are never printed.
 
 **Local data.** The timetable and gate 1's full facts cache are not in git. Point

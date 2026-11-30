@@ -168,6 +168,53 @@ class Complete(NoNetwork):
                                prices=self.prices, tracer=tracing.null_tracer())
         self.assertEqual(transport.requests, [])
 
+    def test_a_billed_failure_is_priced_from_its_usage(self):
+        # Three incomplete interactions that each report ~$0.255 of usage: billed although they failed.
+        billed = interaction(status="incomplete")
+        billed["usage"] = {"total_input_tokens": 10_000, "total_output_tokens": 1_000, "total_thought_tokens": 14_000}
+        budget = self.budget()
+        with self.assertRaises(ProviderError):
+            self.call(FakeTransport(ok(billed), ok(billed), ok(billed)), budget)
+        each = (10_000 * 3 + 15_000 * 15) / 1e6
+        self.assertAlmostEqual(budget.spent, 3 * each)
+        rows = budget.ledger.entries
+        self.assertEqual([r["cost_basis"] for r in rows], ["usage in the failed response x list price"] * 3)
+        self.assertEqual(rows[0]["output_tokens"], 1_000)
+
+    def test_a_failure_with_no_usage_is_assumed_billed_unless_refused(self):
+        # As gate 1's Runner.call: no response, a 5xx or an unreadable answer may still have been billed.
+        most = self.prices.max_call_cost("google", MODEL, "Castles near Kraków?", 2000)
+        budget = self.budget()
+        with self.assertRaises(ProviderError):
+            self.call(FakeTransport(HttpResult(None, None, "network error: TimeoutError", 900.0),
+                                    HttpResult(503, None, None, 0.1), HttpResult(200, None, "not JSON", 0.1)),
+                      budget)
+        self.assertAlmostEqual(budget.spent, 3 * most)
+        self.assertEqual({r["cost_basis"] for r in budget.ledger.entries}, {"assumed: no usage came back"})
+        refused = Budget(5.0, self.dir / "refused.jsonl")
+        with self.assertRaises(ProviderError):
+            self.call(FakeTransport(HttpResult(429, None, None, 0.1), HttpResult(429, None, None, 0.1),
+                                    HttpResult(400, {"error": {"message": "bad key"}}, None, 0.1)), refused)
+        self.assertEqual(refused.spent, 0.0)
+        self.assertEqual({r["cost_basis"] for r in refused.ledger.entries}, {"not billed: the provider refused it"})
+
+    def test_max_usd_stops_a_run_of_billed_failures(self):
+        billed = interaction(status="incomplete")
+        billed["usage"] = {"total_input_tokens": 10_000, "total_output_tokens": 1_000, "total_thought_tokens": 14_000}
+        transport = FakeTransport(*[ok(billed)] * 9)
+        system = PlainSystem(GoogleInteractions("k", transport), MODEL, 20_000)
+        with mock.patch("evals.harness.paths.data_dir", return_value=self.dir), \
+                mock.patch.object(providers.time, "sleep"):
+            folder = cli.execute_run(system, cli.read_items(FIXTURE), dataset=cli.dataset_record(FIXTURE),
+                                     root=self.dir / "results", max_usd=1.0, tracing_backend="jsonl")
+        # Item 1 spends 3 x $0.255; the next call could cost ~$0.30 more, so items 2 and 3 are refused.
+        self.assertEqual(len(transport.requests), 3)
+        errors = [a["error"].split(":")[0] for a in folder.rows(ANSWERS)]
+        self.assertEqual(errors, ["ProviderError", "BudgetExceeded", "BudgetExceeded"])
+        ledger = Budget(1.0, self.dir / "harness" / "ledgers" / f"{folder.run_id}.jsonl")
+        self.assertLessEqual(ledger.spent, 1.0)
+        self.assertGreater(ledger.spent, 0.7)
+
     def test_message_text_only_when_allowed(self):
         self.call(FakeTransport(ok(interaction())), capture="NO_CONTENT")
         chat = next(s for s in read_spans(self.dir / "traces.jsonl") if s["name"] == f"chat {MODEL}")

@@ -11,7 +11,11 @@ Every call goes through `complete`, which
    message text only when OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT allows it;
 3. posts the request, retrying network trouble, 429 and 5xx twice (4xx otherwise stops: a bad
    key, billing or a provider cap);
-4. turns the usage into US$ with evals/prices.json and writes it to the ledger.
+4. turns the usage into US$ with evals/prices.json and writes it to the ledger, failed tries
+   included, as gate 1's `Runner.call` does: a failed response that still reports usage is priced
+   from it; a call the provider refused (4xx) costs nothing; a call with no usage back (no
+   response, a timeout, a 5xx, an unreadable answer) may still have been billed, so it is
+   recorded at the most it could have cost.
 
 Adapters:
 
@@ -44,11 +48,18 @@ USER_AGENT = "waymark-eval/1.0 (python urllib)"
 
 
 class ProviderError(Exception):
-    """A model call failed. `retryable`: network trouble, 429 or 5xx."""
+    """A model call failed.
 
-    def __init__(self, message: str, retryable: bool = False):
+    `retryable`: network trouble, 429 or 5xx. `refused`: the provider turned the call away with a
+    4xx, so nothing was billed. `usage`: the token counts a failed response still reported (as
+    `Completion` counts them), else None.
+    """
+
+    def __init__(self, message: str, retryable: bool = False, refused: bool = False, usage: dict | None = None):
         super().__init__(message)
         self.retryable = retryable
+        self.refused = refused
+        self.usage = usage
 
 
 @dataclass
@@ -74,6 +85,7 @@ class Completion:
 
 
 Transport = Callable[[str, dict, dict, float], HttpResult]
+NO_USAGE = {"input_tokens": 0, "output_tokens": 0, "reasoning_tokens": 0, "cached_tokens": 0}
 
 
 def http_post(url: str, headers: dict, body: dict, timeout: float) -> HttpResult:
@@ -112,15 +124,19 @@ def read_key(name: str, env_path: Path = paths.REPO / ".env") -> str:
     return value
 
 
-def check_http(result: HttpResult) -> dict:
-    """The payload of a good response, else a ProviderError saying whether to retry."""
+def check_http(result: HttpResult, read_usage: Callable[[dict | None], dict | None] = lambda payload: None) -> dict:
+    """The payload of a good response, else a ProviderError saying whether to retry, whether the
+    provider refused the call, and the usage the failed response still reported."""
+    usage = read_usage(result.payload) if isinstance(result.payload, dict) else None
     if result.status is None:
-        raise ProviderError(result.error or "no response", retryable=True)
-    if result.status == 429 or result.status >= 500:
-        raise ProviderError(f"HTTP {result.status}", retryable=True)
+        raise ProviderError(result.error or "no response", retryable=True, usage=usage)
+    if result.status == 429:
+        raise ProviderError("HTTP 429", retryable=True, refused=True, usage=usage)
+    if result.status >= 500:
+        raise ProviderError(f"HTTP {result.status}", retryable=True, usage=usage)
     if result.status >= 400:
         detail = json.dumps(result.payload)[:300] if result.payload else ""
-        raise ProviderError(f"HTTP {result.status} {detail}".strip())
+        raise ProviderError(f"HTTP {result.status} {detail}".strip(), refused=True, usage=usage)
     if result.payload is None:
         raise ProviderError(result.error or "an empty response", retryable=True)
     return result.payload
@@ -136,19 +152,29 @@ class GoogleInteractions:
     def __init__(self, key: str, transport: Transport = http_post):
         self.key, self.transport = key, transport
 
+    @staticmethod
+    def usage(payload: dict | None) -> dict | None:
+        """The token counts of a response's usage block (thinking apart from the visible output),
+        or None when it has none."""
+        found = gate1.extract(payload)["usage"]
+        if not found:
+            return None
+        tokens = gate1.count_tokens(found)  # thinking counted as output, as billed
+        thinking = tokens["of_which_thinking"]
+        return {"input_tokens": tokens["input"], "output_tokens": tokens["output"] - thinking,
+                "reasoning_tokens": thinking, "cached_tokens": tokens["cached"]}
+
     def send(self, model: str, prompt: str, max_output_tokens: int, timeout: float) -> Completion:
         body = {"model": model, "input": prompt,
                 "generation_config": {"thinking_level": gate1.THINKING_LEVEL, "max_output_tokens": max_output_tokens}}
         headers = {"x-goog-api-key": self.key, "Api-Revision": gate1.API_REVISION}
         result = self.transport(gate1.API_URL, headers, body, timeout)
-        payload = check_http(result)
+        payload = check_http(result, self.usage)
         found = gate1.extract(payload)
         if found["status"] != "completed":
-            raise ProviderError(f"the interaction ended {found['status']!r}", retryable=True)
-        tokens = gate1.count_tokens(found["usage"])  # thinking counted as output, as billed
-        thinking = tokens["of_which_thinking"]
-        return Completion(text=found["text"], input_tokens=tokens["input"], output_tokens=tokens["output"] - thinking,
-                          reasoning_tokens=thinking, cached_tokens=tokens["cached"],
+            raise ProviderError(f"the interaction ended {found['status']!r}", retryable=True,
+                                usage=self.usage(payload))
+        return Completion(text=found["text"], **(self.usage(payload) or NO_USAGE),
                           finish_reasons=[found["status"]], response_id=found["id"], response_model=model,
                           sources=[s["url"] for s in found["web_sources"] + found["maps_sources"] if s.get("url")],
                           seconds=result.seconds)
@@ -169,22 +195,29 @@ class OpenAIChat:
         if provider:
             self.provider = self.otel_provider = provider
 
+    @staticmethod
+    def usage(payload: dict | None) -> dict | None:
+        """The token counts of a response's usage block, or None when it has none."""
+        usage = (payload or {}).get("usage")
+        if not isinstance(usage, dict) or not usage:
+            return None
+        reasoning = int((usage.get("completion_tokens_details") or {}).get("reasoning_tokens") or 0)
+        return {"input_tokens": int(usage.get("prompt_tokens") or 0),
+                "output_tokens": int(usage.get("completion_tokens") or 0) - reasoning,
+                "reasoning_tokens": reasoning,
+                "cached_tokens": int((usage.get("prompt_tokens_details") or {}).get("cached_tokens") or 0)}
+
     def send(self, model: str, prompt: str, max_output_tokens: int, timeout: float) -> Completion:
         body = {"model": model, "messages": [{"role": "user", "content": prompt}],
                 "max_completion_tokens": max_output_tokens}
         result = self.transport(f"{self.base_url}/chat/completions", {"Authorization": f"Bearer {self.key}"},
                                 body, timeout)
-        payload = check_http(result)
+        payload = check_http(result, self.usage)
         choices = payload.get("choices") or []
         if not choices:
-            raise ProviderError("no choices in the response", retryable=True)
-        usage = payload.get("usage") or {}
-        reasoning = int((usage.get("completion_tokens_details") or {}).get("reasoning_tokens") or 0)
-        cached = int((usage.get("prompt_tokens_details") or {}).get("cached_tokens") or 0)
+            raise ProviderError("no choices in the response", retryable=True, usage=self.usage(payload))
         return Completion(text=(choices[0].get("message") or {}).get("content") or "",
-                          input_tokens=int(usage.get("prompt_tokens") or 0),
-                          output_tokens=int(usage.get("completion_tokens") or 0) - reasoning,
-                          reasoning_tokens=reasoning, cached_tokens=cached,
+                          **(self.usage(payload) or NO_USAGE),
                           finish_reasons=[c.get("finish_reason") or "" for c in choices],
                           response_id=payload.get("id"), response_model=payload.get("model"),
                           seconds=result.seconds)
@@ -207,9 +240,18 @@ def _messages(role: str, text: str) -> str:
     return json.dumps([{"role": role, "parts": [{"type": "text", "content": text}]}], ensure_ascii=False)
 
 
+def failed_call_cost(error: ProviderError, most: float, prices, provider: str, model: str) -> tuple[float, str]:
+    """What a failed try may have cost, and on what basis (gate 1's `Runner.call` rule)."""
+    if error.usage is not None:
+        return prices.call_cost(provider, model, **error.usage), "usage in the failed response x list price"
+    if error.refused:
+        return 0.0, "not billed: the provider refused it"
+    return most, "assumed: no usage came back"
+
+
 def complete(adapter, model: str, prompt: str, *, max_output_tokens: int, budget, prices, tracer,
              capture: str = "NO_CONTENT", timeout: float = TIMEOUT_SECONDS,
-             sleep: Callable[[float], None] = time.sleep, **ledger_fields) -> tuple[Completion, dict, str]:
+             sleep: Callable[[float], None] | None = None, **ledger_fields) -> tuple[Completion, dict, str]:
     """One model call under the budget, in a `chat` span. Returns (completion, usage call, trace id)."""
     if budget is None:
         raise BudgetExceeded("a paid call needs a budget: run with --max-usd")
@@ -224,8 +266,10 @@ def complete(adapter, model: str, prompt: str, *, max_output_tokens: int, budget
             try:
                 completion = adapter.send(model, prompt, max_output_tokens, timeout)
             except ProviderError as error:
-                budget.record(0.0, provider=adapter.provider, model=model, outcome=str(error), attempt=attempt + 1,
-                              **ledger_fields)
+                cost, basis = failed_call_cost(error, most, prices, adapter.provider, model)
+                budget.record(cost, provider=adapter.provider, model=model, outcome=str(error), attempt=attempt + 1,
+                              cost_basis=basis, **(error.usage or {}), **ledger_fields)
+                span.set_attribute("waymark.cost_usd", cost)
                 span.set_error(str(error))
                 if not error.retryable or attempt == MAX_RETRIES:
                     raise
@@ -234,7 +278,7 @@ def complete(adapter, model: str, prompt: str, *, max_output_tokens: int, budget
                 cost = prices.call_cost(adapter.provider, model, completion.input_tokens, completion.output_tokens,
                                         completion.reasoning_tokens, completion.cached_tokens)
                 budget.record(cost, provider=adapter.provider, model=model, outcome="ok", attempt=attempt + 1,
-                              input_tokens=completion.input_tokens, output_tokens=completion.output_tokens,
+                              cost_basis="usage in the response x list price", input_tokens=completion.input_tokens, output_tokens=completion.output_tokens,
                               reasoning_tokens=completion.reasoning_tokens, **ledger_fields)
                 span.set_attributes({
                     "gen_ai.response.id": completion.response_id, "gen_ai.response.model": completion.response_model,
@@ -249,5 +293,5 @@ def complete(adapter, model: str, prompt: str, *, max_output_tokens: int, budget
                         "output_tokens": completion.output_tokens, "reasoning_tokens": completion.reasoning_tokens,
                         "cached_tokens": completion.cached_tokens, "seconds": completion.seconds, "cost_usd": cost}
                 return completion, call, span.trace_id
-        sleep(15.0 * (attempt + 1))
+        (sleep or time.sleep)(15.0 * (attempt + 1))
     raise failed  # not reached: the last try raises above
