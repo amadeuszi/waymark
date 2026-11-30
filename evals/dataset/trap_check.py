@@ -23,8 +23,9 @@ fit, the trap is wrong, not the system, so every trap is checked by code before 
 Exit 0 when every trap checked has no fitting place, 1 when one has, 2 on a setup error. The
 timetable is read from $WAYMARK_DATA_DIR (DESIGN.md 6, step 0); every Overpass and Wikidata answer
 is stored under --facts (default: the snapshot's facts folder), keyed by the query text, so a re-run
-sends nothing new whichever Overpass instance (--overpass) answered first. Check held-out traps with
-their own --facts folder, so their lookups never mix with gate 1's facts.
+sends nothing new whichever Overpass instance (--overpass) answered first. Held-out items need their
+own --facts folder (exit 2 without one): their lookups name their topics and starts, and must never
+land in the snapshot's facts folder, which the public replay is built from.
 
 Public Overpass instances are shared, so a real run asks gently (see polite_overpass): one query at
 a time, only when the instance's status page shows a free slot, with Retry-After followed on HTTP 429
@@ -452,6 +453,10 @@ def main(argv: list[str] | None = None, sources: Sources | None = None) -> int:
     if not chosen:
         print(f"{args.file}: no trap items to check")
         return 0
+    if args.facts is None and any(item["split"] == "heldout" for item in chosen):
+        print("held-out items need --facts with a private folder: their lookups would land in the snapshot's "
+              "facts folder, which the public replay is built from", file=sys.stderr)
+        return 2
     if sources is None:
         point_gate1_at(args.facts or data_dir() / snapshot["facts"]["folder"])
         use_overpass(args.overpass)

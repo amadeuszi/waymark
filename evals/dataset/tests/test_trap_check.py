@@ -234,13 +234,15 @@ class RealSourcesTest(unittest.TestCase):
 
 
 class CommandTest(unittest.TestCase):
-    def run_main(self, items: list[dict], objects: dict, *argv: str) -> tuple[int, str]:
+    def run_main(self, items: list[dict], objects: dict, *argv: str, facts: bool = True) -> tuple[int, str]:
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "heldout.jsonl"
             path.write_text("".join(json.dumps(i, ensure_ascii=False) + "\n" for i in items), encoding="utf-8")
-            out = io.StringIO()
-            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
-                code = trap_check.main([str(path), "--date", DAY.isoformat(), *argv], Fakes(objects).sources())
+            out, self.err = io.StringIO(), io.StringIO()
+            facts_args = ["--facts", f"{folder}/facts"] if facts else []
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(self.err):
+                code = trap_check.main([str(path), "--date", DAY.isoformat(), *facts_args, *argv],
+                                       Fakes(objects).sources())
         return code, out.getvalue()
 
     def test_a_good_trap_exits_0(self):
@@ -282,6 +284,21 @@ class CommandTest(unittest.TestCase):
             self.assertEqual(check_towns.OVERPASS_URL, "https://example.org/api")
             self.assertIs(check_towns.overpass, trap_check.polite_overpass, "gate 1's checks ask politely too")
         self.assertEqual(check_towns.OVERPASS_URL, saved["OVERPASS_URL"])
+
+    def test_held_out_items_without_a_facts_folder_exit_2(self):
+        code, out = self.run_main([trap_item()], {3: [castle(30)]}, facts=False)
+        self.assertEqual(code, 2)
+        self.assertIn("held-out items need --facts", self.err.getvalue())
+        self.assertNotIn("h01", out, "nothing is checked, so nothing is looked up")
+
+    def test_dev_items_may_use_the_snapshots_facts_folder(self):
+        dev = trap_item(id="d01", split="dev")
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "dev.jsonl"
+            path.write_text(json.dumps(dev, ensure_ascii=False) + "\n", encoding="utf-8")
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                code = trap_check.main([str(path), "--date", DAY.isoformat()], Fakes({3: [castle(30)]}).sources())
+        self.assertEqual(code, 0)
 
     def test_an_invalid_file_or_unknown_id_exits_2(self):
         self.assertEqual(self.run_main([trap_item(id="d01")], {})[0], 2)
