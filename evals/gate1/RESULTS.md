@@ -31,7 +31,7 @@ Read with care:
 
 - **All checks were done by agents and code, none by a person.** Where the sheet or the log says "settled by
   hand", it means an agent looked a source up itself instead of through the check code; no person decided a row.
-- **Rival A rests on 2 of its 5 questions** (the provider's spend cap stopped the run). It cannot change the
+- **Rival A rests on 2 of its 5 questions** (the Google project's spend cap stopped the run). It cannot change the
   decision: when rival B says stop, the decision is STOP whatever A says ([section 10](#10-threats-to-validity)).
 - **One snapshot.** One answer per question, two apps on two days, one timetable and one copy of the map data.
 
@@ -74,9 +74,10 @@ predictions, and the spend stop.
 **What "frozen" means.** From the push on, `README.md`, `queries.json`, `BASELINES.md`, `METHOD.md` and the rule
 in `score.py` do not change. A mistake found later is reported as a dated deviation, with its reason, never
 fixed silently (D1–D6, [section 9](#9-deviations)). Anyone can check this: the command in
-[section 12](#12-how-to-reproduce) shows no change to those files (nor to `run.py` or `train_time.py`) since
-`f52ec6e`. The code enforced it too: `run.py` asks real questions only with `--confirm-preregistered`, on a clean
-tree, at a commit that is on a remote branch, and it writes that commit into every API answers file.
+[section 12](#12-how-to-reproduce) shows that since `f52ec6e` those files, `run.py` and `train_time.py` have not
+changed, except one line in `README.md` that links to this file. The code enforced it too: `run.py` asks real
+questions only with `--confirm-preregistered`, on a clean tree, at a commit that is on a remote branch, and it
+writes that commit into every API answers file.
 
 **Written after answers were seen:** the town checker `check_towns.py` and its tests, the check sheet, the run
 log, and this file. The checker reads only frozen fields; why that is still a threat is in
@@ -161,9 +162,9 @@ limit, so no decision changes. The 33 reserve rows were not spot-checked. Detail
 
 ## 5. Results
 
-Output of `score.py score` on the committed sheet. Shares are exact fractions in the rule; they are shown here
-rounded to 0.1%. `score.py` gives counts and shares, no intervals (for intervals see
-[section 10](#10-threats-to-validity)).
+The first table is the output of `score.py score` on the committed sheet; the per-question table counts the
+same rows by question. Shares are exact fractions in the rule; they are shown here rounded to 0.1%. `score.py`
+gives counts and shares, no intervals (for intervals see [section 10](#10-threats-to-validity)).
 
 | System | Role | Questions with an answer | Towns listed | Break a limit | Unfit | First rule |
 |---|---|---|---|---|---|---|
@@ -268,8 +269,8 @@ and 20%).
 ## 7. Sensitivity
 
 Not pre-registered: it changes no rule and no verdict, it only shows how much the result leans on rows near a
-line or on a tag reading. Each row flips the named sheet rows, then runs `score.score` on the flipped copy
-(broken / unfit towns).
+line or on a tag reading. Each row of the table sets the named cells in a copy of the sheet (a limit to `pass`,
+the fit to `yes` or `no`) and runs `score.py score --sheet <copy>`. Cells show broken / unfit towns.
 
 | Flip | Rows | Rival A (18) | ChatGPT main (69) | ChatGPT pooled (102) | Gemini main (86) | Decision |
 |---|---|---|---|---|---|---|
@@ -309,10 +310,10 @@ tokens; grounded queries free up to 5,000 a month, then $14 per 1,000):
 - **The model always called the tool it was offered**, in every round of every question.
 - **The chat apps** cost the test nothing per question (consumer accounts: Gemini on the free plan, the
   ChatGPT plan not recorded).
-- **The whole gate**: the spend ledger booked $3.1433 over 14 API calls: $0.5862 for the dry run and three
-  trial calls on the API shape, $2.5571 for test A ($7.1753 if no grounded query were free; `run.py --report`).
-  The ledger itself is not committed; its calls are listed in [`RUN-LOG.md`](RUN-LOG.md). Google's own bill may
-  be higher (D2).
+- **The whole gate**: the spend ledger booked $3.1433 over 14 API calls: $0.5862 for the dry run (2 calls) and
+  the trial calls on the API shape (4 calls), $2.5571 for test A (8 calls); $7.1753 if no grounded query were
+  free (`run.py --report`). The ledger itself is not committed; its calls are listed in
+  [`RUN-LOG.md`](RUN-LOG.md). Google's own bill may be higher (D2).
 
 ## 9. Deviations
 
@@ -326,3 +327,106 @@ Every departure from the pre-registration, from [`RUN-LOG.md`](RUN-LOG.md#deviat
 | D4 | 2026-11-29 | ChatGPT temporary chats opened by URL (`?temporary-chat=true`) instead of the toggle; a one-time dialog was dismissed and q01 retyped before anything was sent | same effect as the toggle | the app says a temporary chat may still use memory and custom instructions: possible personalisation, not verifiable |
 | D5 | 2026-11-29 | The ChatGPT test paused at 8 of 12 questions and was finished the same evening by a second agent, same procedure | the first agent's context limit, not an app limit | none known |
 | D6 | 2026-11-30 | Wikidata read through its search API and entity pages instead of its query service: the q02 World Heritage items (8 rows) and Lubań's population (1 row) | the query service answered HTTP 429 on both days, also after its requested waits | none found: the same properties and the same 3.0 km reading; every q02 town has an item 0.2–1.8 km from its centre |
+
+## 10. Threats to validity
+
+**How sure are the shares?** With about 100 towns, one town moves a share by about 1 point; with 18 towns, by
+5.6 points. Not pre-registered, for scale: exact 95% binomial (Clopper–Pearson) intervals that treat each town
+as an independent try. Towns from one question are not independent (they share its difficulty), so the real
+uncertainty is wider than this.
+
+| Share | Measured | 95% interval | Go line |
+|---|---|---|---|
+| Rival B pooled, broken | 3 of 102 (2.9%) | 0.6% – 8.4% | 15% |
+| Rival B pooled, unfit | 12 of 102 (11.8%) | 6.2% – 19.6% | 20% |
+| Rival A, broken | 0 of 18 (0.0%) | 0.0% – 18.5% | 15% |
+| Rival A, unfit | 1 of 18 (5.6%) | 0.1% – 27.3% | 20% after a between |
+
+So the STOP rests firmly on rival B's broken share: even the top of its interval is far below the go line. It
+rests only narrowly on the unfit share, whose interval comes close to 20%. The rule uses the measured shares, as
+pre-registered; these intervals are context, not a second rule.
+
+| Threat | What it does to the result | What limits it |
+|---|---|---|
+| **Rival A rests on 2 of 5 questions** (D1): 18 towns, two start cities (Kraków, Wrocław), two kinds of sight (castles, a national park) | it supports one narrow claim: on these two questions the loop listed no town that breaks a limit. It does not support "a self-checking agent keeps limits" in general: 0 of 18 is consistent with a broken rate up to about 18% | the decision does not depend on it: rival B says stop, so the decision is STOP whatever A says. A's verdict would matter only for THIN or GO |
+| **Check code written after the answers were seen**: `check_towns.py` (the fit tags, region, population and direct-train cells of q02–q12, and all of r01–r06) | code written with the answers on disk could lean toward them, even without intent; for example in how "the town's own boundary" is found | it reads only frozen fields from [`queries.json`](queries.json) and the readings of [`METHOD.md`](METHOD.md); it was unit-tested on made-up places, and no real row went through it before it was committed; the frozen files are unchanged (section 12); the independent re-check (section 11) |
+| **Agents and code checked everything; no person did** | an agent error is caught only by another agent or by code | the independent re-check; every cell names its source, so anyone can re-check any row |
+| **One snapshot of the open data**: OpenStreetMap and Wikidata as queried on 2026-11-29/30, the timetable feed of 2026-11-29 | a later re-check may disagree on single cells without anyone having erred; the publisher replaces the feed, so this exact version may not be downloadable later | the feed's version, size and hash, and each Overpass answer's date, are in the rows; the replay harness keeps the facts gate 1 used (section 12) |
+| **App versions not pinned**: neither app showed a model name; the ChatGPT plan was not recorded; the Gemini app ran on two days (D3); ChatGPT's reserve round ran about 21 hours after its main questions | the app results are a dated snapshot, not a repeatable benchmark; account, location and personalisation (D4) may have shaped answers | app, plan, mode and dates recorded in [`RUN-LOG.md`](RUN-LOG.md#test-b-chat-apps); temporary chats; one fixed procedure |
+| **"Unfit" is a tag test**: a real sight tagged otherwise counts as unfit (section 5), and the reading has no season (Gniezno's outdoor pools count in December) | the unfit shares lean high, that is toward "go"; this cannot have produced the STOP | sensitivity (section 7) |
+| **Train times spot-checked on Koleo**, a ticket site, not the infrastructure manager's own planner; the 33 reserve rows not spot-checked | a timetable error could pass or break a row | 39 of 40 lookups agree to the minute; no row breaks a train limit by its travel time |
+| **One run per question; one date, one country, English only; questions written by the agent that set up the test** | another run, date or wording could land elsewhere; nothing here speaks for other countries, models or languages | the questions were written blind, before any system was asked |
+| **The API system got a format request, the apps did not** | not the very same prompt | the question and the request are identical; the format request only asks for a list |
+
+## 11. Independent re-check
+
+**Status: pending.** [`METHOD.md`](METHOD.md#6-scoring) requires an independent verifier agent, one that filled
+no row, to re-check rows against their sources (the timetable through `train_time.py`, OpenStreetMap,
+Wikidata) and record each re-check in the sheet's `recheck` column. It is running now.
+
+| What is re-checked | Rows |
+|---|---|
+| every row marked broken or unfit | 34 (`maps` 1, `maps_loop` 1, Gemini app 17, ChatGPT app 15) |
+| 1 row in 5 of the other 190 | about 38 |
+
+**Outcome: pending.** Until it reports, the scores, the verdicts and the decision above are **provisional**. A
+cell it changes is a dated entry in [`RUN-LOG.md`](RUN-LOG.md); the scores are then recomputed with
+`score.py score`, and this section says what changed and whether any verdict moved.
+
+## 12. How to reproduce
+
+Python 3, standard library only, from the repo root on branch `gate-1`. The first four commands need no network
+and no key, and give every number in sections 5, 6 and 8:
+
+```sh
+python3 -m unittest                                  # all tests
+git diff --stat f52ec6e -- evals/gate1/README.md evals/gate1/queries.json evals/gate1/BASELINES.md \
+    evals/gate1/METHOD.md evals/gate1/score.py evals/gate1/run.py evals/gate1/train_time.py
+                                                     # only README.md: one line, the link to this file
+python3 evals/gate1/score.py score                   # sections 5 and 6, ending in "DECISION: STOP"
+python3 evals/gate1/score.py cost                    # section 8, per question and round
+```
+
+`score.py` reads every answers file in `answers/`. The run log used `--answers-dir` with a scratch copy of the
+four files while the Gemini app was unfinished; with all four complete, both give the same output.
+
+**Re-checking the rows from the sources** (network; results can differ on single cells, section 10):
+
+```sh
+mkdir -p data/gtfs && curl -o data/gtfs/polish_trains.zip https://mkuran.pl/gtfs/polish_trains.zip
+                                                     # gate 1 used the version with sha256 04488f41775c2adf…
+python3 evals/gate1/check_towns.py stations          # station tables per start city
+python3 evals/gate1/score.py init-sheet --sheet data/gate1/recheck.csv      # a fresh sheet, one row per town
+python3 evals/gate1/check_towns.py fill --sheet data/gate1/recheck.csv \
+    --place q07:Kalisz=node/1697928657               # fill it by code; compare with check-sheet.csv
+python3 evals/gate1/train_time.py --gtfs data/gtfs/polish_trains.zip --date 2026-12-05 \
+    --from "Kraków Główny" --window 07:00-10:00 --to "Tarnów"                # one journey
+```
+
+`--place` repeats the one same-name pick an agent made (section 4). The q02 rows need the Wikidata query
+service, which refused gate 1 (D6). Lubań's population (q05) has no Wikidata link to follow, so it may come out
+`unknown` until it is looked up as its row describes.
+
+**Asking the systems again** is a new experiment, not a reproduction: the apps change, and `run.py` costs money
+and refuses questions already answered. The texts to type: `python3 evals/gate1/run.py --print-app-prompts`
+(add `--reserve` for r01–r06).
+
+**Replay with no network and no key.** The eval harness, [`evals/harness/`](../harness/README.md), replays these
+four answers files against stored copies of the map and timetable facts gate 1 used, and reports every share with
+a 95% interval clustered by question. The 18 questions are the dev split of the dataset
+[`evals/data/v1/`](../data/v1/DATA-CARD.md). The harness grades with its own code; this check sheet stays the
+record of gate 1.
+
+## 13. Files
+
+| File | What it holds |
+|---|---|
+| [`README.md`](README.md), [`METHOD.md`](METHOD.md), [`BASELINES.md`](BASELINES.md) | the pre-registration, frozen at `f52ec6e` |
+| [`RUN-LOG.md`](RUN-LOG.md) | the dated log: design steps, trial calls, runs, checking notes, deviations |
+| [`queries.json`](queries.json) | the 18 questions with their limits, fit rules and sources |
+| [`answers/`](answers/) | the towns each system listed; for the API, tokens, tool calls, cost and time per round |
+| [`check-sheet.csv`](check-sheet.csv) | one row per (system, question, town): every decision, value and source |
+| [`check-sheet-unfinished.csv`](check-sheet-unfinished.csv) | rival A's unfinished q07 round 1, checked but not scored (D1) |
+| [`score.py`](score.py) | the rule, the shares, the decision, the cost table |
+| [`check_towns.py`](check_towns.py), [`train_time.py`](train_time.py) | the town checker and the train-time search |
+| [`run.py`](run.py) | runs the API system; prints the chat-app prompts |
