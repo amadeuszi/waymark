@@ -173,8 +173,9 @@ otherwise by code (below).
   in Poland breaks `place` (`not_a_place`); a population whose place has no Wikidata link stays
   `unknown`; of several places with one name, gate 1's own tie-break picks. Gate 1 writes "settled
   by hand" into the source of a cell a person decided. The sheet comparison prints such a cell
-  apart when code decides otherwise, and `--strict` does not fail on it; a place settled by hand
-  covers its whole row. Today two: Lubań's population (`app_gemini`, d05: break by hand, unknown
+  apart when code decides otherwise. `--strict` does not fail on a hand-settled place only where
+  the harness picked a different place (that row is exempt), nor on a hand-settled cell only where
+  the harness says `unknown`. Today two: Lubań's population (`app_gemini`, d05: break by hand, unknown
   here) and Kalisz (`app_gemini`, d07: gate 1 picked the city by hand; the tie-break takes the
   village Kalisz in Pomerania, which has a station within 2 km, so `no_car` passes here).
 - **A town whose facts are missing is not graded** (`graded: false`, counted), where gate 1 would
@@ -210,8 +211,8 @@ own default, and the one production keeps).
   4 of 86).
 - Same-name places: the harness takes the candidate that does best against the limits and cannot apply
   METHOD's "the one the answer describes" clause (the answer schema has no place id or region). That is
-  lenient and can understate the broken share; RUN-LOG has 53 same-name rows, and a person overrode 1
-  (Kalisz). Populations gate 1 settled by hand stay `unknown` here.
+  lenient and can understate the broken share: 79 of the 224 check-sheet rows had more than one
+  place with that name; code picked 78 and a person settled 1 (Kalisz). Populations gate 1 settled by hand stay `unknown` here.
 - `nearest` on dev needs the timetable and, once, the network for its facts (online `grade`).
   Not graded online yet: on 2026-11-30 the public Overpass API answered HTTP 429 ("intended for
   browser-based and human-operated tools; for automated use, run a local instance") and the
