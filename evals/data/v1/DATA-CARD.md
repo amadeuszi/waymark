@@ -73,9 +73,11 @@ Gate 1's Overpass instance was full that day, so the lookups were answered by th
   [`check_towns.py`](../../gate1/check_towns.py)). Each item now holds Overpass filters (the same text as gate 1's,
   so its stored lookups are reused) and a small tag match ([`fit_rule.py`](../../dataset/fit_rule.py)). Two
   questions keep a named lookup in code: `world_heritage` (q02, Wikidata) and `national_park` (q04).
-- **Proven equal:** [`test_gate1_equivalence.py`](../../dataset/tests/test_gate1_equivalence.py) checks, for all 18,
-  the limits against `queries.json`, the filters against `FIT`, and the match against `FIT`'s verdict on a pool of
-  tag sets with edge cases (a manor, gauge lists, a lake with no `water` tag).
+- **Proven equal:** [`test_gate1_equivalence.py`](../../dataset/tests/test_gate1_equivalence.py) checks, for all 18
+  (gate 1's 12 main and 6 reserve questions), the limits against `queries.json`, the filters against `FIT`, and the
+  match against `FIT`'s verdict on a pool of tag sets with edge cases (a manor, gauge lists, a decimal gauge, a lake
+  with no `water` tag, an empty name). For d16 (r04, "a beach on the sea") it also checks the `all_of` parts against
+  gate 1's: a beach area **and** a coastline way, both in range, on every set of kept objects.
 
 ## The tag match
 
@@ -85,14 +87,21 @@ Gate 1's Overpass instance was full that day, so the lookups were answered by th
 | `"key": {"not": "v"}` | the tag is missing or is not v | castles that are not manor houses |
 | `"key": {"in": [...]}` | the tag is one of the values | lifts |
 | `"key": {"has": "v"}` | the tag is a `;` list that contains v | World Heritage (`heritage:operator`) |
-| `"key": {"below": n}` | the tag is a number below n (the smallest of a `;` list) | narrow gauge |
-| `"key": {"missing": true}` | the tag is not set (`false`: it is set) | lakes (q08) |
+| `"key": {"below": n}` | the tag is a whole number below n (the smallest of a `;` list; `762.5` is no whole number) | narrow gauge |
+| `"key": {"missing": true}` | the tag is not set (`false`: it is set and not empty) | lakes (q08) |
 | `"key": {"starts": [...]}` | the tag starts with one of the values, ignoring case | lakes named "Jezioro…" (q08) |
 | a list of match objects | any one of them matches | castle or palace; narrow gauge or preserved line |
 
-The last two forms are additions to the design's table: gate 1's lake rule keeps a named water body with
+`missing` and `starts` are additions to the design's table: gate 1's lake rule keeps a named water body with
 `water=lake` or `reservoir`, **or** with no `water` tag and a name starting "Jezioro" or "Zalew", which the first five
-forms cannot say.
+forms cannot say. Each form checks its value's type (`in` takes a list of texts, `below` a number, and so on): a rule
+with a wrong value stops the grader instead of matching by accident.
+
+A match looks at one object at a time. When a question needs **two kinds of object**, the item adds `all_of` next to
+`match`: a list of named parts, each of which one kept object in range must match. Only d16 uses it, as gate 1 reads
+r04: its `match` keeps a beach or a coastline, and its `all_of` asks for a `natural=beach` area and a
+`natural=coastline` way. A grader keeps the objects that pass `match`, then calls `fit_rule.missing_parts(all_of,
+kept)`; a place with a part missing does not fit. Items without `all_of` read as before.
 
 ## Snapshot: what the items are graded against
 
@@ -122,13 +131,6 @@ git (`data/` is ignored); code finds them through `WAYMARK_DATA_DIR` (unset: `da
   questions (DESIGN.md 2.3).
 - **The graders can be wrong.** Missing or wrong OSM tags, old Wikidata values and timetable errors all show up as
   grading errors. A real castle missing from OSM counts as unfit.
-- **d16 (gate 1's r04) is looser than gate 1's reading.** Gate 1's `decided_by` wants a `natural=beach` area *and*
-  a `natural=coastline` way, both in range. The tag match tests one object at a time and its list form means "any
-  of", so it cannot say "both"; d16 checks the beach only, and a town whose only beach in range lies on a lake or a
-  river passes. What this changes on replay: r04 is a reserve question, which gate 1 asks only if a chat-app rival
-  lands "between" (its METHOD.md), and gate 1 has no fit code for it. If gate 1 does grade r04, the only cells that
-  can differ are the **fit** cells of towns with a beach but no coastline in range (pass here, break in gate 1); the
-  limit cells are the same. The fix for v2 is an "all of" form or a named lookup.
 - **One kind of day.** All items name a Saturday morning in December 2026.
 - **Written by few hands.** Dev by one person for gate 1, held-out by one agent. Both may lean towards the
   question kinds they found easy to check.
@@ -169,7 +171,7 @@ Where this dataset departs from [DESIGN.md](../../../docs/eval/DESIGN.md) 6.1, a
 | What | Why |
 |---|---|
 | Two more tag-match forms, `missing` and `starts` ([The tag match](#the-tag-match)), in the schema and in `fit_matches` | gate 1's q08 lake rule cannot be said with the design's forms. Workstream B's grader needs no change |
-| [`evals/.gitignore`](../../.gitignore), a file outside A's list; DESIGN.md 6 says `.gitignore` stays as it is | the root `.gitignore`'s `data/` also matched `evals/data/`, so the dataset could not be committed. The new file re-includes `evals/data/` only; the root `.gitignore` is unchanged and the root `data/` stays ignored |
-| d16 checks a beach, not a beach and a coastline | the tag match cannot say "both" (see [Known limits](#known-limits)) |
-| d13-d18 (`r01`-`r06`) take their fit rule from the `decided_by` text, not from gate 1's `FIT` dict | gate 1 wrote no fit code for its reserve questions; their tests check the rules against hand-made keep and drop tag sets |
-| `trap_check.py` takes `--facts` and `--overpass` | held-out lookups stay apart from gate 1's facts; a full public Overpass instance can be swapped for another |
+| `all_of` next to `match`, and `fit_rule.missing_parts` ([The tag match](#the-tag-match)) | gate 1's r04 needs a beach and a coastline, both in range, and a match looks at one object. A grader applies it with one call; `trap_check.py` passes it to gate 1's own `all_of` check |
+| [`evals/.gitignore`](../../.gitignore), a file outside A's list; DESIGN.md 6 says `.gitignore` stays as it is | the root `.gitignore`'s `data/` also matched `evals/data/`, so the dataset could not be committed. The new file re-includes `evals/data/` only and ignores `heldout*.jsonl` anywhere under `evals/`; the root `.gitignore` is unchanged and the root `data/` stays ignored |
+| `trap_check.py` takes `--facts` and `--overpass`, and refuses held-out items without `--facts` (exit 2) | held-out lookups stay apart from gate 1's facts, which the public replay is built from; a full public Overpass instance can be swapped for another |
+| `trap_check.py` refuses an item whose `within_km` is not gate 1's radius (3 km; 5 km for a national park) | it runs gate 1's fit check, whose radius is fixed in gate 1's code |
