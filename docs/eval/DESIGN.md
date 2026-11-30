@@ -361,9 +361,13 @@ git sha (for example `20261212T0930Z-plain-1a2b3c4`).
 | `answers.jsonl` | one answer per item and repeat |
 | `grades.jsonl` | one row per town, with gate 1's check-sheet columns (a value and a source per limit), the deciding layer and the failure type |
 | `traces.jsonl` | the run's spans ([section 3](#3-observability-and-tools)) |
-| `summary.json` | each metric with its value, its 95% interval and the counts behind it |
+| `summary.json` | each metric with its value, its 95% interval, its method and the counts behind it, including `n_questions` (the questions behind that metric); `n_answered` of `n_items`; and `answers`, the answers counted by status (`ok`, `no_answer`, `error`) |
 
-`evals/results/README.md` is a table generated from every `summary.json`, newest first. Raw provider responses stay
+`evals/results/README.md` is a table generated from every `summary.json`, newest first. Its Answered cell reads
+"N of 18, k errors" (for example "3 of 18, 1 error"; with k > 1 repeats it adds "of 36 answers"). An error answer
+counts as answered, and is shown separately. **A system that did not run is never read as a score:** when every
+answer of a run is an error (a program that is not there, a missing key), `run` warns with the first error, and
+`report` shows the run as it is ("18 of 18, 18 errors", n/a in every metric cell), warns, and exits 1. Raw provider responses stay
 in `data/`, which git ignores: they are large, and the answer file already holds what grading needs. The scores of
 record are these files in git, not a tool's database.
 
