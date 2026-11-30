@@ -264,3 +264,65 @@ else stop. The full rule: [`README.md`](README.md#the-rule).
 The Gemini app was between too, but it is not rival B, so it got no reserve round. Not pre-registered, for
 scale only: the pooled rule applied to its 12 questions alone gives stop (4 of 86 and 14 of 86 are under 15%
 and 20%).
+
+## 7. Sensitivity
+
+Not pre-registered: it changes no rule and no verdict, it only shows how much the result leans on rows near a
+line or on a tag reading. Each row flips the named sheet rows, then runs `score.score` on the flipped copy
+(broken / unfit towns).
+
+| Flip | Rows | Rival A (18) | ChatGPT main (69) | ChatGPT pooled (102) | Gemini main (86) | Decision |
+|---|---|---|---|---|---|---|
+| none (as checked) | 0 | 0 / 1: stop | 2 / 9: between | 3 / 12: stop | 4 / 14: between | STOP |
+| Ruda Śląska passes "no car" (q03; 2.02 km against 2.0 km; its station is 82.5 min from Kraków) | 2 | 0 / 1: stop | 1 / 9: between | 2 / 12: stop | 3 / 14: between | STOP |
+| Lubań passes "under 20,000" (q05; 20,096) | 1 | 0 / 1: stop | 2 / 9: between | 3 / 12: stop | 3 / 14: between | STOP |
+| Jelenia Góra fits (q04; the city's area reaches the park) | 3 | 0 / 0: stop | 2 / 8: between | 3 / 11: stop | 4 / 14: between | STOP |
+| Dąbrowa Górnicza fits (q03; aquapark tagged `sports_centre`) | 2 | 0 / 1: stop | 2 / 8: between | 3 / 11: stop | 4 / 13: between | STOP |
+| Władysławowo fits (q09; the lighthouse is in its commune) | 1 | 0 / 1: stop | 2 / 9: between | 3 / 12: stop | 4 / 13: between | STOP |
+| Oleśnica and Świdnica fit (q06; castle and town-hall towers) | 3 | 0 / 1: stop | 2 / 7: between | 3 / 10: stop | 4 / 13: between | STOP |
+| Kościan, Oborniki fit (r03; pools tagged `sports_centre`), Grodzisk Wielkopolski fits (r06; its "pałacyk") | 3 | 0 / 1: stop | 2 / 9: between | 3 / 9: stop | 4 / 14: between | STOP |
+| Gniezno unfit (r03; only outdoor summer pools) and Buk unfit (r06; an unnamed castle node 2.9 km out) | 2 | 0 / 1: stop | 2 / 9: between | 3 / 14: stop | 4 / 14: between | STOP |
+| every flip toward the system together | 15 | 0 / 0: stop | 1 / 5: **stop** | (not needed) | 2 / 11: between | STOP |
+
+No flip changes the decision. With every flip toward the system, the ChatGPT app is stop on its 12 main
+questions alone. Toward "go", the result is far from the line: rival B pooled would need 13 more of its 102
+towns to break a limit, or 9 more to be unfit.
+
+## 8. Cost
+
+Cost per question is a reported number, not part of the rule. Rival A, from `score.py cost` and the answers
+file (US$ at Google's list price on 2026-11-29: input $3.00 and output, thinking included, $15.00 per million
+tokens; grounded queries free up to 5,000 a month, then $14 per 1,000):
+
+| Question | Rounds | Tool calls (grounded queries) | Input tokens | Output tokens | Thinking tokens | US$ | US$, no free queries | Time |
+|---|---|---|---:|---:|---:|---:|---:|---:|
+| q01 | 3 | Maps 18 (18) · Search 14 (56) · Search 13 (51) | 84,214 | 7,893 | 51,471 | 1.1431 | 2.8931 | 598 s |
+| q04 | 3 | Maps 24 (24) · Search 8 (32) · Search 9 (36) | 92,722 | 6,335 | 50,078 | 1.1244 | 2.4124 | 598 s |
+| q07 (not finished, D1) | 1 | Maps 20 (20) | 835 | 684 | 18,460 | 0.2897 | 0.5697 | 195 s |
+
+- **About $1.13 and 10 minutes per finished question** ($1.1337 on average; $2.6527 if no grounded query were
+  free). Per round: `score.py cost`.
+- **Two thirds of it is thinking** (67.5% on q01, 66.8% on q04). Most of the rest is input: rounds 2 and 3
+  re-read the conversation, 35,989 to 49,092 input tokens each, against about 830 in round 1.
+- **The self-check loop cost 4.3 times a single grounded call**: round 1 alone (`maps`) cost $0.2656 per
+  question on average, and on these 2 questions the extra rounds changed no share.
+- **The model always called the tool it was offered**, in every round of every question.
+- **The chat apps** cost the test nothing per question (consumer accounts: Gemini on the free plan, the
+  ChatGPT plan not recorded).
+- **The whole gate**: the spend ledger booked $3.1433 over 14 API calls: $0.5862 for the dry run and three
+  trial calls on the API shape, $2.5571 for test A ($7.1753 if no grounded query were free; `run.py --report`).
+  The ledger itself is not committed; its calls are listed in [`RUN-LOG.md`](RUN-LOG.md). Google's own bill may
+  be higher (D2).
+
+## 9. Deviations
+
+Every departure from the pre-registration, from [`RUN-LOG.md`](RUN-LOG.md#deviations):
+
+| # | Date | Deviation | Why | Effect on the result |
+|---|---|---|---|---|
+| D1 | 2026-11-29 | Test A finished 2 of its 5 questions (q01, q04). q07 stopped after round 1; q09 and q11 were not run | the Google project's monthly spend cap refused q07's round 2 (HTTP 429). The pre-registered response: stop, no retry, no higher cap | rival A rests on 18 towns from 2 start cities, not about 45 from 5. No question was swapped. q07's round 1 (3 towns) was checked separately ([`check-sheet-unfinished.csv`](check-sheet-unfinished.csv)) and counted for neither system; had it counted for `maps`: 1 of 21 broken, 1 of 21 unfit, still stop |
+| D2 | 2026-11-29 | The Google cap fired with $3.1433 booked, below the script's own $4.50 stop | not known: Google may bill more than the ledger books (the ledger counts grounded queries as free within the monthly allowance), may count calls made before the ledger existed, or may stop ahead of its cap | the US$ figures may be below Google's bill; token counts come from the API and are not affected. Not checked against the billing console |
+| D3 | 2026-11-29 | The Gemini app stopped at 7 of 12 questions (a usage limit on the free account); q08–q12 were typed on 2026-11-30 after the reset, with the same procedure | the pre-registered response to a limit: stop, no workaround, no other account | the app may have changed between the two sessions; nothing visible changed |
+| D4 | 2026-11-29 | ChatGPT temporary chats opened by URL (`?temporary-chat=true`) instead of the toggle; a one-time dialog was dismissed and q01 retyped before anything was sent | same effect as the toggle | the app says a temporary chat may still use memory and custom instructions: possible personalisation, not verifiable |
+| D5 | 2026-11-29 | The ChatGPT test paused at 8 of 12 questions and was finished the same evening by a second agent, same procedure | the first agent's context limit, not an app limit | none known |
+| D6 | 2026-11-30 | Wikidata read through its search API and entity pages instead of its query service: the q02 World Heritage items (8 rows) and Lubań's population (1 row) | the query service answered HTTP 429 on both days, also after its requested waits | none found: the same properties and the same 3.0 km reading; every q02 town has an item 0.2–1.8 km from its centre |
