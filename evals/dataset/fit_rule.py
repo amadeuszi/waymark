@@ -69,14 +69,38 @@ VALUE_TYPES = {
 
 
 def fit_matches(match: dict | list, tags: Mapping[str, str]) -> bool:
-    """True if the object with these OSM `tags` keeps the match (one object, or any of a list)."""
-    if isinstance(match, list):
-        if not match:
-            raise ValueError("a list of match objects needs at least one")
-        return any(fit_matches(one, tags) for one in match)
-    if not isinstance(match, dict) or not match:
-        raise ValueError(f"a match is a non-empty object or a list of them, got {match!r}")
-    return all(_holds(key, condition, tags.get(key)) for key, condition in match.items())
+    """True if the object with these OSM `tags` keeps the match (one object, or any of a list).
+
+    The whole rule is checked first, so a bad condition raises whatever the tags are, even one that
+    an earlier key or list entry would have skipped."""
+    for one in _match_objects(match):
+        for key, condition in one.items():
+            _check(key, condition)
+    return any(all(_holds(key, condition, tags.get(key)) for key, condition in one.items())
+               for one in _match_objects(match))
+
+
+def _match_objects(match: object) -> list[dict]:
+    """A match as its list of match objects: [match] for one object (lists do not nest)."""
+    objects = match if isinstance(match, list) else [match]
+    if isinstance(match, list) and not match:
+        raise ValueError("a list of match objects needs at least one")
+    for one in objects:
+        if not isinstance(one, dict) or not one:
+            raise ValueError(f"a match is a non-empty object or a list of them, got {match!r}")
+    return objects
+
+
+def _check(key: str, condition: object) -> None:
+    if isinstance(condition, str):
+        return
+    if not isinstance(condition, dict) or len(condition) != 1:
+        raise ValueError(f"{key}: a condition is a string or an object with one form, got {condition!r}")
+    (form, wanted), = condition.items()
+    if form not in VALUE_TYPES:
+        raise ValueError(f"{key}: unknown match form {form!r}")
+    if not VALUE_TYPES[form][0](wanted):
+        raise ValueError(f"{key}: {form} needs {VALUE_TYPES[form][1]}, got {wanted!r}")
 
 
 def missing_parts(all_of: list, kept: Iterable[Mapping[str, str]]) -> list[str]:
@@ -96,13 +120,10 @@ def missing_parts(all_of: list, kept: Iterable[Mapping[str, str]]) -> list[str]:
 
 
 def _holds(key: str, condition: object, value: str | None) -> bool:
+    """Whether one checked condition holds for the tag's value (None: the tag is not set)."""
     if isinstance(condition, str):
         return value == condition
-    if not isinstance(condition, dict) or len(condition) != 1:
-        raise ValueError(f"{key}: a condition is a string or an object with one form, got {condition!r}")
     (form, wanted), = condition.items()
-    if form in VALUE_TYPES and not VALUE_TYPES[form][0](wanted):
-        raise ValueError(f"{key}: {form} needs {VALUE_TYPES[form][1]}, got {wanted!r}")
     if form == "not":
         return value != wanted
     if form == "in":
@@ -114,9 +135,8 @@ def _holds(key: str, condition: object, value: str | None) -> bool:
         return bool(numbers) and min(numbers) < wanted
     if form == "missing":
         return value is None if wanted else bool(value)
-    if form == "starts":
-        return value is not None and value.lower().startswith(tuple(w.lower() for w in wanted))
-    raise ValueError(f"{key}: unknown match form {form!r}")
+    # "starts", the last form _check lets through
+    return value is not None and value.lower().startswith(tuple(w.lower() for w in wanted))
 
 
 def _numbers(value: str | None) -> list[int]:

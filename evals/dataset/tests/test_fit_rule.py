@@ -181,6 +181,18 @@ class BadRuleTest(unittest.TestCase):
             with self.subTest(match=match, tags="none"), self.assertRaisesRegex(ValueError, "needs"):
                 fit_matches(match, {})
 
+    def test_the_whole_rule_is_checked_before_any_tag_is_read(self):
+        """A bad condition after a key that fails, or in a later list entry, still raises."""
+        for match, tags in (({"historic": "castle", "castle_type": {"in": "manor"}}, {}),
+                            ([{"historic": "castle"}, {"historic": {"like": "palace"}}], {"historic": "castle"}),
+                            ([{"historic": "castle"}, {"historic": {"below": "5"}}], {"historic": "castle"})):
+            with self.subTest(match=match), self.assertRaises(ValueError):
+                fit_matches(match, tags)
+
+    def test_lists_do_not_nest(self):
+        with self.assertRaisesRegex(ValueError, "non-empty object"):
+            fit_matches([[{"historic": "castle"}], {"historic": "palace"}], {"historic": "castle"})
+
     def test_numbers_of_either_kind_are_fine_for_below(self):
         self.assertTrue(fit_matches({"gauge": {"below": 1435.5}}, {"gauge": "1435"}))
         self.assertFalse(fit_matches({"gauge": {"below": 600}}, {"gauge": "600"}))
