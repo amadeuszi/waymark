@@ -775,3 +775,69 @@ questions of each kind, the start cities, the traps), not the questions themselv
 code anyway: `validate.py` for the shape, `trap_check.py` for the traps. Standard or not: a held-out set is
 standard; hiding its questions from the person who tunes the system is what public benchmarks with hidden test sets
 do, and rare in product teams. It is the stricter, nice-to-have choice.
+
+## Sources
+
+All checked on 2026-11-30, except where a line says otherwise.
+
+**OpenTelemetry and the GenAI conventions** ([3.2](#32-the-genai-conventions))
+
+- The conventions' own repository, where they live since semconv v1.42.0:
+  <https://github.com/open-telemetry/semantic-conventions-genai>
+- Agent spans:
+  <https://raw.githubusercontent.com/open-telemetry/semantic-conventions-genai/main/docs/gen-ai/gen-ai-agent-spans.md>
+- Model spans:
+  <https://raw.githubusercontent.com/open-telemetry/semantic-conventions-genai/main/docs/gen-ai/gen-ai-spans.md>
+- Events, including `gen_ai.evaluation.result`:
+  <https://raw.githubusercontent.com/open-telemetry/semantic-conventions-genai/main/docs/gen-ai/gen-ai-events.md>
+- The notice that the conventions moved: <https://opentelemetry.io/docs/specs/semconv/gen-ai/>
+- Status explained (Dash0): <https://www.dash0.com/knowledge/opentelemetry-genai-semantic-conventions-explained>
+- Instrumentation packages: <https://pypi.org/project/opentelemetry-instrumentation-google-genai/>,
+  <https://pypi.org/project/opentelemetry-instrumentation-openai-v2>
+
+**Tools** ([3.3](#33-tools-compared))
+
+- Arize Phoenix: <https://raw.githubusercontent.com/Arize-ai/phoenix/HEAD/README.md>; licence:
+  <https://arize.com/docs/phoenix/self-hosting/license>; `gen_ai.*` conversion (2026-05-15):
+  <https://www.arize.com/docs/phoenix/release-notes/05-2026/05-15-2026-otel-semconv-conversion.md>
+- OpenInference and the OpenTelemetry conventions:
+  <https://arize.com/blog/arize-ax-opentelemetry-genai-semantic-conventions/>
+- Langfuse: <https://langfuse.com/self-hosting.md>, <https://langfuse.com/integrations/native/opentelemetry>,
+  <https://langfuse.com/blog/joining-clickhouse>, <https://langfuse.com/handbook/chapters/open-source.md>
+- Inspect AI: <https://inspect.aisi.org.uk/>, <https://inspect.aisi.org.uk/llms-guide.txt>; licence:
+  <https://raw.githubusercontent.com/UKGovernmentBEIS/inspect_ai/main/LICENSE>
+- promptfoo: <https://openai.com/index/openai-to-acquire-promptfoo/>, <https://www.promptfoo.dev/docs/tracing/>,
+  <https://promptfoo.dev/docs/integrations/ci-cd/>
+- DeepEval: <https://github.com/confident-ai/deepeval>,
+  <https://www.confident-ai.com/docs/integrations/opentelemetry>
+- Ragas: <https://github.com/vibrantlabsai/ragas>
+- Braintrust: <https://www.braintrust.dev/docs/plans-and-limits>
+- LangSmith: <https://www.langchain.com/pricing>, <https://docs.langchain.com/langsmith/trace-with-opentelemetry>
+
+**Eval practice and statistics** ([1.4](#14-what-an-experienced-reviewer-looks-for-in-an-eval),
+[2.3](#23-statistics-for-small-samples))
+
+- Anthropic, "Demystifying evals for AI agents" (2026-01-09):
+  <https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents>
+- Miller, "Adding Error Bars to Evals" (2024): intervals, clustered questions, paired comparisons.
+  <https://arxiv.org/abs/2411.00640>
+- τ-bench (Yao et al., 2024), where pass^k comes from: <https://arxiv.org/abs/2406.12045>
+- Chen et al., "Evaluating Large Language Models Trained on Code" (2021), where pass@k comes from:
+  <https://arxiv.org/abs/2107.03374>
+- Background, not re-checked: Zheng et al., "Judging LLM-as-a-Judge with MT-Bench and Chatbot Arena" (2023), on
+  judges favouring answers like their own ([2.2](#22-graders)): <https://arxiv.org/abs/2306.05685>
+
+**Gate 1, in this repo** (written and checked 2026-11-29)
+
+- [`METHOD.md`](../../evals/gate1/METHOD.md): the timetable feed, its version and hash, the checks.
+- [`BASELINES.md`](../../evals/gate1/BASELINES.md): list prices and the dry-run costs used in [section 7](#7-open-questions).
+- [`RUN-LOG.md`](../../evals/gate1/RUN-LOG.md): the cost of every call, and deviation D2 (the provider's cap fired
+  below the ledger).
+- [`check_towns.py`](../../evals/gate1/check_towns.py) (the `FIT` dict) and
+  [`check-sheet.csv`](../../evals/gate1/check-sheet.csv): what the dataset and the replay eval must match.
+
+**Data** ([2.1](#21-datasets))
+
+- The timetable: `polish_trains.zip` from <https://mkuran.pl/gtfs/>, checked in gate 1 on 2026-11-29.
+- Licences, not re-checked: OpenStreetMap, <https://www.openstreetmap.org/copyright> (ODbL); Wikidata,
+  <https://www.wikidata.org/wiki/Wikidata:Licensing> (CC0).
