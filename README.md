@@ -156,17 +156,23 @@ system: [`evals/harness/`](evals/harness/README.md).
 
 ## Roadmap
 
-- [ ] **Eval set and harness.** Activity queries over Poland with a graded answer key and a held-out half, plus a
-  script that scores any system. No app code yet.
-- [ ] **Smoke test.** Run plain models through the same eval: is there a real gap to close? If not, rethink.
-- [ ] **Repo setup.** Fast CI, protected `main`, pull requests only.
-- [ ] **Data.** Wikivoyage dump and train stations into one SQLite file.
-- [ ] **Find and Ask for Poland.** Ranked, cited towns, and cited answers to questions.
-- [ ] **The decisive test.** Plain models vs Waymark on the held-out queries, with a go / no-go rule set in advance.
-- [ ] **Bike routes** from OpenStreetMap: length, surface and nearest station, computed by code.
-- [ ] **Plan agent and checker**, then evals for the plans.
-- [ ] **Web page** with a map and citation pop-ups.
-- [ ] **Scale** to every Wikivoyage guide, then **deploy** with a public eval page.
+- [x] **Gate 1: do assistants already keep travel limits?** A pre-registered test of the first pitch. Result:
+  STOP, so the pitch changed ([results](evals/gate1/RESULTS.md)).
+- [x] **Eval v1.** A dev set and a private held-out set, a harness that scores any system with intervals,
+  OpenTelemetry traces, and a replay check in CI.
+- [ ] **Model sweep.** Cheap models through the harness, 3 runs each; the pick rule is pushed before the run, and
+  the model is chosen by quality per dollar.
+- [ ] **First agent.** A simple loop with the `train_time` tool, a plain front end and back end, measured against
+  its own single-pass version.
+- [ ] **The held-out run.** Waymark against gate 1's rivals on the held-out set, 3 runs each, with the rule pushed
+  before the run.
+- [ ] **The living plan.** The phone web app: the agent builds a day-by-day plan, you change it by chat and
+  approve each change, guide text with sources, a public eval page, a live URL.
+- [ ] **The proactive agent.** A morning weather check for active trips, a proposed change, approve or decline,
+  and re-plan scenarios in the eval.
+- [ ] **A calibrated judge** for plan usefulness and citation support, trusted only once it agrees with hand
+  labels.
+- [ ] **Later:** voice, the app stores, bike routes, more countries.
 
 ## Development
 
