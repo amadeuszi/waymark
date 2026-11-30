@@ -53,17 +53,23 @@ castle museum [3]?
        [ Swap ]    [ Keep plan ]
 ```
 
-## A plain chatbot guesses. Waymark checks.
+## What gate 1 found
 
-A chatbot knows a lot about travel, and it sounds just as sure when it is wrong: a bike route that is longer than
-it says, a station that isn't there, a town far outside your limit. Waymark doesn't try to know more. It checks more.
+Waymark's first pitch was "a plain chatbot guesses, Waymark checks". Gate 1 tested that before any app code: the
+questions, the checks and the decision rule were pushed before any system was asked, and every suggested town was
+checked by code against the rail timetable, OpenStreetMap and Wikidata. The assistants mostly kept the limits, so
+the pre-registered decision is **STOP**: "more correct than ChatGPT" is not a product. Waymark now leads with what
+a single answer is not, a plan that lives through the trip and an agent that acts first. Code-checked limits stay,
+as a quiet guarantee.
 
-| | Plain chatbot | Waymark |
-|---|---|---|
-| **Sources** | none, or links that may not exist | every claim cites a Wikivoyage sentence |
-| **Hard limits** | guessed | checked by code against OpenStreetMap |
-| **Quality** | "looks good" | scored on a fixed eval set, with a held-out half |
-| **Cost** | hidden | tokens and seconds shown for every answer |
+| System | Towns listed | Break a limit | Unfit |
+|---|---|---|---|
+| ChatGPT web app, 18 questions | 102 | 3 of 102 (2.9%) | 12 of 102 (11.8%) |
+| Gemini API with Google Maps and Search, 2 of 5 questions finished | 18 | 0 of 18 (0.0%) | 1 of 18 (5.6%) |
+
+"Unfit" means the town lacks the thing asked for (a castle, a lake). One snapshot, one run per question; agents
+and code checked every town, and an independent re-check of 73 rows changed no cell. Method, every row and the
+caveats: [`evals/gate1/RESULTS.md`](evals/gate1/RESULTS.md).
 
 ## How it will work
 
