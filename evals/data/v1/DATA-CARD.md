@@ -48,23 +48,31 @@ train within N hours, leaving between 7 and 10 in the morning on a Saturday?* So
 
 Three trap candidates were written; two are in the split.
 
-| Candidate | `trap_check.py` | Kept |
-|---|---|---|
-| 1 | 0 places fit, on all four Saturdays | yes |
-| 2 | 0 places fit, on all four Saturdays | yes |
-| 3 | 0 places fit by its rule, on all four Saturdays | **no** |
+| Candidate | `trap_check.py` | Other tags and names, within 3 km of a kept place | Kept |
+|---|---|---|---|
+| 1 | 0 places fit, on all four Saturdays | 3 objects, none an instance | yes |
+| 2 | 0 places fit, on all four Saturdays | 21 objects, none an instance | yes |
+| 3 | 0 places fit by its rule, on all four Saturdays | real instances inside two reachable cities | **no** |
 
 The third was dropped by hand. Its rule asks OpenStreetMap for one tag, and a wider search found real objects of
 that kind under other tags inside the boundaries of two reachable cities. A system naming one of them would be
 right about the world but graded wrong, so the trap was not clean. Lesson for v2: before keeping a trap, also
 search for the thing by its other tags and by its name.
 
-**Open checks:** that search (other tags and name) for the two kept traps, and the check that every regular
-held-out item has at least one answer, are still to run; until then the traps rest on `trap_check.py` alone.
+**Checks before use (done, 2026-11-30).** That search was then run on the two kept traps: one query per trap for
+the thing under other tags and by its name, around every place that keeps its train limits on any of the four
+Saturdays. For each object found within a trap's reach (within 3 km of such a place, or possibly inside its town's
+own boundary), its full OpenStreetMap tags were read and judged by hand against the trap's own wording: streets,
+shops and other objects that only share a word of the name, or related objects outside what the trap asks for.
+None is an instance, so both traps stay: **2 traps**, and the held-out file and its hash are unchanged. The other
+check, that every one of the 13 regular held-out items has at least one answer, passed too: each has a place that
+keeps its train limits on 2026-12-05, has a fitting object within 3 km and passes the in-Poland check and the
+item's region and population limits.
 
-Gate 1's Overpass instance was full that day, so the lookups were answered by the VK Maps instance
-(`https://maps.mail.ru/osm/tools/overpass/api/`, listed on the OpenStreetMap wiki). They are stored in
-`$WAYMARK_DATA_DIR/heldout-v1/check/`, each with the instance that gave it, so a re-run needs no network.
+Gate 1's Overpass instance was full that day, so the lookups, the search and the answer check were answered by the
+VK Maps instance (`https://maps.mail.ru/osm/tools/overpass/api/`, listed on the OpenStreetMap wiki), and the found
+objects' full tags by gate 1's own instance. They are stored in `$WAYMARK_DATA_DIR/heldout-v1/check/`, each with the
+instance that gave it, so a re-run needs no network.
 
 ### How dev was made from gate 1
 
