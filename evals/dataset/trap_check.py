@@ -24,6 +24,10 @@ timetable is read from $WAYMARK_DATA_DIR (DESIGN.md 6, step 0); every Overpass a
 is stored under --facts (default: the snapshot's facts folder), keyed by the query text, so a re-run
 sends nothing new whichever Overpass instance (--overpass) answered first. Check held-out traps with
 their own --facts folder, so their lookups never mix with gate 1's facts.
+
+Public Overpass instances are shared, so a real run asks gently (see polite_overpass): one query at
+a time, only when the instance's status page shows a free slot, with Retry-After followed on HTTP 429
+and a growing wait after other failures.
 """
 
 from __future__ import annotations
@@ -31,8 +35,15 @@ from __future__ import annotations
 import argparse
 import contextlib
 import datetime as dt
+import hashlib
+import json
 import math
+import re
 import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Iterator
@@ -43,7 +54,8 @@ from .fit_rule import fit_matches
 from .load import data_dir, load_snapshot, timetable_path
 from .validate import check_file
 
-__all__ = ["Sources", "TrapReport", "check_item", "kept_by_rail", "reachable_stations"]
+__all__ = ["Sources", "TrapReport", "check_item", "kept_by_rail", "polite_overpass", "reachable_stations",
+           "use_overpass"]
 
 PREFILTER_KM = 30.0  # wider than any Polish town's own boundary reaches from its centre
 SEARCH_MARGIN_KM = 0.2  # places are fetched a little beyond the radius; gate 1's check decides
@@ -280,6 +292,105 @@ def widened_box(places: list[dict], km: float) -> tuple[float, float, float, flo
     return min(lats) - dlat, min(lons) - dlon, max(lats) + dlat, max(lons) + dlon
 
 
+# ---- Overpass, politely -------------------------------------------------------------------------
+
+OVERPASS_TRIES = 4      # a query that keeps failing is not sent again and again to a shared server
+SLOT_ROUNDS = 10        # status checks before a query is sent anyway (its 429 path then waits)
+MAX_SLOT_WAIT = 600.0   # a status page asking for longer is capped
+QUERY_PAUSE = 2.0       # seconds between two queries, as gate 1 pauses
+
+
+def use_overpass(url: str) -> None:
+    """Send every uncached Overpass query of gate 1's checks to `url`, politely (see polite_overpass)."""
+    check_towns.OVERPASS_URL = url
+    check_towns.overpass = polite_overpass
+
+
+def status_url(interpreter: str) -> str:
+    """The instance's status page (.../api/interpreter -> .../api/status), or "" when the URL has no such shape."""
+    base, _, last = interpreter.rstrip("/").rpartition("/")
+    return f"{base}/status" if base and last == "interpreter" else ""
+
+
+def slot_wait(status: str) -> float | None:
+    """Seconds until a query slot is free, read from an Overpass status page: 0 when one is free now,
+    None when the page says neither (no rate limit, or an unknown format: just send the query)."""
+    if re.search(r"^\s*[1-9]\d* slots? available now", status, re.M):
+        return 0.0
+    waits = [float(s) for s in re.findall(r"Slot available after: \S+, in (-?\d+) seconds", status)]
+    return max(0.0, min(waits)) if waits else None
+
+
+def backoff(attempt: int) -> float:
+    """Seconds to wait after a failure that names no wait: 30, 60, 120 … s, at most MAX_SLOT_WAIT."""
+    return min(30.0 * 2 ** attempt, MAX_SLOT_WAIT)
+
+
+def wait_for_slot(opener=urllib.request.urlopen, sleep=time.sleep) -> None:
+    """Before a query, read the status page and wait until it shows a free slot (at most SLOT_ROUNDS reads)."""
+    url = status_url(check_towns.OVERPASS_URL)
+    if not url:
+        return
+    for _ in range(SLOT_ROUNDS):
+        request = urllib.request.Request(url, headers={"User-Agent": check_towns.USER_AGENT})
+        try:
+            with opener(request, timeout=30) as response:
+                status = response.read().decode("utf-8", "replace")
+        except (urllib.error.URLError, TimeoutError, OSError):
+            return  # no status page: the query's own retries handle a busy server
+        wait = slot_wait(status)
+        if not wait:
+            return
+        print(f"  Overpass: no free slot, waiting {wait + 1:.0f} s", file=sys.stderr, flush=True)
+        sleep(min(wait + 1.0, MAX_SLOT_WAIT))
+
+
+def polite_overpass(query: str, opener=urllib.request.urlopen, sleep=time.sleep) -> dict:
+    """Gate 1's cached Overpass call (same cache file and format), gentle with a busy public instance.
+
+    An uncached query waits for a free slot on the status page, then is POSTed with gate 1's generic
+    User-Agent. HTTP 429 waits as long as Retry-After asks (gate 1's retry_wait: at least 65 s, at most
+    30 min); 502-504, network errors and an error remark ("too busy", "timed out") wait 30, 60, 120 s.
+    At most OVERPASS_TRIES tries. The stored answer also names the instance that gave it.
+    """
+    path = check_towns.CACHE_DIR / (hashlib.sha256(query.encode("utf-8")).hexdigest()[:24] + ".json")
+    if path.exists():
+        return json.loads(path.read_text(encoding="utf-8"))["answer"]
+    body = urllib.parse.urlencode({"data": query}).encode("utf-8")
+    for attempt in range(OVERPASS_TRIES):
+        last = attempt == OVERPASS_TRIES - 1
+        wait_for_slot(opener, sleep)
+        request = urllib.request.Request(check_towns.OVERPASS_URL, data=body, method="POST",
+                                         headers={"User-Agent": check_towns.USER_AGENT})
+        try:
+            with opener(request, timeout=200) as response:
+                answer = json.loads(response.read().decode("utf-8"))
+            remark = str(answer.get("remark") or "")
+            if "error" not in remark.lower():
+                break
+            if last:
+                raise RuntimeError(f"Overpass: {remark}")
+            why, wait = f"remark {remark[:80]!r}", backoff(attempt)
+        except urllib.error.HTTPError as error:
+            if error.code not in (429, 502, 503, 504) or last:
+                raise
+            why = f"HTTP {error.code}"
+            wait = check_towns.retry_wait(error, attempt) if error.code == 429 else backoff(attempt)
+            error.close()  # free the connection before waiting
+        except (urllib.error.URLError, TimeoutError) as error:
+            if last:
+                raise
+            why, wait = f"{type(error).__name__}", backoff(attempt)
+        print(f"  Overpass: try {attempt + 1} failed ({why}), waiting {wait:.0f} s", file=sys.stderr, flush=True)
+        sleep(wait)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({"at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
+                                "endpoint": check_towns.OVERPASS_URL, "query": query, "answer": answer},
+                               ensure_ascii=False), encoding="utf-8")
+    sleep(QUERY_PAUSE)
+    return answer
+
+
 # ---- command line -------------------------------------------------------------------------------
 
 def print_report(item: dict, report: TrapReport) -> None:
@@ -310,8 +421,9 @@ def main(argv: list[str] | None = None, sources: Sources | None = None) -> int:
     parser.add_argument("--facts", type=Path,
                         help="the facts folder for Overpass and Wikidata answers (default: the snapshot's)")
     parser.add_argument("--overpass", default=check_towns.OVERPASS_URL,
-                        help="the Overpass API to ask for answers not yet stored (default: gate 1's, "
-                             "%(default)s; another public instance when that one is full)")
+                        help="the Overpass API interpreter to ask for answers not yet stored (default: "
+                             "gate 1's, %(default)s; another public instance from the OSM wiki's Overpass "
+                             "API page when that one is full)")
     args = parser.parse_args(argv)
 
     items, problems = check_file(args.file)
@@ -331,7 +443,7 @@ def main(argv: list[str] | None = None, sources: Sources | None = None) -> int:
         return 0
     if sources is None:
         point_gate1_at(args.facts or data_dir() / snapshot["facts"]["folder"])
-        check_towns.OVERPASS_URL = args.overpass
+        use_overpass(args.overpass)
         if not check_towns.GTFS_PATH.is_file():
             print(f"no timetable at {check_towns.GTFS_PATH}; set WAYMARK_DATA_DIR", file=sys.stderr)
             return 2

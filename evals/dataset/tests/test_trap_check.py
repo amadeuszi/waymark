@@ -11,6 +11,7 @@ import io
 import json
 import tempfile
 import unittest
+import urllib.error
 from pathlib import Path
 from unittest import mock
 
@@ -233,7 +234,8 @@ class CommandTest(unittest.TestCase):
 
     def test_real_runs_point_gate1_at_the_local_data_and_the_chosen_overpass(self):
         from evals.gate1 import check_towns
-        saved = {name: getattr(check_towns, name) for name in ("GTFS_PATH", "CHECK_DIR", "CACHE_DIR", "OVERPASS_URL")}
+        saved = {name: getattr(check_towns, name)
+                 for name in ("GTFS_PATH", "CHECK_DIR", "CACHE_DIR", "OVERPASS_URL", "overpass")}
         with tempfile.TemporaryDirectory() as folder, mock.patch.multiple(check_towns, **saved), \
                 mock.patch.dict("os.environ", {"WAYMARK_DATA_DIR": folder}):
             path = Path(folder) / "heldout.jsonl"
@@ -246,11 +248,130 @@ class CommandTest(unittest.TestCase):
             self.assertEqual(check_towns.GTFS_PATH, Path(folder) / "gtfs" / "polish_trains.zip")
             self.assertEqual(check_towns.CACHE_DIR, Path(folder) / "facts" / "overpass")
             self.assertEqual(check_towns.OVERPASS_URL, "https://example.org/api")
+            self.assertIs(check_towns.overpass, trap_check.polite_overpass, "gate 1's checks ask politely too")
         self.assertEqual(check_towns.OVERPASS_URL, saved["OVERPASS_URL"])
 
     def test_an_invalid_file_or_unknown_id_exits_2(self):
         self.assertEqual(self.run_main([trap_item(id="d01")], {})[0], 2)
         self.assertEqual(self.run_main([trap_item()], {}, "--ids", "h09")[0], 2)
+
+
+# ---- Overpass, politely -------------------------------------------------------------------------
+
+INTERPRETER = "https://overpass.example.org/api/interpreter"
+FREE = "Connected as: 1\nRate limit: 2\n2 slots available now.\nCurrently running queries:\n"
+BUSY = ("Connected as: 1\nRate limit: 2\nSlot available after: 2026-11-30T14:00:51Z, in 51 seconds.\n"
+        "Slot available after: 2026-11-30T14:00:23Z, in 23 seconds.\nCurrently running queries:\n")
+
+
+class FakeResponse(io.BytesIO):
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        self.close()
+
+
+class FakeOverpass:
+    """An Overpass instance: GET answers the status page, POST the next of `answers` (an exception is raised)."""
+
+    def __init__(self, answers: list, statuses: list[str] | None = None):
+        self.answers, self.statuses, self.log = list(answers), list(statuses or []), []
+
+    def __call__(self, request, timeout):
+        if request.get_method() == "GET":
+            self.log.append(("status", request.full_url))
+            return FakeResponse((self.statuses.pop(0) if self.statuses else FREE).encode())
+        self.log.append(("query", request.full_url, request.get_header("User-agent")))
+        answer = self.answers.pop(0)
+        if isinstance(answer, Exception):
+            raise answer
+        return FakeResponse(json.dumps(answer).encode())
+
+
+def http_error(code: int, retry_after: str | None = None) -> urllib.error.HTTPError:
+    headers = {"Retry-After": retry_after} if retry_after else {}
+    return urllib.error.HTTPError(INTERPRETER, code, "busy", headers, io.BytesIO(b""))
+
+
+class PoliteOverpassTest(unittest.TestCase):
+    QUERY = '[out:json];node["place"="town"](50,19,51,20);out body;'
+    ANSWER = {"elements": [{"type": "node", "id": 7}]}
+
+    def setUp(self):
+        from evals.gate1 import check_towns
+        self.check_towns = check_towns
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        patcher = mock.patch.multiple(check_towns, CACHE_DIR=Path(folder.name) / "overpass", OVERPASS_URL=INTERPRETER)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.slept: list[float] = []
+
+    def ask(self, server: FakeOverpass) -> dict:
+        with contextlib.redirect_stderr(io.StringIO()):
+            return trap_check.polite_overpass(self.QUERY, opener=server, sleep=self.slept.append)
+
+    def test_the_status_page_sits_next_to_the_interpreter(self):
+        self.assertEqual(trap_check.status_url(INTERPRETER), "https://overpass.example.org/api/status")
+        self.assertEqual(trap_check.status_url("https://maps.mail.ru/osm/tools/overpass/api/interpreter/"),
+                         "https://maps.mail.ru/osm/tools/overpass/api/status")
+        self.assertEqual(trap_check.status_url("https://example.org/api"), "")
+
+    def test_the_status_page_says_how_long_until_a_slot_is_free(self):
+        self.assertEqual(trap_check.slot_wait(FREE), 0.0)
+        self.assertEqual(trap_check.slot_wait(BUSY), 23.0, "the first slot to free up")
+        self.assertEqual(trap_check.slot_wait("Rate limit: 2\n0 slots available now.\n"), None)
+        self.assertEqual(trap_check.slot_wait("Rate limit: 0\n"), None, "no rate limit: just ask")
+        self.assertEqual(trap_check.slot_wait("Slot available after: 2026-11-30T14:00:00Z, in -2 seconds."), 0.0)
+
+    def test_a_query_waits_for_a_free_slot_and_is_stored_once(self):
+        server = FakeOverpass([self.ANSWER], statuses=[BUSY, FREE])
+        self.assertEqual(self.ask(server), self.ANSWER)
+        self.assertEqual([entry[0] for entry in server.log], ["status", "status", "query"])
+        self.assertEqual(server.log[-1][1:], (INTERPRETER, self.check_towns.USER_AGENT), "a generic User-Agent")
+        self.assertEqual(self.slept, [24.0, trap_check.QUERY_PAUSE])
+        stored = json.loads(next(self.check_towns.CACHE_DIR.iterdir()).read_text(encoding="utf-8"))
+        self.assertEqual((stored["endpoint"], stored["query"]), (INTERPRETER, self.QUERY))
+        again = FakeOverpass([])
+        self.assertEqual(self.ask(again), self.ANSWER)
+        self.assertEqual(again.log, [], "a stored answer sends nothing")
+
+    def test_gate1_reads_the_stored_answer_without_the_network(self):
+        original = self.check_towns.overpass
+        self.ask(FakeOverpass([self.ANSWER]))
+        with mock.patch("urllib.request.urlopen", side_effect=AssertionError("no network")):
+            self.assertEqual(original(self.QUERY), self.ANSWER)
+
+    def test_http_429_waits_as_long_as_retry_after_asks(self):
+        server = FakeOverpass([http_error(429, "120"), self.ANSWER])
+        self.assertEqual(self.ask(server), self.ANSWER)
+        self.assertEqual(self.slept, [120.0, trap_check.QUERY_PAUSE])
+
+    def test_a_busy_server_gets_growing_waits_then_the_error(self):
+        busy = {"elements": [], "remark": "runtime error: open64: 0 Success. The server is probably too busy."}
+        server = FakeOverpass([http_error(504), busy, urllib.error.URLError("reset"), busy])
+        with self.assertRaisesRegex(RuntimeError, "too busy"):
+            self.ask(server)
+        self.assertEqual(self.slept, [30.0, 60.0, 120.0], "no wait after the last try")
+        self.assertEqual(sum(entry[0] == "query" for entry in server.log), trap_check.OVERPASS_TRIES)
+        self.assertEqual(list(self.check_towns.CACHE_DIR.glob("*.json")), [], "a failure is not stored")
+
+    def test_a_bad_query_is_not_sent_again(self):
+        server = FakeOverpass([http_error(400)])
+        with self.assertRaises(urllib.error.HTTPError) as caught:
+            self.ask(server)
+        caught.exception.close()
+        self.assertEqual(self.slept, [])
+
+    def test_an_unreachable_status_page_does_not_block_the_query(self):
+        def opener(request, timeout):
+            if request.get_method() == "GET":
+                raise urllib.error.URLError("no status page")
+            return FakeResponse(json.dumps(self.ANSWER).encode())
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(trap_check.polite_overpass(self.QUERY, opener=opener, sleep=self.slept.append),
+                             self.ANSWER)
 
 
 if __name__ == "__main__":
