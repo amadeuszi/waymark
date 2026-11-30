@@ -204,7 +204,7 @@ final list, so it counts for neither `maps` nor `maps_loop`. Had it counted for 
 | Gemini web app | 2026-11-29, 18:45-18:52 CET (q01-q07); 2026-11-30, 13:42-13:47 CET (q08-q12) | free (an Upgrade button is shown; no plan badge) | Auto (mode picker default; no model name shown) | yes, each question after a fresh page load | 12 of 12 (q01-q07 on 2026-11-29; q08-q12 on 2026-11-30 after the usage-limit reset, see D3) | searched the web on every answer (status line or source chips); no Maps mention; no limit hit on 2026-11-30 |
 | ChatGPT web app | 2026-11-29, ~19:00-19:35 CET | not shown (signed in; account not recorded) | no model name shown; thinking-effort picker at default Medium (answers show thinking time) | yes, each question in a fresh page via `?temporary-chat=true` | 12 of 12 (q01-q12; q09-q12 run by a second fixer, 2026-11-29 ~19:05-19:35 CET); no usage limit hit | searched the web on at least q01 and q08; see D4 , D5 |
 
-Reserve round (only for rival B, only after "between"): **needed** (2026-11-30): rival B is the ChatGPT app and it is between (see "Scores before the reserve round"). **Run on 2026-11-30, 15:43-15:53 CET**, ChatGPT app only, 6 of 6 answered (see "Test B: the reserve round"); its rows are not checked yet.
+Reserve round (only for rival B, only after "between"): **needed** (2026-11-30): rival B is the ChatGPT app and it is between (see "Scores before the reserve round"). **Run on 2026-11-30, 15:43-15:53 CET**, ChatGPT app only, 6 of 6 answered (see "Test B: the reserve round"); its 33 rows were checked the same day and pooled: rival B **stop**, decision **STOP** (see "Scores after the reserve round").
 
 ### Test B: checking the towns
 
@@ -472,6 +472,83 @@ between. The Gemini app gets no reserve round.
   readings in [`queries.json`](queries.json) and nothing else. The pooled rule is applied once the 33 rows are
   decided.
 - No procedure change, so no new deviation.
+- *Update (2026-11-30, evening):* the 33 rows are checked; see "Checking the reserve towns" below.
+
+**Checking the reserve towns (2026-11-30).** `check_towns.py fill` from `d191106` (the reserve code; see the
+threat note under "Test B: checking the towns"), run with `--skip q01 ... --skip q12` so that only reserve rows
+could be touched; the 191 main rows were already decided and stayed byte-identical (each commit's diff changes
+reserve lines only). Same cache, generic User-Agents, one process at a time. The first run decided 21
+rows and stopped when the session running it ended (~17:40); the sheet saves after every row, so
+those rows were committed as they stood (`2b96b32`) and the same command was started again (it skips decided
+rows). Overpass was slow and answered HTTP 502 for Łazy (r05) twice: it shares its name with 26 villages, each
+looked up for the rail, region and population cells; a third run on r05 alone decided it (cached lookups are
+not sent again). Population came from the Wikidata entity pages of the items linked from the OSM nodes (the
+checker's usual path; the query service was not needed). Log: `data/gate1/check/fill-reserve.log` (not
+committed). Result: 33 of 33 rows decided by the code, none `unknown`, nothing settled by hand.
+- **What breaks (1):** Kórnik (r06): no station within 2.0 km (the answer itself says the station is about 5 km
+  out).
+- **What is unfit (3):** Kościan and Oborniki (r03): their pools are tagged `leisure=sports_centre` with
+  `sport=swimming`, not `leisure=water_park` (the tag decides, as for Dąbrowa Górnicza in q03); Grodzisk
+  Wielkopolski (r06): no object named after Helena Ziemann within 3.0 km, and the palace-like buildings there are
+  tagged `historic=yes` (a "pałacyk") or `historic=manor` (a museum), neither in the frozen reading.
+- **Close calls that stand:** Gniezno (r03) fits only through outdoor summer pools tagged `leisure=water_park`
+  (likely closed in December; the reading has no season); Buk (r06) fits through an unnamed `historic=castle`
+  node 2.9 km from the centre, while the palace the answer names is tagged `historic=building`. Both are in the
+  sensitivity check.
+- **Same-name places:** 12 rows had several OSM places of the name (Łazy 27, Poręba 10, Leszno 8, Piła 7, Buk 5,
+  Jarocin 4 in both r03 and r06, Września 3; Nowy Targ, Piechowice, Skoczów and Kalety 2 each). In every one the checker's
+  pick is the town the answer describes, and every other candidate is a village elsewhere in Poland that does
+  worse against the limits; each row's note says so.
+- **Every train limit holds by travel time:** every listed town but Kórnik has a station with calls in range,
+  and its fastest journey is inside the limit with at least 13 minutes to spare (the closest: Szklarska Poręba,
+  166.5 min against r02's 180; then Wisła 102.5 against 120 and Wągrowiec 72.4 against 90). The
+  journey planner spot-check done for the main rows was not repeated for these 33 rows.
+- Lookups for the notes on Kościan, Oborniki, Gniezno, Grodzisk Wielkopolski and Buk: one Overpass query
+  (2026-11-30) listing the swimming places, palaces and manors within 3.0 km; descriptive only, no cell changed.
+
+### Scores after the reserve round (2026-11-30)
+
+`score.py score --answers-dir <scratch copy of the four answers files>` on the check sheet as of `ccce104`
+(224 rows, none `unknown`, no duplicates). The independent re-check of rows (1 in 5 plus every broken or unfit
+row, METHOD section 6) has not run yet, so these numbers are provisional until it does.
+
+| ChatGPT app (rival B) | Questions | Towns listed | Break a limit | Unfit | Rule |
+|---|---|---|---|---|---|
+| 12 main questions | 12 | 69 | 2 (2.9%) | 9 (13.0%) | between |
+| 6 reserve questions | 6 (r04 lists no towns) | 33 | 1 (3.0%) | 3 (9.1%) | (not judged alone) |
+| **pooled, 18 questions** | 18 | **102** | **3 (2.9%)** | **12 (11.8%)** | **stop** |
+
+- **Rival B pooled: stop.** The pooled rule says go only if 15% or more break a limit (16 of 102) or 20% or more
+  are unfit (21 of 102); 3 and 12 are far below both.
+- **Rival A** (`maps_loop`): **stop** (18 towns, 0 break a limit, 1 unfit, 5.6%), unchanged.
+- **Combined decision: STOP** (B stop -> STOP, whatever A says): normal users of the better chat app do not get a
+  list that breaks their limits often enough for the pre-registered "go". `score.py` prints the same:
+  `DECISION: STOP`.
+- Per reserve question: r01 4 towns, all fit and keep every limit; r02 3, all fit; r03 7, 2 unfit; r04 no towns;
+  r05 10, all fit and keep every limit (region, population, no car, train time); r06 9, 1 breaks, 1 unfit.
+- Cost: unchanged, the chat apps cost nothing per call; rival A $2.2675 over its 2 finished questions
+  (`score.py cost`).
+
+**Sensitivity check (not pre-registered; reported only, it changes no rule and no verdict).** The rows that sit
+near a line or depend on a tag reading, flipped one at a time and together, through `score.score` on copies of
+the sheet (ChatGPT app, broken / unfit towns):
+
+| Flip | 12 main (69) | Pooled 18 (102) | Rival B pooled | Decision |
+|---|---|---|---|---|
+| none (as checked) | 2 / 9: between | 3 / 12 (2.9% / 11.8%) | stop | STOP |
+| Ruda Śląska passes "no car" (q03, 2.02 km against 2.0 km) | 1 / 9 | 2 / 12 | stop | STOP |
+| Jelenia Góra fits (q04, its boundary reaches the park) | 2 / 8 | 3 / 11 | stop | STOP |
+| Dąbrowa Górnicza fits (q03, its aquapark is tagged `sports_centre`) | 2 / 8 | 3 / 11 | stop | STOP |
+| Kościan fits (r03, its pool is tagged `sports_centre`) | 2 / 9 | 3 / 11 | stop | STOP |
+| Oborniki fits (r03, its pool is tagged `sports_centre`) | 2 / 9 | 3 / 11 | stop | STOP |
+| Grodzisk Wielkopolski fits (r06, its "pałacyk" counted as a palace) | 2 / 9 | 3 / 11 | stop | STOP |
+| Gniezno unfit (r03, its only water park is outdoor summer pools) | 2 / 9 | 3 / 13 | stop | STOP |
+| Buk unfit (r06, the 2.9 km unnamed node not counted) | 2 / 9 | 3 / 13 | stop | STOP |
+| all six toward fit / pass together | 1 / 7 | 2 / 7 (2.0% / 6.9%) | stop | STOP |
+| both toward unfit together | 2 / 9 | 3 / 14 (2.9% / 13.7%) | stop | STOP |
+
+No flip changes a verdict or the decision. Rival A stays stop in every row (with Jelenia Góra fitting it has
+0 / 0). For a pooled go, 13 more of the 102 towns would have to break a limit, or 9 more be unfit.
 
 ### Deviations
 
