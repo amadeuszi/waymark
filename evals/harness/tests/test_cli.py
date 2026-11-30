@@ -153,6 +153,23 @@ class AnswerAll(unittest.TestCase):
         self.assertEqual(code, 2)
         self.assertIn("answers to items not in the dataset: d04", err)
 
+    def test_items_from_outside_the_repo_are_found_with_data_root(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            outside = Path(tmp) / "items"
+            outside.mkdir()
+            (outside / "mine.jsonl").write_text(FIXTURE.read_text(encoding="utf-8"), encoding="utf-8")
+            results = str(Path(tmp) / "results")
+            code, _ = self.run_main(["run", "--system", "replay:gate1/maps", "--items", str(outside / "mine.jsonl"),
+                                     "--results-dir", results])
+            self.assertEqual(code, 0)
+            (run,) = [p.name for p in Path(results).iterdir()]
+            grade = ["grade", run, "--offline", "--facts", str(paths.REPLAY_DIR / "facts"), "--results-dir", results]
+            code, err = self.run_main(grade)
+            self.assertEqual(code, 2)
+            self.assertIn("--data-root <the folder holding mine.jsonl>", err)
+            code, _ = self.run_main(grade + ["--data-root", str(outside)])
+            self.assertEqual(code, 0)
+
     def test_unknown_system_exits_2(self):
         err = io.StringIO()
         with contextlib.redirect_stderr(err):

@@ -302,7 +302,10 @@ def run_items(record: dict, data_root: Path | None = None) -> dict[str, dict]:
     try:
         items = load_split(dataset["split"], path.parent) if dataset["version"] == "v1" else read_items(path)
     except (ValueError, FileNotFoundError) as error:
-        raise UsageError(f"cannot read the run's items: {error}") from None
+        hint = ("" if data_root or path.is_file() else
+                f"; a run whose items came from outside the repo (only the file name is stored) needs "
+                f"--data-root <the folder holding {path.name}>")
+        raise UsageError(f"cannot read the run's items: {error}{hint}") from None
     if path.is_file() and results.sha256_file(path) != dataset["sha256"]:
         print(f"warning: {path.name} changed since the run (sha256 differs)", file=sys.stderr)
     return {item["id"]: item for item in items}
