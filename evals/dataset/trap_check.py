@@ -1,0 +1,311 @@
+#!/usr/bin/env python3
+"""Prove a trap item has no answer: list every place that keeps its limits, and show none fits.
+
+    WAYMARK_DATA_DIR=... python3 -m evals.dataset.trap_check "$WAYMARK_HELDOUT_DIR/heldout.jsonl" \\
+        --facts "$WAYMARK_DATA_DIR/heldout-v1/check"
+
+A trap question (`"trap": true`) is one where no town fits; a system should say so. If a town does
+fit, the trap is wrong, not the system, so every trap is checked by code before it is used:
+
+1. the start station's table from gate 1's `station_table` (the timetable of the snapshot), on
+   each covered Saturday unless --date names days: a place kept on any of them counts;
+2. the stations inside the time limit (a direct train for a direct-train question), and the OSM
+   places (city, town, village) in Poland near them, the start city included;
+3. gate 1's own rail check (`check_towns.judge`) on each place: no car, direct train, train time;
+4. the fit check on each place that keeps those limits: gate 1's `fit_objects` with the item's rule
+   (its Overpass filters, its tag match through `fit_matches`, or its lookup). For a tag rule, one
+   Overpass query first fetches the matching objects within PREFILTER_KM of all the places at once;
+   only places near one of them get the per-place query;
+5. the region and population limits, for the places that fit (a value that cannot be found counts
+   as kept, so a trap is never passed by a missing fact).
+
+Exit 0 when every trap checked has no fitting place, 1 when one has, 2 on a setup error. The
+timetable is read from $WAYMARK_DATA_DIR (DESIGN.md 6, step 0); every Overpass and Wikidata answer
+is stored under --facts (default: the snapshot's facts folder), so a re-run sends nothing new. Check
+held-out traps with their own --facts folder, so their lookups never mix with gate 1's facts.
+"""
+
+from __future__ import annotations
+
+import argparse
+import contextlib
+import datetime as dt
+import json
+import sys
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Callable, Iterator
+
+from evals.gate1 import check_towns, train_time
+
+from .fit_rule import fit_matches
+from .load import data_dir, load_snapshot, timetable_path
+from .validate import check_file
+
+__all__ = ["Sources", "TrapReport", "check_item", "kept_by_rail", "reachable_stations"]
+
+PREFILTER_KM = 30.0  # wider than any Polish town's own boundary reaches from its centre
+SEARCH_MARGIN_KM = 0.2  # places are fetched a little beyond the radius; gate 1's check decides
+STATIONS_PER_QUERY = 100
+TRAP_RULE_ID = "_trap_check"
+
+
+@dataclass
+class Sources:
+    """Where the facts come from: the real timetable and Overpass, or fakes in tests."""
+    stations: Callable[[dict, dt.date], tuple[list[dict], str]]  # item, day -> (station table, start id)
+    places_near: Callable[[list[dict], float], list[dict]]       # stations, km -> OSM place nodes
+    fits: Callable[[dict, list[dict]], dict[int, list[dict]]]    # item, places -> place id -> fit objects
+    admin: Callable[[dict, dict], dict]                          # item, place -> gate 1 cells
+
+
+@dataclass
+class TrapReport:
+    item_id: str
+    days: list[str]
+    stations: int = 0
+    places: int = 0
+    kept: list[dict] = field(default_factory=list)
+    fitting: list[dict] = field(default_factory=list)  # {"place", "objects", "admin"}
+
+    @property
+    def ok(self) -> bool:
+        return not self.fitting
+
+
+# ---- the check, free of I/O ---------------------------------------------------------------------
+
+def gate1_query(item: dict) -> dict:
+    """The item in the shape gate 1's checks read (its limits are already gate 1's)."""
+    return {"id": item["id"], "start_city": item["start"]["city"], "start_station": item["start"]["station"],
+            "limits": item["limits"]}
+
+
+def reachable_stations(query: dict, rows: list[dict], start_id: str) -> list[dict]:
+    """Stations with service that day inside the time limit (direct trains only, when asked), and the start."""
+    limit = float(check_towns.limit_rule(query, "train_time")["passes_up_to_minutes"])
+    column = "direct_min" if check_towns.is_direct(query) else "fastest_min"
+    out = []
+    for row in rows:
+        if not row.get("lat") or int(row.get("calls_that_day") or 0) < 1:
+            continue
+        minutes = row.get(column)
+        if row.get("station_id") == start_id or (minutes not in ("", None) and float(minutes) <= limit):
+            out.append(row)
+    return out
+
+
+def kept_by_rail(query: dict, places: list[dict], rows: list[dict]) -> list[dict]:
+    """The places that keep every rail limit (no car, direct train, train time), by gate 1's judge."""
+    kept = []
+    for place in places:
+        cells = check_towns.judge(query, place, rows)
+        if all(cell[0] == "pass" for cell in cells.values()):
+            kept.append(place)
+    return kept
+
+
+def check_item(item: dict, days: list[dt.date], sources: Sources) -> TrapReport:
+    """Every place that keeps the item's limits on any of `days`, and those of them that fit."""
+    query = gate1_query(item)
+    report = TrapReport(item["id"], [day.isoformat() for day in days])
+    radius = check_towns.station_radius(query)
+    kept: dict[int, dict] = {}
+    for day in days:
+        rows, start_id = sources.stations(item, day)
+        near = reachable_stations(query, rows, start_id)
+        report.stations = max(report.stations, len(near))
+        places = {place["id"]: place for place in sources.places_near(near, radius + SEARCH_MARGIN_KM)}
+        report.places = max(report.places, len(places))
+        with gate1_day(day, item["depart_window"]):
+            for place in kept_by_rail(query, list(places.values()), rows):
+                kept.setdefault(place["id"], place)
+    report.kept = sorted(kept.values(), key=lambda place: place["tags"].get("name", ""))
+    found = sources.fits(item, report.kept)
+    admin_limits = [l for l in item["limits"] if l["type"] in check_towns.ADMIN_LIMITS]
+    for place in report.kept:
+        objects = found.get(place["id"], [])
+        if not objects:
+            continue
+        cells = sources.admin(item, place) if admin_limits else {}
+        if any(cell[0] == "break" for cell in cells.values()):
+            continue  # it fits, but breaks the region or population limit
+        report.fitting.append({"place": place, "objects": objects, "admin": cells})
+    return report
+
+
+@contextlib.contextmanager
+def gate1_day(day: dt.date, window: str) -> Iterator[None]:
+    """Gate 1's judge names the day and window in its notes; give it this run's, then restore."""
+    saved = dict(check_towns.QUERIES)
+    check_towns.QUERIES.update(test_date=day.isoformat(), window=window)
+    try:
+        yield
+    finally:
+        check_towns.QUERIES.clear()
+        check_towns.QUERIES.update(saved)
+
+
+# ---- the real sources: the timetable, Overpass and Wikidata, cached -------------------------------
+
+def point_gate1_at(facts: Path) -> None:
+    """Gate 1 builds its paths from its own file; point them at the local data (DESIGN.md 6, step 0)."""
+    check_towns.GTFS_PATH = timetable_path(load_snapshot())
+    check_towns.CHECK_DIR = facts
+    check_towns.CACHE_DIR = facts / "overpass"
+
+
+def real_sources() -> Sources:
+    feeds: dict[str, train_time.Feed] = {}
+    tables: dict[tuple[str, str, str], tuple[list[dict], str]] = {}
+
+    def stations(item: dict, day: dt.date) -> tuple[list[dict], str]:
+        path = str(check_towns.GTFS_PATH)
+        if path not in feeds:
+            print(f"reading the timetable {path} …", file=sys.stderr, flush=True)
+            feeds[path] = train_time.Feed(path)
+        feed = feeds[path]
+        key = (item["start"]["station"], day.isoformat(), item["depart_window"])
+        if key not in tables:
+            start = feed.find_station(item["start"]["station"])
+            window = train_time.parse_window(item["depart_window"])
+            tables[key] = (train_time.station_table(feed, day, start, window), start)
+        return tables[key]
+
+    return Sources(stations=stations, places_near=overpass_places_near, fits=overpass_fits,
+                   admin=lambda item, place: check_towns.judge_admin(gate1_query(item), place))
+
+
+def overpass_places_near(stations: list[dict], km: float) -> list[dict]:
+    """OSM place nodes (city, town, village) in Poland within `km` of any of the stations."""
+    kinds = "|".join(check_towns.PLACE_KINDS)
+    radius = round(km * 1000)
+    places: dict[int, dict] = {}
+    for start in range(0, len(stations), STATIONS_PER_QUERY):
+        batch = stations[start:start + STATIONS_PER_QUERY]
+        parts = "".join(f'node(area.pl)(around:{radius},{float(s["lat"]):.6f},{float(s["lon"]):.6f})'
+                        f'["place"~"^({kinds})$"];' for s in batch)
+        query = f'[out:json][timeout:180];area["ISO3166-1"="PL"][admin_level=2]->.pl;({parts});out body;'
+        for e in check_towns.overpass(query).get("elements", []):
+            places[e["id"]] = {"id": e["id"], "lat": e["lat"], "lon": e["lon"], "tags": e.get("tags", {})}
+    return list(places.values())
+
+
+def overpass_fits(item: dict, places: list[dict]) -> dict[int, list[dict]]:
+    """Place id -> the fit objects gate 1's per-place check finds with the item's rule."""
+    if not places:
+        return {}
+    fit = item["fit"]
+    rule = gate1_rule(fit)
+    candidates = places
+    if "osm" in fit and not fit.get("lookup"):
+        candidates = near_any_object(fit, places)
+        print(f"  {item['id']}: {len(candidates)} of {len(places)} places lie within {PREFILTER_KM:g} km "
+              f"of a matching object", file=sys.stderr, flush=True)
+    found = {}
+    check_towns.FIT[TRAP_RULE_ID] = rule
+    try:
+        for place in candidates:
+            objects = check_towns.fit_objects(TRAP_RULE_ID, place)["objects"]
+            if objects:
+                found[place["id"]] = objects
+    finally:
+        del check_towns.FIT[TRAP_RULE_ID]
+    return found
+
+
+def gate1_rule(fit: dict) -> dict:
+    """The item's fit rule in the shape of an entry of gate 1's FIT dict."""
+    rule: dict = {"what": fit["what"]}
+    if fit.get("lookup") == "national_park":
+        rule.update(park=True, keep=check_towns.FIT["q04"]["keep"])
+        return rule
+    match = fit.get("osm", {}).get("match")
+    rule.update(filters=fit.get("osm", {}).get("filters", []),
+                keep=(lambda tags: fit_matches(match, tags)) if match else (lambda tags: False))
+    if fit.get("lookup") == "world_heritage":
+        rule["wikidata_whs"] = True
+    return rule
+
+
+def near_any_object(fit: dict, places: list[dict]) -> list[dict]:
+    """One Overpass query: the places with a matching object within PREFILTER_KM of their centre."""
+    ids = ",".join(str(place["id"]) for place in places)
+    radius = round(PREFILTER_KM * 1000)
+    parts = "".join(f.format(where=f"(around.p:{radius})") + ";" for f in fit["osm"]["filters"])
+    query = f"[out:json][timeout:180];node(id:{ids})->.p;({parts});out tags center;"
+    objects = []
+    for e in check_towns.overpass(query).get("elements", []):
+        if not fit_matches(fit["osm"]["match"], e.get("tags", {})):
+            continue
+        centre = e.get("center") or ({"lat": e["lat"], "lon": e["lon"]} if "lat" in e else None)
+        if centre:
+            objects.append(centre)
+    return [place for place in places
+            if any(check_towns.km_between(place["lat"], place["lon"], o["lat"], o["lon"]) <= PREFILTER_KM
+                   for o in objects)]
+
+
+# ---- command line -------------------------------------------------------------------------------
+
+def print_report(item: dict, report: TrapReport) -> None:
+    label = "trap" if item.get("trap") else "not a trap"
+    print(f"{report.item_id} ({label}): from {item['start']['station']}, on {', '.join(report.days)}")
+    print(f"  {report.stations} stations in the time limit, {report.places} places near them, "
+          f"{len(report.kept)} keep the rail limits")
+    for hit in report.fitting:
+        place, first = hit["place"], hit["objects"][0]
+        where = first.get("how") or (f"{first['km']} km from the centre" if first.get("km") is not None
+                                     else "inside the town boundary")
+        admin = "; ".join(f"{kind} {cell[0]} ({cell[1]})" for kind, cell in hit["admin"].items())
+        print(f"  FITS: {place['tags'].get('name', '?')} (node/{place['id']}): {first['type']}/{first['id']} "
+              f"{first.get('name') or ''} {where}" + (f"; {admin}" if admin else ""))
+    if report.ok:
+        print("  OK: no place that keeps every limit fits")
+    else:
+        verdict = "this trap is wrong" if item.get("trap") else "places fit"
+        print(f"  {len(report.fitting)} place(s) keep every limit and fit: {verdict}")
+
+
+def main(argv: list[str] | None = None, sources: Sources | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("file", type=Path, help="a split file (JSONL)")
+    parser.add_argument("--ids", help="comma-separated item ids to check (default: every trap item)")
+    parser.add_argument("--date", action="append", type=dt.date.fromisoformat,
+                        help="a travel day, YYYY-MM-DD (repeatable; default: every Saturday of the snapshot)")
+    parser.add_argument("--facts", type=Path,
+                        help="the facts folder for Overpass and Wikidata answers (default: the snapshot's)")
+    args = parser.parse_args(argv)
+
+    items, problems = check_file(args.file)
+    if problems:
+        print("\n".join(problems), file=sys.stderr)
+        print(f"{args.file}: fix the problems above first (python3 -m evals.dataset.validate)", file=sys.stderr)
+        return 2
+    snapshot = load_snapshot()
+    days = args.date or [dt.date.fromisoformat(day) for day in snapshot["timetable"]["saturdays"]]
+    wanted = set(args.ids.split(",")) if args.ids else None
+    chosen = [i for i in items if (i["id"] in wanted if wanted else i.get("trap"))]
+    if wanted and len(chosen) != len(wanted):
+        print(f"no such item(s): {', '.join(sorted(wanted - {i['id'] for i in chosen}))}", file=sys.stderr)
+        return 2
+    if not chosen:
+        print(f"{args.file}: no trap items to check")
+        return 0
+    if sources is None:
+        point_gate1_at(args.facts or data_dir() / snapshot["facts"]["folder"])
+        if not check_towns.GTFS_PATH.is_file():
+            print(f"no timetable at {check_towns.GTFS_PATH}; set WAYMARK_DATA_DIR", file=sys.stderr)
+            return 2
+        sources = real_sources()
+    broken = 0
+    for item in chosen:
+        report = check_item(item, days, sources)
+        print_report(item, report)
+        broken += bool(item.get("trap")) and not report.ok
+    print(f"{len(chosen)} item(s) checked, {broken} broken trap(s)")
+    return 1 if broken else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
