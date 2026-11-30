@@ -8,7 +8,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from evals.harness import cli, report
+from evals.harness import cli, report, stats
 from evals.harness.results import ANSWERS, GRADES, RUN, SUMMARY, ResultsError, RunFolder, result_problems
 
 RUN_ID = "20261201T0000Z-fake-0000000"
@@ -183,6 +183,80 @@ class Summary(unittest.TestCase):
     def test_the_same_grades_give_the_same_summary(self):
         answers, grades = [answer("d01", towns=2), answer("d02")], [town("d01"), town("d01", broken=True), town("d02")]
         self.assertEqual(report.summarize(RECORD, answers, grades), report.summarize(RECORD, answers, grades))
+
+
+def broken_per_question(broken: list[int], towns: int | list[int] = 8, **answer_fields) -> dict:
+    """A summary of one answer per question, `broken[i]` of its towns breaking a limit."""
+    sizes = towns if isinstance(towns, list) else [towns] * len(broken)
+    items = [f"d{n:02d}" for n in range(1, len(broken) + 1)]
+    answers = [answer(q, towns=size, **answer_fields) for q, size in zip(items, sizes)]
+    grades = [answer_grade(q) for q in items]
+    grades += [town(q, broken=i < count) for q, count, size in zip(items, broken, sizes) for i in range(size)]
+    return report.summarize(RECORD, answers, grades, resamples=500)
+
+
+def rounded(interval) -> tuple[float, float]:
+    return tuple(round(value, report.DIGITS) for value in interval)
+
+
+class NoZeroWidthInterval(unittest.TestCase):
+    """DESIGN.md 2.3: "0 of 15 does not prove 0%". When every question gives the same value, every
+    resample does too, so a share takes Wilson over its q questions and a mean says no variation."""
+
+    def test_no_event(self):
+        m = broken_per_question([0, 0])["metrics"]["limits_broken"]
+        self.assertEqual((m["value"], m["numerator"], m["denominator"], m["n_questions"], m["method"]),
+                         (0.0, 0, 16, 2, "wilson_questions"))
+        self.assertEqual((m["low"], m["high"]), rounded(stats.wilson(0, 2)))  # 0 of 2 questions
+        self.assertAlmostEqual(100 * m["high"], 65.8, delta=0.1)
+
+    def test_all_events(self):
+        m = broken_per_question([8, 8, 8])["metrics"]["limits_broken"]
+        self.assertEqual((m["value"], m["method"]), (1.0, "wilson_questions"))
+        self.assertEqual((m["low"], m["high"]), rounded(stats.wilson(3, 3)))
+        self.assertLess(m["low"], 0.5)
+
+    def test_one_question(self):
+        m = broken_per_question([3])["metrics"]["limits_broken"]  # 3 of 8 towns
+        self.assertEqual((m["value"], m["n_questions"], m["method"]), (0.375, 1, "wilson_questions"))
+        self.assertEqual((m["low"], m["high"]), rounded(stats.wilson_share(0.375, 1)))
+
+    def test_every_resample_identical_with_a_share_in_between(self):
+        m = broken_per_question([1, 2], towns=[2, 4])["metrics"]["limits_broken"]  # 1 of 2 and 2 of 4
+        self.assertEqual((m["value"], m["method"]), (0.5, "wilson_questions"))
+        self.assertEqual((m["low"], m["high"]), rounded(stats.wilson_share(0.5, 2)))
+
+    def test_a_mean_with_no_variation_has_no_interval(self):
+        m = broken_per_question([0, 0], cost=0.25)["metrics"]
+        for name, value in [("fitting_towns", 8.0), ("cost_per_answer", 0.25), ("rounds_per_answer", 1.0),
+                            ("tool_calls_per_answer", 0.0)]:
+            with self.subTest(name):
+                self.assertEqual((m[name]["value"], m[name]["low"], m[name]["high"], m[name]["method"]),
+                                 (value, None, None, "no_variation"))
+
+    def test_the_normal_case_is_unchanged(self):
+        broken = [0, 0, 1, 0, 3, 0, 1, 5, 0, 2, 0, 0, 4, 1, 7]  # DESIGN.md 2.3's worked example
+        m = broken_per_question(broken)["metrics"]["limits_broken"]
+        self.assertEqual(m["method"], "cluster_bootstrap")
+        self.assertEqual((m["low"], m["high"]),
+                         rounded(stats.cluster_bootstrap([(c, 8) for c in broken], resamples=500, seed=1)))
+        self.assertEqual(broken_per_question([1, 0, 2], cost=0.25)["metrics"]["fitting_towns"]["method"],
+                         "cluster_bootstrap")
+
+    def test_the_table_marks_wilson_and_no_variation_and_says_why(self):
+        summary = broken_per_question([0, 0], cost=0.25)
+        self.assertEqual(result_problems("summary", summary), [])
+        row = report.table_row(summary)
+        self.assertEqual(row[3], "0.0% [0.0–65.8]† (0/16 towns, 2 q)")
+        self.assertEqual(row[5], "8.0 [no variation] (2 q)")
+        self.assertEqual(row[6], "100.0% [34.2–100.0] (2/2 q)")  # one value per question: Wilson, no mark
+        self.assertEqual(row[9], "$0.250 [no variation] (2 q)")
+        table = report.results_table([summary])
+        self.assertNotIn("–0.0]", table.replace("[0.0–65.8]", ""))
+        self.assertIn("**† and [no variation]:** every question gave the same value (none or all of its towns "
+                      "broken, or one question), so resampling cannot vary it: a share's interval is then Wilson "
+                      "with the q questions as the tries, and a mean says [no variation] instead of an interval.",
+                      table)
 
 
 class Command(unittest.TestCase):

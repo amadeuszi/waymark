@@ -24,8 +24,8 @@
   "limits_broken": {
    "value": 0.0,
    "low": 0.0,
-   "high": 0.0,
-   "method": "cluster_bootstrap",
+   "high": 0.65762,
+   "method": "wilson_questions",
    "numerator": 0,
    "denominator": 18,
    "n_questions": 2,
@@ -123,9 +123,9 @@
   },
   "rounds_per_answer": {
    "value": 1.0,
-   "low": 1.0,
-   "high": 1.0,
-   "method": "cluster_bootstrap",
+   "low": null,
+   "high": null,
+   "method": "no_variation",
    "numerator": 2.0,
    "denominator": 2,
    "n_questions": 2,

@@ -177,7 +177,7 @@
         "value": {"type": ["number", "null"]},
         "low": {"type": ["number", "null"]},
         "high": {"type": ["number", "null"]},
-        "method": {"enum": ["cluster_bootstrap", "wilson", "bootstrap", "none"]},
+        "method": {"enum": ["cluster_bootstrap", "wilson", "wilson_questions", "no_variation", "bootstrap", "none"]},
         "numerator": {"type": ["number", "null"]},
         "denominator": {"type": "integer", "minimum": 0},
         "n_questions": {"type": "integer", "minimum": 0},

@@ -133,6 +133,11 @@ How to read them:
 - **The interval is the honest number.** With a handful of questions, "0.0% [0.0–12.5]" means
   "somewhere between none and one in eight". Two systems differ only when the paired interval of
   the difference excludes 0 and the gap beats an A/A run (DESIGN.md 2.3).
+- **No interval is ever zero-width.** When every question gives the same value (none or all of
+  its towns broken, or one question), resampling cannot vary it, so a share's interval is Wilson
+  with the q questions as the tries, marked † (`wilson_questions`): 0 of 18 towns over 2 q reads
+  "0.0% [0.0–65.8]†", since the towns of one question may break together and q questions are
+  then worth q tries. A mean says "[no variation]" (`no_variation`) instead of an interval.
 - **Which towns count.** A town counts when it is listed (a place listed twice counts once), graded
   and fully decided. The rest is in `towns` of `summary.json` and in the table's last column:
   `unknown` (a cell code cannot decide, such as a place with no region boundary in OpenStreetMap)

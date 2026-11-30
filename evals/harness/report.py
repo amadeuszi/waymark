@@ -27,8 +27,12 @@ holds what they count) and every answer has its answer row and one row per liste
 grades.jsonl. Anything less is refused, so a stopped run or grade never reads as a smaller result.
 
 Intervals (DESIGN.md 2.3): pooled shares and means resample whole questions (the cluster
-bootstrap, 10,000 resamples, the run's seed); one value per question uses Wilson. The summary
-holds no clock time, so the same grades always give the same file (the replay check in CI).
+bootstrap, 10,000 resamples, the run's seed); one value per question uses Wilson. When every
+question gives the same value (no town broken, every town broken, one question), resampling
+cannot vary it and its zero-width interval would read as certainty: a share then takes Wilson
+over its q questions (`wilson_questions`), and a mean is marked `no_variation`, with no interval.
+The summary holds no clock time, so the same grades always give the same file (the replay check
+in CI).
 """
 
 from __future__ import annotations
@@ -46,6 +50,7 @@ LIMITS = tuple(cell for cell in CELLS if cell != "fit")
 MAX_FITTING = 10  # 1.3: at most 10 towns count per question
 DIGITS = 6
 PASS, FAIL, UNDECIDED = "pass", "fail", "undecided"
+BOOTSTRAP, WILSON_QUESTIONS, NO_VARIATION = "cluster_bootstrap", "wilson_questions", "no_variation"
 
 
 def _round(value: float | None) -> float | None:
@@ -60,14 +65,26 @@ def metric(value, interval, method: str, numerator, denominator: int, n_question
             "numerator": _round(numerator), "denominator": denominator, "n_questions": n_questions, "unit": unit}
 
 
-def pooled(clusters: dict[str, tuple[float, float]], unit: str, seed: int, resamples: int) -> dict:
-    """A pooled share or mean over questions, with the cluster bootstrap."""
+def pooled(clusters: dict[str, tuple[float, float]], unit: str, seed: int, resamples: int,
+           share: bool = True) -> dict:
+    """A pooled share (`share`) or mean over questions, with the cluster bootstrap.
+
+    When every question gives the same value, every resample does too, and the bootstrap's
+    zero-width interval would read as certainty (0 of 18 towns as [0.0–0.0]). A share then takes
+    Wilson with its q questions as the tries, the worst case for towns that break together (0 of 18
+    towns over 2 q is [0.0–65.8]); a mean gets no interval and the method `no_variation`.
+    """
     values = list(clusters.values())
     numerator, denominator = sum(c[0] for c in values), sum(c[1] for c in values)
     n = sum(1 for c in values if c[1])
     value = stats.ratio(values)
-    interval = stats.cluster_bootstrap(values, resamples=resamples, seed=seed) if value is not None else None
-    return metric(value, interval, "cluster_bootstrap", numerator, int(denominator), n, unit)
+    if value is None:
+        interval, method = None, "none"
+    elif stats.no_variation(values):
+        interval, method = (stats.wilson_share(value, n), WILSON_QUESTIONS) if share else (None, NO_VARIATION)
+    else:
+        interval, method = stats.cluster_bootstrap(values, resamples=resamples, seed=seed), BOOTSTRAP
+    return metric(value, interval, method, numerator, int(denominator), n, unit)
 
 
 def per_question(outcomes: dict[str, list[str]]) -> dict:
@@ -157,17 +174,17 @@ def summarize(record: dict, answers: list[dict], grades: list[dict], resamples: 
     metrics = {
         "limits_broken": pooled(broken, "town", seed, resamples),
         "unfit": pooled(unfit, "town", seed, resamples),
-        "fitting_towns": pooled(fitting, "question", seed, resamples),
+        "fitting_towns": pooled(fitting, "question", seed, resamples, share=False),
         "pass_k": per_question(keeps),
         "nothing_fits_said": per_question(says),
         "citations_valid": pooled(citations, "claim", seed, resamples),
-        "cost_per_answer": pooled(cost, "usd", seed, resamples),
-        "cost_per_answer_keeping_limits": pooled(good_cost, "usd", seed, resamples),
+        "cost_per_answer": pooled(cost, "usd", seed, resamples, share=False),
+        "cost_per_answer_keeping_limits": pooled(good_cost, "usd", seed, resamples, share=False),
         "seconds_median": metric(stats.median(seconds), None, "none", None, len(seconds), seconds_n, "seconds"),
         "seconds_slowest_5": metric(stats.slowest_share(seconds), None, "none", None, len(seconds), seconds_n,
                                     "seconds"),
-        "rounds_per_answer": pooled(rounds, "calls", seed, resamples),
-        "tool_calls_per_answer": pooled(tools, "calls", seed, resamples),
+        "rounds_per_answer": pooled(rounds, "calls", seed, resamples, share=False),
+        "tool_calls_per_answer": pooled(tools, "calls", seed, resamples, share=False),
     }
     town_rows = [row for row in grades if row["kind"] == "town"]
     totals = record.get("totals") or {}
@@ -293,11 +310,16 @@ def check_expected(summaries: list[dict], expected: dict) -> list[str]:
 
 # ---- the results table ------------------------------------------------------------------
 
+WILSON_MARK = "†"  # an interval of Wilson over q, where the bootstrap had nothing to vary
+
+
 def _share(m: dict, of: str) -> str:
-    """'4.3% [0.0–12.1] (3/70 towns, 11 q)': the share, its interval, its counts and q."""
+    """'4.3% [0.0–12.1] (3/70 towns, 11 q)': the share, its interval, its counts and q
+    ('0.0% [0.0–65.8]† ...' when the interval is Wilson over the q questions)."""
     if m["value"] is None:
         return f"n/a (0 {of})"
     interval = f" [{100 * m['low']:.1f}–{100 * m['high']:.1f}]" if m["low"] is not None else ""
+    interval += WILSON_MARK if m["method"] == WILSON_QUESTIONS else ""
     counts = f"{m['numerator']:g}/{m['denominator']} {of}"
     if m["unit"] != "question":  # per question, the denominator already is q
         counts += f", {m['n_questions']} q"
@@ -305,15 +327,20 @@ def _share(m: dict, of: str) -> str:
 
 
 def _mean(m: dict, unit: str = "", digits: int = 1) -> str:
+    """'5.7 [0.0–10.0] (3 q)', or '1.0 [no variation] (12 q)' when every question gave the same."""
     if m["value"] is None:
         return "n/a"
     interval = f" [{m['low']:.{digits}f}–{m['high']:.{digits}f}]" if m["low"] is not None else ""
+    interval = " [no variation]" if m["method"] == NO_VARIATION else interval
     return f"{unit}{m['value']:.{digits}f}{interval} ({m['n_questions']} q)"
 
 
 Q_LINE = ("**q = the questions behind that share.** Town shares count the questions with a town decided; "
           "fitting towns and pass^k leave out a question with a town not yet decided. "
           "Compare systems only on the questions they share.")
+NO_VARIATION_LINE = (f"**{WILSON_MARK} and [no variation]:** every question gave the same value (none or all of its "
+                     "towns broken, or one question), so resampling cannot vary it: a share's interval is then Wilson "
+                     "with the q questions as the tries, and a mean says [no variation] instead of an interval.")
 COLUMNS = ("Run", "System", "Answered", "Limits broken", "Unfit", "Fitting towns / q", "Pass^k",
            "Nothing fits said", "Citations valid", "Cost / answer", "Median time", "Towns not decided")
 
@@ -338,7 +365,7 @@ def results_table(summaries: list[dict]) -> str:
              "is graded only on the questions it answered. Answered names the errors (a crash, a timeout, the",
              "budget) and no-answers among them: each fails pass^k and finds zero fitting towns. Definitions: "
              "[DESIGN.md 1.3](../../docs/eval/DESIGN.md#13-what-good-means-the-metrics).", "",
-             Q_LINE, "",
+             Q_LINE, "", NO_VARIATION_LINE, "",
              "| " + " | ".join(COLUMNS) + " |", "|" + "---|" * len(COLUMNS)]
     for summary in sorted(summaries, key=lambda s: s["run_id"], reverse=True):
         lines.append("| " + " | ".join(table_row(summary)) + " |")

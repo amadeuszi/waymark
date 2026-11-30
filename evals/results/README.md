@@ -7,9 +7,11 @@ budget) and no-answers among them: each fails pass^k and finds zero fitting town
 
 **q = the questions behind that share.** Town shares count the questions with a town decided; fitting towns and pass^k leave out a question with a town not yet decided. Compare systems only on the questions they share.
 
+**† and [no variation]:** every question gave the same value (none or all of its towns broken, or one question), so resampling cannot vary it: a share's interval is then Wilson with the q questions as the tries, and a mean says [no variation] instead of an interval.
+
 | Run | System | Answered | Limits broken | Unfit | Fitting towns / q | Pass^k | Nothing fits said | Citations valid | Cost / answer | Median time | Towns not decided |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| `20261130T1427Z-replay-gate1-maps_loop-290624f` | `replay:gate1/maps_loop` | 3 of 18, 1 error (dev, k=1) | 0.0% [0.0–0.0] (0/18 towns, 2 q) | 5.6% [0.0–12.5] (1/18 towns, 2 q) | 5.7 [0.0–10.0] (3 q) | 66.7% [20.8–93.9] (2/3 q) | n/a (0 traps) | n/a (0 claims) | $0.852 [0.290–1.143] (3 q) | 597.7 s | 0 unknown, 0 not graded |
-| `20261130T1427Z-replay-gate1-maps-290624f` | `replay:gate1/maps` | 2 of 18 (dev, k=1) | 0.0% [0.0–0.0] (0/18 towns, 2 q) | 5.6% [0.0–12.5] (1/18 towns, 2 q) | 8.5 [7.0–10.0] (2 q) | 100.0% [34.2–100.0] (2/2 q) | n/a (0 traps) | n/a (0 claims) | $0.266 [0.261–0.270] (2 q) | 180.2 s | 0 unknown, 0 not graded |
+| `20261130T1427Z-replay-gate1-maps_loop-290624f` | `replay:gate1/maps_loop` | 3 of 18, 1 error (dev, k=1) | 0.0% [0.0–65.8]† (0/18 towns, 2 q) | 5.6% [0.0–12.5] (1/18 towns, 2 q) | 5.7 [0.0–10.0] (3 q) | 66.7% [20.8–93.9] (2/3 q) | n/a (0 traps) | n/a (0 claims) | $0.852 [0.290–1.143] (3 q) | 597.7 s | 0 unknown, 0 not graded |
+| `20261130T1427Z-replay-gate1-maps-290624f` | `replay:gate1/maps` | 2 of 18 (dev, k=1) | 0.0% [0.0–65.8]† (0/18 towns, 2 q) | 5.6% [0.0–12.5] (1/18 towns, 2 q) | 8.5 [7.0–10.0] (2 q) | 100.0% [34.2–100.0] (2/2 q) | n/a (0 traps) | n/a (0 claims) | $0.266 [0.261–0.270] (2 q) | 180.2 s | 0 unknown, 0 not graded |
 | `20261130T1427Z-replay-gate1-app_gemini-290624f` | `replay:gate1/app_gemini` | 12 of 18 (dev, k=1) | 4.1% [0.0–11.3] (3/73 towns, 11 q) | 17.8% [6.0–29.5] (13/73 towns, 11 q) | 5.6 [3.0–8.0] (5 q) | 66.7% [30.0–90.3] (4/6 q) | n/a (0 traps) | n/a (0 claims) | n/a | n/a | 1 unknown, 12 not graded |
 | `20261130T1427Z-replay-gate1-app_chatgpt-290624f` | `replay:gate1/app_chatgpt` | 12 of 18 (dev, k=1) | 3.1% [0.0–8.0] (2/65 towns, 11 q) | 13.8% [0.0–28.8] (9/65 towns, 11 q) | 4.9 [3.6–6.4] (11 q) | 81.8% [52.3–94.9] (9/11 q) | n/a (0 traps) | n/a (0 claims) | n/a | n/a | 0 unknown, 4 not graded |
