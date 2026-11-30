@@ -181,6 +181,22 @@ The loop changed 3 of 18 towns and no share. A stop holds unless 3 towns broke a
 or 3 more were unfit (4 of 18 = 22.2% after a between); one or two flips give a between that the pooled rule
 settles as stop. Numbers from `score.py score` on a scratch sheet holding only the 36 test-A rows.
 
+**Threat to validity: Jelenia Góra (q04), a reading, not a rule change (2026-11-30).** The one unfit test-A
+town (also unfit for the ChatGPT app) fails the frozen q04 reading, "a national park that contains the centre or
+lies within 5.0 km of it": the nearest point of the Karkonosze National Park boundary (OSM relation 1329832,
+2,497 boundary nodes) is **8.35 km** from the city's centre node (node/246693057). Yet the city reaches the park:
+628 of those boundary nodes lie inside the OSM areas named Jelenia Góra (admin levels 6-8), and the `maps` answer
+cited "Jelenia Góra Sobieszów", a district of the city. A town-boundary reading
+would make it fit. The frozen reading stands; the flip would not change rival A's verdict (0 unfit of 18, still
+stop). Overpass queries of 2026-11-30 (cached under `data/gate1/check/overpass/`).
+
+**The unfinished q07 conversation (descriptive only, D1).** Its round-1 list (Środa Wielkopolska, Gniezno,
+Pleszew) was checked with the same code in `check-sheet-unfinished.csv` (`check_towns.py fill --sheet …`,
+2026-11-30): Środa Wielkopolska and Gniezno keep every limit and fit; Pleszew breaks "no car" and the train limit
+(its station, in Kowalew, is 3.73 km out), as in both apps' rows. Not scored: an unfinished conversation has no
+final list, so it counts for neither `maps` nor `maps_loop`. Had it counted for `maps`, the shares would be 1 of
+21 broken (4.8%) and 1 of 21 unfit (4.8%), still stop.
+
 ### Test B: chat apps
 
 | App | Date | Plan | Model name shown | Temporary chat | Questions answered | Notes |
@@ -265,7 +281,7 @@ direct. The search was limited to 6 km round each town, so it cannot miss an ite
 boundary test was not needed, because every town has an item within 3.0 km. Log: `data/gate1/check/fill-q02.log`.
 
 **The fill (2026-11-30, Gemini rows).** `check_towns.py fill --skip q02` from `82cc9c8` (no code change since the
-ChatGPT fill), same cache, 13:53-15:45 CET. Overpass was often "at capacity" (HTTP 502), so four lookups
+ChatGPT fill), same cache, 13:53-15:30 CET. Overpass was often "at capacity" (HTTP 502), so four lookups
 failed after their retries (Bielsko-Biała q03, Chojnów and Strzegom q05, Dobiegniew q08) and the same command was
 run again for them. Logs: `data/gate1/check/fill-gemini-*.log` (not committed). Two rows were settled by hand,
 each with its source in the row:
