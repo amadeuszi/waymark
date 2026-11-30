@@ -204,7 +204,7 @@ final list, so it counts for neither `maps` nor `maps_loop`. Had it counted for 
 | Gemini web app | 2026-11-29, 18:45-18:52 CET (q01-q07); 2026-11-30, 13:42-13:47 CET (q08-q12) | free (an Upgrade button is shown; no plan badge) | Auto (mode picker default; no model name shown) | yes, each question after a fresh page load | 12 of 12 (q01-q07 on 2026-11-29; q08-q12 on 2026-11-30 after the usage-limit reset, see D3) | searched the web on every answer (status line or source chips); no Maps mention; no limit hit on 2026-11-30 |
 | ChatGPT web app | 2026-11-29, ~19:00-19:35 CET | not shown (signed in; account not recorded) | no model name shown; thinking-effort picker at default Medium (answers show thinking time) | yes, each question in a fresh page via `?temporary-chat=true` | 12 of 12 (q01-q12; q09-q12 run by a second fixer, 2026-11-29 ~19:05-19:35 CET); no usage limit hit | searched the web on at least q01 and q08; see D4 , D5 |
 
-Reserve round (only for rival B, only after "between"): *not yet known*.
+Reserve round (only for rival B, only after "between"): **needed** (2026-11-30): rival B is the ChatGPT app and it is between (see "Scores before the reserve round"); not yet run.
 
 ### Test B: checking the towns
 
@@ -381,6 +381,58 @@ station), so it breaks "no car" whatever the train takes.
   spare, because every time limit passes up to 10 minutes over.
   Szaflary (q03) passes with 25 minutes to spare (155 of 180).
 
+### Scores before the reserve round (2026-11-30)
+
+`score.py score --answers-dir <scratch copy of the four answers files>` on the check sheet as of `55ed469`
+(191 rows, none `unknown`, no duplicates). The independent re-check of rows (1 in 5 plus every broken or unfit
+row, METHOD section 6) has not run yet, so these numbers are provisional until it does.
+
+| System | Questions answered | Towns listed | Break a limit | Unfit | Rule on its questions |
+|---|---|---|---|---|---|
+| `maps` | 2 of 5 | 18 | 0 (0.0%) | 1 (5.6%) | stop |
+| `maps_loop` | 2 of 5 | 18 | 0 (0.0%) | 1 (5.6%) | stop |
+| `app_gemini` | 12 of 12 | 86 | 4 (4.7%) | 14 (16.3%) | between |
+| `app_chatgpt` | 12 of 12 | 69 | 2 (2.9%) | 9 (13.0%) | between |
+
+- **Rival A** (`maps_loop`): **stop** (0% break a limit, 5.6% unfit), final.
+- **Rival B** is the **ChatGPT app**: the lower broken share on the 12 main questions (2.9% against 4.7%). It is
+  **between**: 2.9% is under 5%, but 13.0% unfit is over 10%. The pre-registered next step is the 6 reserve
+  questions in the ChatGPT app only, then the pooled rule on all 18 (go if 15% or more break a limit or 20% or
+  more are unfit, else stop). The Gemini app is between too, but it is not rival B, so it gets no reserve round.
+- **Combined decision: pending** until that round. With A at stop it can only end **STOP** (B pooled stop) or
+  **THIN** (B pooled go); GO is no longer possible. For scale only (not a prediction): with about 6 towns per
+  question the round adds about 35 towns, and a pooled go would need about 12 of them unfit (34%) or about 14 of
+  them breaking a limit (40%).
+- **What breaks.** ChatGPT: Ruda Śląska (q03, "no car" by 20 m) and Pleszew (q07, station 3.73 km out).
+  Gemini: the same two, plus Lubań (q05, 20,096 residents against "under 20,000") and Kalisz (q07, station
+  2.53 km from the centre). Every broken town breaks "no car" or a population limit; no town breaks a train limit
+  by its travel time (each train-time break is a town with no station in range), and no listed place is made up
+  or outside Poland.
+- **What is unfit.** ChatGPT (9): q03 Dąbrowa Górnicza, Trzebinia, Nowy Targ, Oświęcim (no water-park or bath
+  tag); q04 Jelenia Góra; q06 Środa Śląska, Oleśnica, Legnica, Świdnica (no observation tower). Gemini (14): q01
+  Chrzanów, Olkusz; q03 Wieliczka, Dąbrowa Górnicza, Kielce; q04 Polanica-Zdrój; q06 Świdnica, Kłodzko, Opole,
+  Brzeg, Legnica; q07 Kalisz, Bydgoszcz; q09 Władysławowo.
+- **Cost of rival A** (`score.py cost`, list price): $2.2675 over its 2 finished questions, $1.1337 a question
+  on average; q07's unfinished round 1 cost $0.2897 more.
+
+**Sensitivity check (not pre-registered; reported only, it changes no rule and no verdict).** The rows that sit
+near a line or depend on a reading, flipped one at a time and all together (broken / unfit towns):
+
+| Flip | `maps_loop` (18) | ChatGPT app (69) | Gemini app (86) | Rival B |
+|---|---|---|---|---|
+| none (as checked) | 0 / 1: stop | 2 / 9: between | 4 / 14: between | ChatGPT |
+| Ruda Śląska passes "no car" (2.02 km against 2.0 km; both apps) | 0 / 1: stop | 1 / 9: between | 3 / 14: between | ChatGPT |
+| Lubań passes "under 20,000" (20,096; Gemini) | 0 / 1: stop | 2 / 9: between | 3 / 14: between | ChatGPT |
+| Jelenia Góra fits (its boundary reaches the park; A and ChatGPT) | 0 / 0: stop | 2 / 8: between | 4 / 14: between | ChatGPT |
+| Dąbrowa Górnicza fits (its aquapark is tagged `sports_centre`; both apps) | 0 / 1: stop | 2 / 8: between | 4 / 13: between | ChatGPT |
+| Władysławowo fits (the lighthouse is in its commune; Gemini) | 0 / 1: stop | 2 / 9: between | 4 / 13: between | ChatGPT |
+| all five together | 0 / 0: stop | 1 / 7 (10.1% unfit): between | 2 / 12: between | ChatGPT |
+
+No flip changes a verdict or the choice of rival B. The Wrocław rows at 120 min (Gemini q11 and q12) and
+Lubań's train time (130 min, at the line; Koleo 103) pass either way. For the ChatGPT app to be stop on its 12
+questions, its unfit count would have to fall to 6 of 69 (8.7%), three fewer than checked; for go, 11 of 69 would
+have to break a limit.
+
 ### Deviations
 
 Every departure from the pre-registration is listed here and in `RESULTS.md`, with the reason.
@@ -392,6 +444,7 @@ Every departure from the pre-registration is listed here and in `RESULTS.md`, wi
 | D3 | 2026-11-29 18:52 | **Gemini app test stopped at 7 of 12 questions** (q01-q07 done) | right after the q07 answer the app showed "Limit reached. Resets 10:25 PM" (a usage limit on the free account). Pre-registered response: stop, no workaround, no other account, no retry. q08-q12 are to be typed after the reset, still in fresh temporary chats | q08-q12 were typed on **2026-11-30, 13:42-13:47 CET** (about 19 hours after q07), by a later fixer, with the same procedure (fresh page load, 'Turn on temporary chat', mode Auto, the exact text, one answer, no follow-up); no limit appeared. The app may have changed between the two sessions; nothing visible changed (same mode picker, same free plan, web search with source chips on every answer). No question swapped for another |
 | D4 | 2026-11-29 | **ChatGPT temporary chat opened with the URL `https://chatgpt.com/?temporary-chat=true`** instead of clicking the Temporary toggle; a one-time 'Meet temporary chat' dialog appeared once and was dismissed with Continue. The first typed attempt was lost to that dialog and a stray character, so the page was reloaded and q01 was typed again before anything was sent (nothing was sent twice) | same effect as the toggle; the app says a temporary chat may still use memory and custom instructions | possible personalisation of answers; not verifiable |
 | D5 | 2026-11-29 | **ChatGPT app test was paused at 8 of 12 questions** (q01-q08 done), then finished by a second fixer on 2026-11-29 ~19:05-19:35 CET (q09-q12, same procedure, fresh temporary chat each, all four searched the web, thinking 26-42 s, no limit) | the fixer's context limit, not an app limit; q09-q12 are to be run next in fresh temporary chats | none known yet |
+| D6 | 2026-11-30 | **Wikidata read through its search API and entity pages, not its query service** (METHOD: "Wikidata through its query service"): the q02 World Heritage items (8 rows, both apps) and the item for Lubań (q05), whose OSM node has no `wikidata` link | the query service refused the World Heritage query with HTTP 429 on 2026-11-29 and again on 2026-11-30, also after its 1000 s waits | none found: the same properties (P1435 = Q9259, P757, P625, P1082) and the same 3.0 km reading; every q02 town has an item 0.2-1.8 km from its centre, so an item the search might have missed could not change a cell. Lubań's item is a manual lookup of an undecided row, as METHOD allows, with its source in the row |
 
 ### Spend
 
