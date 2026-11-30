@@ -1,0 +1,163 @@
+"""The stored facts graders read: gate 1's cache, used as gate 1 uses it.
+
+Gate 1 keeps every Overpass and Wikidata answer under `<facts>/overpass/` (named by the hash of
+the query) and one station table per start station, `<facts>/stations-qNN.csv`. Its functions
+build their paths from module constants (`CHECK_DIR`, `CACHE_DIR`, `GTFS_PATH`), so `Facts.use()`
+points those at the facts folder while grading, and puts them back after. Gate 1's files are
+never edited.
+
+* **Online** (the default on the maintainer's machine), a lookup not yet stored is fetched once
+  by gate 1's own code and stored with its date: the cache is append-only.
+* **Offline** (`--offline`, and always in CI), a lookup not stored raises `FactsMissing`, naming
+  it, instead of calling the network.
+
+Every stored file read is remembered in `used`, so the replay facts can be trimmed to exactly what
+the recorded answers need (evals/replay/).
+"""
+
+from __future__ import annotations
+
+import contextlib
+import csv
+import datetime as dt
+import hashlib
+import json
+import re
+from pathlib import Path
+
+from evals.gate1 import check_towns as ct
+from evals.gate1 import train_time
+from evals.gate1.run import fold_name
+
+GATE1_DATE = dt.date(2026, 12, 5)
+GATE1_WINDOW = "07:00-10:00"
+PLACES_QUERY_START = '[out:json][timeout:180];area["ISO3166-1"="PL"][admin_level=2]->.pl;('
+QUOTED_NAME = re.compile(r'\["name"=("(?:[^"\\]|\\.)*")\]')  # gate 1 writes ["name"="…"]
+
+
+class FactsMissing(Exception):
+    """Offline, and a fact the grade needs is not stored. Safe to print."""
+
+
+def cache_name(query: str, prefix: str = "") -> str:
+    """The file gate 1 stores an answer under (check_towns.overpass and fetch_json)."""
+    return prefix + hashlib.sha256(query.encode("utf-8")).hexdigest()[:24] + ".json"
+
+
+class Facts:
+    def __init__(self, folder: Path, offline: bool = False, gtfs: Path | None = None):
+        self.folder = Path(folder)
+        self.cache = self.folder / "overpass"
+        self.offline = offline
+        self.gtfs = Path(gtfs) if gtfs else None
+        self.used: set[Path] = set()
+        self.places_graded: list[tuple[float, float]] = []
+        self._searched: dict[str, list[dict]] | None = None
+        self._gate1_tables = self._gate1_station_tables()
+
+    # ---- gate 1's module constants, set while grading ------------------------------------
+
+    @contextlib.contextmanager
+    def use(self):
+        saved = (ct.CHECK_DIR, ct.CACHE_DIR, ct.GTFS_PATH, ct.overpass, ct.fetch_json)
+        saved_queries = dict(ct.QUERIES)  # the grader sets the day and window gate 1's notes read
+        ct.CHECK_DIR, ct.CACHE_DIR = self.folder, self.cache
+        ct.GTFS_PATH = self.gtfs or ct.GTFS_PATH
+        ct.overpass, ct.fetch_json = self._overpass(saved[3]), self._fetch_json(saved[4])
+        try:
+            yield self
+        finally:
+            ct.CHECK_DIR, ct.CACHE_DIR, ct.GTFS_PATH, ct.overpass, ct.fetch_json = saved
+            ct.QUERIES.clear()
+            ct.QUERIES.update(saved_queries)
+
+    def _stored(self, name: str, what: str) -> Path | None:
+        path = self.cache / name
+        if path.is_file():
+            self.used.add(path)
+            return path
+        if self.offline:
+            raise FactsMissing(f"offline, and no stored answer for {what} ({path.name} in {self.cache})")
+        return None
+
+    def _overpass(self, fetch):
+        def overpass(query: str, *args, **kwargs) -> dict:
+            path = self._stored(cache_name(query), f"the Overpass query {query[:80]!r}")
+            if path:
+                return json.loads(path.read_text(encoding="utf-8"))["answer"]
+            answer = fetch(query, *args, **kwargs)  # gate 1's own: fetches and stores
+            self.used.add(self.cache / cache_name(query))
+            return answer
+        return overpass
+
+    def _fetch_json(self, fetch):
+        def fetch_json(url: str, cache_key: str, *args, **kwargs) -> dict:
+            path = self._stored(cache_name(cache_key, "wd-"), f"the Wikidata lookup {cache_key[:80]!r}")
+            if path:
+                return json.loads(path.read_text(encoding="utf-8"))["answer"]
+            answer = fetch(url, cache_key, *args, **kwargs)
+            self.used.add(self.cache / cache_name(cache_key, "wd-"))
+            return answer
+        return fetch_json
+
+    # ---- places by name -----------------------------------------------------------------
+
+    def _index(self) -> dict[str, list[dict]]:
+        """Every name gate 1 already searched for, with what it found (its batches, one per question)."""
+        if self._searched is None:
+            self._searched = {}
+            for path in sorted(self.cache.glob("*.json")) if self.cache.is_dir() else []:
+                if path.name.startswith("wd-"):
+                    continue
+                stored = json.loads(path.read_text(encoding="utf-8"))
+                query = stored.get("query", "")
+                if not query.startswith(PLACES_QUERY_START):
+                    continue
+                for quoted in QUOTED_NAME.findall(query):
+                    name = json.loads(quoted)
+                    found = [e for e in stored["answer"].get("elements", [])
+                             if name in (e.get("tags", {}).get("name"), e.get("tags", {}).get("name:en"))]
+                    self._searched.setdefault(name, [])
+                    self._searched[name].append({"path": path, "found": found})
+        return self._searched
+
+    def find_places(self, name: str) -> list[dict]:
+        """OSM places in Poland named so (gate 1's find_places), from a stored search if there is one."""
+        searches = self._index().get(name)
+        if searches:
+            self.used.add(searches[0]["path"])
+            return [{"id": e["id"], "lat": e["lat"], "lon": e["lon"], "tags": e.get("tags", {})}
+                    for e in searches[0]["found"]]
+        return ct.find_places([name]).get(name, [])  # through the patched overpass: stored, or offline error
+
+    # ---- station tables -----------------------------------------------------------------
+
+    def _gate1_station_tables(self) -> dict[str, Path]:
+        """Gate 1's start station -> its stored table (for gate 1's day and window only)."""
+        queries = json.loads((ct.QUERIES_PATH).read_text(encoding="utf-8"))
+        starts = {q["id"]: q["start_station"] for q in queries["queries"] + queries["reserve"]}
+        return {starts[qid]: self.folder / f"stations-{qid}.csv" for qid in queries["api_queries"]}
+
+    def station_path(self, start: str, date: dt.date, window: str) -> Path:
+        if date == GATE1_DATE and window == GATE1_WINDOW and start in self._gate1_tables:
+            return self._gate1_tables[start]
+        slug = re.sub(r"[^a-z0-9]+", "-", fold_name(start)).strip("-")
+        return self.folder / "stations" / f"{slug}-{date:%Y%m%d}-{window.replace(':', '')}.csv"
+
+    def stations(self, start: str, date: dt.date, window: str) -> list[dict]:
+        """The station table from a start station: stored, or computed from the timetable and stored."""
+        path = self.station_path(start, date, window)
+        if not path.is_file():
+            if self.offline or not (self.gtfs and self.gtfs.is_file()):
+                raise FactsMissing(f"no station table for {start} on {date} {window} ({path.name}), and "
+                                   + ("offline" if self.offline else f"no timetable at {self.gtfs}"))
+            feed = train_time.Feed(str(self.gtfs))
+            rows = train_time.station_table(feed, date, feed.find_station(start), train_time.parse_window(window))
+            path.parent.mkdir(parents=True, exist_ok=True)
+            with path.open("w", encoding="utf-8", newline="") as handle:
+                writer = csv.DictWriter(handle, fieldnames=list(rows[0].keys()))
+                writer.writeheader()
+                writer.writerows(rows)
+        self.used.add(path)
+        with path.open(encoding="utf-8", newline="") as handle:
+            return list(csv.DictReader(handle))

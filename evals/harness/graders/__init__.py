@@ -1,0 +1,98 @@
+"""Grading: every answer of a run, into grades.jsonl (DESIGN.md 2.2).
+
+Layer 1 (code) only for now: gate 1's checks through one adapter (gate1.py), and the answer-level
+checks (a trap answered with towns, an answer with no usable list). The trace checks (layer 2)
+come with the agent (E5) and the calibrated judge (layer 3) at E7.
+
+One row per town (`kind: "town"`) and one per answer (`kind: "answer"`), each with the deciding
+layer and its failure types. A town listed twice under two names that are the same place counts
+once (`counted: false` on the second), as in gate 1. A town whose facts could not be had is
+`graded: false` (gate1.py): left out of the shares, and counted.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+
+from evals.harness import tracing
+from evals.harness.graders.facts import Facts
+from evals.harness.graders.gate1 import CELLS, Gate1Grader, blank_cells, failures, is_graded, note
+from evals.harness.results import ANSWERS, GRADES, RUN, TRACES, RunFolder
+
+LAYER = "code"
+
+
+def base_row(run_id: str, answer: dict, item: dict) -> dict:
+    return {"run_id": run_id, "system": answer["system"], "item_id": answer["item_id"], "repeat": answer["repeat"],
+            "status": answer["status"], "trap": bool(item.get("trap"))}
+
+
+def answer_row(run_id: str, answer: dict, item: dict) -> dict:
+    """The answer-level row: a trap answered with towns, or an answer with nothing usable."""
+    failure, text = None, f"{len(answer['towns'])} towns"
+    if answer["status"] == "ok" and item.get("trap") and answer["towns"]:
+        failure, text = "missed_trap", f"a trap (nothing fits), answered with {len(answer['towns'])} towns"
+    elif answer["status"] == "ok" and not answer["towns"]:
+        text = "said nothing fits" if answer["nothing_fits"] else "listed no town"
+    elif answer["status"] == "no_answer":
+        failure, text = "parse", "no usable list in the answer"
+    elif answer["status"] == "error":
+        text = f"error: {answer['error']}"
+    return {**base_row(run_id, answer, item), "kind": "answer", "listed_as": None, "town": None, "counted": False,
+            "graded": True, **blank_cells(item, "n/a"), "citation": "n/a", "note": text, "layer": LAYER, "failure": failure,
+            "failures": [failure] if failure else []}
+
+
+def town_rows(run_id: str, answer: dict, item: dict, grader: Gate1Grader, tracer) -> list[dict]:
+    rows, seen = [], {}
+    for town in answer["towns"] if answer["status"] == "ok" else []:
+        cells, place = grader.town(item, town["name"])
+        found = failures(cells)
+        row = {**base_row(run_id, answer, item), "kind": "town", "listed_as": town["name"],
+               "town": place["tags"].get("name", town["name"]) if place else town["name"], "counted": True,
+               "graded": is_graded(cells), **cells, "citation": "n/a", "note": note(cells, item), "layer": LAYER,
+               "failure": found[0] if found else None, "failures": found}
+        if place is not None and place["id"] in seen:
+            row["counted"] = False
+            row["note"] = f"the same place as {seen[place['id']]!r}: a place listed twice counts once"
+        elif place is not None:
+            seen[place["id"]] = town["name"]
+        for kind in CELLS:
+            if row[kind] != "n/a":
+                tracer.event(tracing.EVALUATION_EVENT, {
+                    "gen_ai.evaluation.name": kind, "gen_ai.evaluation.score.label": row[kind],
+                    "gen_ai.evaluation.score.value": 1.0 if row[kind] in ("pass", "yes") else 0.0,
+                    "gen_ai.evaluation.explanation": row[f"{kind}_value"][:200], "eval.town": town["name"]})
+        rows.append(row)
+    return rows
+
+
+def grade_run(folder: RunFolder, items: dict[str, dict], facts: Facts, tracing_backend: str = "auto") -> list[dict]:
+    """Grade every answer of a run; write grades.jsonl (again from scratch) and eval.grade spans."""
+    record = folder.read_json(RUN)
+    date = dt.date.fromisoformat(record["travel_date"])
+    answers = folder.rows(ANSWERS)
+    missing = sorted({a["item_id"] for a in answers} - set(items))
+    if missing:
+        raise KeyError(f"answers to items not in the dataset: {', '.join(missing)}")
+    folder.clear(GRADES)
+    tracer = tracing.Tracer(folder.file(TRACES), backend=tracing_backend)
+    grader = Gate1Grader(facts, date)
+    out = []
+    try:
+        with facts.use():
+            for answer in answers:
+                item = items[answer["item_id"]]
+                with tracer.span("eval.grade", {"eval.run.id": record["run_id"], "eval.item.id": item["id"],
+                                                "eval.repeat": answer["repeat"], "eval.system": answer["system"],
+                                                "eval.answer.trace_id": answer["trace_id"]}) as span:
+                    rows = [answer_row(record["run_id"], answer, item)]
+                    rows += town_rows(record["run_id"], answer, item, grader, tracer)
+                    span.set_attributes({"eval.grade.towns": len(rows) - 1,
+                                         "eval.grade.failures": sum(bool(r["failures"]) for r in rows)})
+                for row in rows:
+                    folder.append(GRADES, row)
+                out += rows
+    finally:
+        tracer.close()
+    return out

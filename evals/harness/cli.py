@@ -22,6 +22,9 @@ from typing import Iterator
 from evals.dataset.load import check_date, load_snapshot, load_split
 from evals.harness import paths, results, tracing
 from evals.harness.cost import Budget, Prices
+from evals.harness.graders import grade_run, sheet
+from evals.harness.graders.facts import Facts
+from evals.harness.graders.gate1 import CELLS
 from evals.harness.results import ANSWERS, RUN, TRACES, ResultsError, RunFolder
 from evals.harness.systems import (RunContext, SkipItem, SystemSpecError, answer_problems, error_answer,
                                    make_system)
@@ -238,7 +241,12 @@ def build_parser() -> argparse.ArgumentParser:
     run.set_defaults(handler=cmd_run)
 
     grade = commands.add_parser("grade", help="grade a run's answers; writes grades.jsonl")
-    grade.add_argument("run_id")
+    grade.add_argument("run_id", help="a run id under evals/results/, or a path to a run folder")
+    grade.add_argument("--offline", action="store_true", help="never call the network; a town whose facts are not stored is left ungraded and counted")
+    grade.add_argument("--facts", type=Path, help="the facts folder (default: the snapshot's, under WAYMARK_DATA_DIR)")
+    grade.add_argument("--data-root", type=Path, help="the split's folder (the private one for heldout)")
+    grade.add_argument("--strict", action="store_true",
+                       help="exit 1 when a replay of a gate 1 system differs from gate 1's check sheet")
     grade.add_argument("--results-dir", type=Path, default=paths.RESULTS_DIR, help=argparse.SUPPRESS)
     grade.set_defaults(handler=cmd_grade)
 
@@ -273,8 +281,59 @@ def cmd_run(args) -> int:
     return 0
 
 
+def run_items(record: dict, data_root: Path | None = None) -> dict[str, dict]:
+    """The items a run answered, by id, read again from the dataset it names."""
+    dataset = record["dataset"]
+    if dataset["version"] == "v1":
+        path = Path(data_root or paths.DATASET_DIR) / f"{dataset['split']}.jsonl"
+    else:
+        path = Path(data_root) / Path(dataset["file"]).name if data_root else paths.REPO / dataset["file"]
+    try:
+        items = load_split(dataset["split"], path.parent) if dataset["version"] == "v1" else read_items(path)
+    except (ValueError, FileNotFoundError) as error:
+        raise UsageError(f"cannot read the run's items: {error}") from None
+    if path.is_file() and results.sha256_file(path) != dataset["sha256"]:
+        print(f"warning: {path.name} changed since the run (sha256 differs)", file=sys.stderr)
+    return {item["id"]: item for item in items}
+
+
+def run_facts(args) -> Facts:
+    """The facts folder the grade reads: --facts, else the snapshot's under WAYMARK_DATA_DIR."""
+    snapshot = load_snapshot(paths.DATASET_DIR)
+    gtfs = paths.data_dir() / snapshot["timetable"]["file"]
+    return Facts(args.facts or paths.data_dir() / snapshot["facts"]["folder"], offline=args.offline, gtfs=gtfs)
+
+
+def check_against_sheet(record: dict, rows: list[dict], items: dict[str, dict]) -> list[str]:
+    """For a replay of a gate 1 system: every difference from gate 1's decided check-sheet rows."""
+    system = sheet.sheet_system(record["system"]["name"])
+    if system is None or not sheet.SHEET_PATH.is_file():
+        return []
+    reference = sheet.load_decided(system)
+    found = [str(mismatch) for mismatch in sheet.compare(rows, items, reference)]
+    print(f"gate 1's check sheet: {len(reference)} decided rows for {system}, "
+          f"{len(found)} {'difference' if len(found) == 1 else 'differences'}")
+    for line in found:
+        print(f"  {line}")
+    return found
+
+
 def cmd_grade(args) -> int:
-    raise UsageError("grading arrives with the graders (DESIGN.md 6.2, step 11)")
+    folder = RunFolder.open(args.results_dir, args.run_id)
+    record = folder.read_json(RUN)
+    items = run_items(record, args.data_root)
+    rows = grade_run(folder, items, run_facts(args))
+    towns = [row for row in rows if row["kind"] == "town"]
+    ungraded = [row for row in towns if not row["graded"]]
+    unknown = [row for row in towns if row["graded"] and "unknown" in (row[cell] for cell in CELLS)]
+    print(f"{folder.run_id}: {len(towns)} towns, {len(towns) - len(ungraded)} graded, "
+          f"{sum(bool(r['failures']) for r in towns)} with a failure, {len(unknown)} with a cell left unknown")
+    if ungraded:
+        print(f"warning: {len(ungraded)} towns not graded (their facts are not stored"
+              f"{'; offline' if args.offline else ''}); they are left out of the shares and counted",
+              file=sys.stderr)
+    differences = check_against_sheet(record, rows, items)
+    return 1 if differences and args.strict else 0
 
 
 def cmd_report(args) -> int:

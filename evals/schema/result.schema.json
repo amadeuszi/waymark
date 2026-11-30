@@ -77,7 +77,7 @@
     "grade": {
       "type": "object",
       "required": ["run_id", "system", "item_id", "repeat", "kind", "status", "trap", "listed_as", "town",
-                   "place", "place_value", "place_source", "region", "region_value", "region_source",
+                   "counted", "graded", "place", "place_value", "place_source", "region", "region_value", "region_source",
                    "population", "population_value", "population_source", "no_car", "no_car_value",
                    "no_car_source", "direct_train", "direct_train_value", "direct_train_source",
                    "train_time", "train_time_value", "train_time_source", "fit", "fit_value", "fit_source",
@@ -93,6 +93,8 @@
         "trap": {"type": "boolean"},
         "listed_as": {"type": ["string", "null"]},
         "town": {"type": ["string", "null"]},
+        "counted": {"type": "boolean"},
+        "graded": {"type": "boolean"},
         "place": {"$ref": "#/$defs/limit_cell"},
         "place_value": {"type": "string"},
         "place_source": {"type": "string"},
