@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import hashlib
 import os
+import shutil
+import subprocess
 import unittest
 from pathlib import Path
 
@@ -31,6 +33,17 @@ class HeldoutHashTest(unittest.TestCase):
 
     def test_no_heldout_file_is_in_the_repo(self):
         self.assertEqual(sorted(EVALS.rglob("heldout*.jsonl")), [])
+
+    @unittest.skipUnless(shutil.which("git") and (EVALS.parent / ".git").exists(), "needs the git checkout")
+    def test_git_ignores_a_heldout_file_copied_into_evals(self):
+        """A held-out copy dropped next to dev.jsonl (or anywhere under evals/) is never staged by mistake."""
+        for path in ("evals/data/v1/heldout.jsonl", "evals/data/v2/heldout-draft.jsonl", "evals/heldout.jsonl"):
+            with self.subTest(path=path):
+                ignored = subprocess.run(["git", "-C", str(EVALS.parent), "check-ignore", "-q", "--no-index", path])
+                self.assertEqual(ignored.returncode, 0, f"{path} is not ignored")
+        kept = subprocess.run(["git", "-C", str(EVALS.parent), "check-ignore", "-q", "--no-index",
+                               "evals/data/v1/dev.jsonl"])
+        self.assertEqual(kept.returncode, 1, "dev.jsonl must stay tracked")
 
     def test_the_heldout_split_is_not_loaded_from_the_repo(self):
         with self.assertRaisesRegex(FileNotFoundError, "outside the repo"):

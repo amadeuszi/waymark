@@ -2,3 +2,7 @@
 # data/, where the eval datasets live. They are committed, so re-include it here; the root
 # data/ stays ignored.
 !/data/
+
+# The held-out split is private (DESIGN.md 6.1, step 10): only its hash is committed. A copy
+# dropped anywhere under evals/ must never be staged by mistake.
+heldout*.jsonl
