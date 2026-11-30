@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Iterator
 
 from evals.harness import paths, results, tracing
-from evals.harness.cost import Prices
+from evals.harness.cost import Budget, Prices
 from evals.harness.results import ANSWERS, RUN, TRACES, ResultsError, RunFolder
 from evals.harness.systems import RunContext, SkipItem, SystemSpecError, error_answer, make_system
 
@@ -145,6 +145,8 @@ def execute_run(system, items: list[dict], *, dataset: dict, root: Path = paths.
     folder.write_json(RUN, record)
     started = time.monotonic()
     answers, skipped = [], 0
+    if max_usd is not None:  # gate 1's ledger, one per run, in the ignored data folder
+        context["budget"] = Budget(max_usd, paths.data_dir() / "harness" / "ledgers" / f"{record['run_id']}.jsonl")
     tracer = tracing.Tracer(folder.file(TRACES), backend=tracing_backend)
     try:
         with tracer.span("eval.run", {"eval.run.id": record["run_id"], "eval.system": system.name,
@@ -181,6 +183,12 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--items", type=Path, required=True, help="items to answer, one JSON object per line")
     run.add_argument("--date", type=parse_date, help=f"travel date (default {DEFAULT_DATE})")
     run.add_argument("--k", type=int, default=1, help="repeats per item (default 1)")
+    run.add_argument("--model", help="plain: the model id")
+    run.add_argument("--provider", default="google", help="plain: google, openai or openrouter (default google)")
+    run.add_argument("--max-output-tokens", type=int, help="plain: output tokens allowed per call")
+    run.add_argument("--max-usd", type=float, help="the most this run may spend; a paid system needs it")
+    run.add_argument("--max-steps", type=int, default=20, help="step cap per answer (default 20)")
+    run.add_argument("--deadline", type=float, default=300.0, help="seconds per answer (default 300)")
     run.add_argument("--seed", type=int, default=1, help="bootstrap seed, stored in run.json (default 1)")
     run.add_argument("--results-dir", type=Path, default=paths.RESULTS_DIR, help=argparse.SUPPRESS)
     run.set_defaults(handler=cmd_run)
@@ -208,10 +216,12 @@ def travel_date(system, asked: dt.date | None) -> dt.date:
 def cmd_run(args) -> int:
     if args.k < 1:
         raise UsageError("--k must be 1 or more")
-    system = make_system(args.system, {})
+    system = make_system(args.system, {"model": args.model, "provider": args.provider,
+                                       "max_output_tokens": args.max_output_tokens})
     items = read_items(args.items)
     folder = execute_run(system, items, dataset=dataset_record(args.items), root=args.results_dir,
-                         date=travel_date(system, args.date), k=args.k, seed=args.seed)
+                         date=travel_date(system, args.date), k=args.k, seed=args.seed, max_usd=args.max_usd,
+                         max_steps=args.max_steps, deadline_seconds=args.deadline)
     total = folder.read_json(RUN)["totals"]
     print(f"{folder.run_id}: {total['answers']} answers ({total['ok']} ok, {total['no_answer']} no answer, "
           f"{total['error']} error), {total['skipped']} skipped, of {total['items']} items x {args.k}")
