@@ -17,7 +17,8 @@ class Workflow(unittest.TestCase):
     def test_pull_requests_only_never_pull_request_target(self):
         on = re.search(r"^on:\n((?:  .*\n)+)", self.text, re.MULTILINE)
         self.assertEqual(on.group(1).strip(), "pull_request:")
-        self.assertNotIn("pull_request_target", self.text)
+        code = "\n".join(line.split("#")[0] for line in self.text.splitlines())  # comments may name it
+        self.assertNotIn("pull_request_target", code)
 
     def test_the_token_is_read_only(self):
         self.assertRegex(self.text, r"(?m)^permissions:\n  contents: read\n(?!  )")
