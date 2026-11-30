@@ -91,9 +91,11 @@ not measured, never zero. Every answer is checked against the schema; an invalid
 
 ## Reading the results
 
-Each run is one folder, `evals/results/<run_id>/` (UTC time, system, git sha). It holds no absolute
-local path: every row is written through `paths.public`, which names `$WAYMARK_DATA_DIR`, the repo
-(`.`) and the home folder (`~`) instead, since the folders are committed to a public repo.
+Each run is one folder, `evals/results/<run_id>/` (UTC time, system, git sha). Every row is
+written through `paths.public`, which writes `$WAYMARK_DATA_DIR`, the repo (`.`) and any home
+folder (`~`) in place of those paths, since the folders are committed to a public repo. Other
+absolute paths are kept as they are: a `--command` program under `/tmp` keeps its full path in
+`run.json` and in its error answers, so name programs inside the repo or the home folder.
 
 | File | Holds |
 |---|---|

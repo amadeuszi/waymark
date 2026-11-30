@@ -10,8 +10,9 @@ JSONL rows are appended one at a time and flushed to disk, so a run that crashes
 row written before the crash. A torn last line (the crash hit mid-write) is dropped on reading.
 A file derived whole from others (grades.jsonl) is written to `<name>.partial` and renamed only
 when it is complete, so a grade that is stopped leaves the previous file, or none, never part of one.
-Every row and file goes through `paths.public` first: no absolute local path is ever written (the
-results are committed to a public repo).
+Every row and file goes through `paths.public` first, which writes the data folder, the repo and
+any home folder as names (the results are committed to a public repo); other absolute paths, such
+as /tmp, are kept.
 """
 
 from __future__ import annotations
