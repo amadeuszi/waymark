@@ -158,6 +158,29 @@ All eight agree to the minute (the feed keeps seconds, Koleo rounds down). None 
 decision would change even with a few minutes of difference. Koleo is not the infrastructure manager's own
 planner (PKP PLK's Portal Pasażera); it was used because it shows every operator on one page.
 
+**Same-name places, test A (settled by hand, 2026-11-30).** Eight names had several OSM places. In each case the
+answer itself settles it (METHOD: "the one the answer describes"), and the pick is also the one the checker's
+tie-break took; the other places are villages far from the start city, listed in each row's `place_source`.
+
+| Question | Name | Pick | Why this one | The others |
+|---|---|---|---|---|
+| q01 | Tarnów | node/34811728, `place=city` | the answer's Maps call was "Ruiny Zamku Tarnowskich Tarnów" (Tarnowski Castle Ruins, in the city) | 5 villages, 218-458 km from Kraków |
+| q01 | Oświęcim | node/31900891, `place=town` | cited "Muzeum Zamek w Oświęcimiu", the castle 0.2 km from this centre | 1 village, 195 km from Kraków |
+| q01 | Sosnowiec | node/190817334, `place=city` | cited "Sielecki Castle" (Zamek Sielecki), in the city | 4 villages, 59-363 km from Kraków |
+| q04 | Piechowice | node/598617974, `place=town` | cited "Wodospad Szklarki Piechowice" and the Karkonosze park, next to this town | 1 village in Pomerania, 329 km from Wrocław |
+| q04 | Jelenia Góra | node/246693057, `place=city` | cited "Jelenia Góra Sobieszów", a district of this city at the Karkonosze park | 1 village in Podlasie, 503 km from Wrocław |
+| q04 | Puszczykowo | node/31613303, `place=town` | cited "Puszczykówko" (station in this town) and the Wielkopolski park around it | 2 villages, 121 and 228 km from Wrocław, away from the park |
+| q04 | Mosina | node/1901727112, `place=town` | cited "Mosina Wielkopolski Park Narodowy" | 3 villages, 234-289 km from Wrocław |
+| q04 | Luboń (`maps_loop` only) | node/354512367, `place=town` | round 2 added it as the town that "borders and includes a small part of Greater Poland National Park", south of Poznań | 1 village in Pomerania, 327 km from Wrocław |
+
+**Test A result (2026-11-30).** Over its 2 finished questions (D1), `maps` listed 18 towns and `maps_loop` 18
+(15 shared; `maps_loop` swapped Wieliczka, Oświęcim and Kudowa-Zdrój for Bielsko-Biała, Kędzierzyn-Koźle and
+Luboń). Neither has a town that breaks a limit: 0 of 18 (0%). Each has one unfit town, Jelenia Góra on q04: 1 of
+18 (5.6%). Both are **stop** on the first rule (0% ≤ 5% and 5.6% ≤ 10%), so rival A (`maps_loop`) says stop.
+The loop changed 3 of 18 towns and no share. A stop holds unless 3 towns broke a limit (3 of 18 = 16.7%, go)
+or 3 more were unfit (4 of 18 = 22.2% after a between); one or two flips give a between that the pooled rule
+settles as stop. Numbers from `score.py score` on a scratch sheet holding only the 36 test-A rows.
+
 ### Test B: chat apps
 
 | App | Date | Plan | Model name shown | Temporary chat | Questions answered | Notes |
