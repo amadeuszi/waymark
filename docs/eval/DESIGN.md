@@ -211,7 +211,7 @@ Two places where the built harness differs from gate 1, on purpose: a name that 
 any row where the sheet's hand-settled value differs). Populations gate 1 settled by hand stay `unknown` in the
 harness. Same-name places: the harness takes the candidate that does best against the limits, and cannot apply
 METHOD's "the one the answer describes" clause, since the answer schema has no place id or region. That is
-lenient and can understate the broken share (RUN-LOG has 53 same-name rows, and a person overrode 1, Kalisz).
+lenient and can understate the broken share (79 of the 224 check-sheet rows had more than one place with that name; code picked 78 and a person settled 1 (Kalisz)).
 And a town whose facts are not stored is not graded when grading offline (`graded: false`): it is counted, left
 out of the shares, and never guessed.
 
