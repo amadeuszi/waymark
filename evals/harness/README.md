@@ -131,9 +131,11 @@ How to read them:
   leave out a question with a town not yet decided. Compare systems only on the questions they
   share: gate 1's Gemini app finds 5.9 fitting towns over 10 q and ChatGPT 4.9 over 17 q, but on
   Gemini's 10, ChatGPT finds 4.8.
-- **The interval is the honest number.** With a handful of questions, "0.0% [0.0–12.5]" means
+- **The interval is the honest number.** "0.0% [0.0–12.5]†" (no town broken over 27 q) means
   "somewhere between none and one in eight". Two systems differ only when the paired interval of
-  the difference excludes 0 and the gap beats an A/A run (DESIGN.md 2.3).
+  the difference excludes 0 and the gap beats an A/A run (DESIGN.md 2.3). With only 2 or 3
+  questions the bootstrap interval is itself too narrow, since it can only reshuffle those few:
+  `maps`' unfit "5.6% [0.0–12.5] (1/18 towns, 2 q)" is much less certain than it looks.
 - **No interval is ever zero-width.** When every question gives the same value (none or all of
   its towns broken, or one question), resampling cannot vary it, so a share's interval is Wilson
   with the q questions as the tries, marked † (`wilson_questions`): 0 of 18 towns over 2 q reads
