@@ -346,18 +346,20 @@ COLUMNS = ("Run", "System", "Answered", "Limits broken", "Unfit", "Fitting towns
 
 
 def table_row(summary: dict) -> list[str]:
-    """One row; a run whose every answer is an error shows n/a in each metric cell, since the system
-    did not run (its 0% pass^k and 0.0 fitting towns would read as measured)."""
+    """One row. A run whose every answer is an error shows n/a in each quality cell, since the system
+    did not run (its 0% pass^k and 0.0 fitting towns would read as measured); its cost per answer and
+    median time stay, since the errors were paid for and waited on."""
     m = summary["metrics"]
     towns = summary["towns"]
-    metrics = [_share(m["limits_broken"], "towns"), _share(m["unfit"], "towns"), _mean(m["fitting_towns"]),
+    quality = [_share(m["limits_broken"], "towns"), _share(m["unfit"], "towns"), _mean(m["fitting_towns"]),
                _share(m["pass_k"], "q"), _share(m["nothing_fits_said"], "traps"),
-               _share(m["citations_valid"], "claims"), _mean(m["cost_per_answer"], "$", 3),
-               (f"{m['seconds_median']['value']:.1f} s" if m["seconds_median"]["value"] is not None else "n/a")]
+               _share(m["citations_valid"], "claims")]
     if all_errors(summary):
-        metrics = ["n/a"] * len(metrics)
+        quality = ["n/a"] * len(quality)
+    spent = [_mean(m["cost_per_answer"], "$", 3),
+             (f"{m['seconds_median']['value']:.1f} s" if m["seconds_median"]["value"] is not None else "n/a")]
     return [f"`{summary['run_id']}`", f"`{summary['system']}`",
-            f"{answered(summary)} ({summary['split']}, k={summary['k']})", *metrics,
+            f"{answered(summary)} ({summary['split']}, k={summary['k']})", *quality, *spent,
             f"{towns['unknown']} unknown, {towns['ungraded']} not graded"]
 
 

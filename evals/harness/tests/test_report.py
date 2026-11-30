@@ -316,17 +316,19 @@ class Command(unittest.TestCase):
         folder = RunFolder.create(self.root, "20261201T0000Z-fake-0000000")
         folder.write_json(RUN, {**RECORD, "run_id": folder.run_id})
         for item in ("d01", "d02"):
-            folder.append(ANSWERS, {**answer(item, status="error", towns=0, cost=0.0, seconds=0.0),
-                                    "error": "could not start 'nope'"})
+            folder.append(ANSWERS, {**answer(item, status="error", towns=0, cost=0.01, seconds=300.0),
+                                    "error": "timeout after 300 s"})
             folder.append(GRADES, answer_grade(item))
         code, out, err = self.call()
         self.assertEqual(code, 1)
         self.assertIn("warning: 20261201T0000Z-fake-0000000: every answer is an error (2), so the system did not "
-                      "run and its shares measure nothing of it; the first: could not start 'nope'", err)
+                      "run and its shares measure nothing of it; the first: timeout after 300 s", err)
         self.assertIn("2 of 18 answered, 2 errors;", out)
-        # Every metric cell is n/a: its 0.0 fitting towns, 0.0% pass^k, $0.000 and 0.0 s measure nothing.
-        self.assertIn("| 2 of 18, 2 errors (dev, k=1) | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | "
-                      "0 unknown, 0 not graded |", (self.root / "README.md").read_text(encoding="utf-8"))
+        # Each quality cell is n/a (its 0.0 fitting towns and 0.0% pass^k measure nothing), but the errors were
+        # paid for and waited on: cost per answer and the median time stay.
+        table = (self.root / "README.md").read_text(encoding="utf-8")
+        self.assertIn("| 2 of 18, 2 errors (dev, k=1) | n/a | n/a | n/a | n/a | n/a | n/a | $0.010 [no variation] "
+                      "(2 q) | 300.0 s | 0 unknown, 0 not graded |", table)
         self.assertEqual(folder.read_json(SUMMARY)["metrics"]["pass_k"]["numerator"], 0)  # summary.json keeps it
 
     def test_an_ungraded_run_named_is_refused(self):
