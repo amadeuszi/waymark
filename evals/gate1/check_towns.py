@@ -5,13 +5,14 @@
     python3 evals/gate1/check_towns.py fill          # decide every undecided row it can
     python3 evals/gate1/check_towns.py fill --dry    # print the decisions, write nothing
 
-It implements the readings in METHOD.md section 3 for the 12 main questions:
+It implements the readings in METHOD.md section 3 for the 12 main questions, and for the 6
+reserve questions (r01-r06) the limits and fit facts exactly as `queries.json` "reserve" states them:
 
 * a real place: an OSM node tagged place=city / town / village inside Poland, found by its
   name (or `name:en`); its position is the town centre;
 * the town's stations: timetable stations with at least one call on the test day within
-  5.0 km of it, or within 2.0 km in a "no car" question (the station table of a question is
-  the one of the API question with the same start station);
+  5.0 km of it, or within 2.0 km in a "no car" question (the station table of a question,
+  main or reserve, is the one of the API question with the same start station);
 * no car: there is such a station within 2.0 km;
 * train time: the fastest journey (train_time.py) to any of those stations, from the
   start station, leaving 07:00-10:00 on 2026-12-05; it passes up to the stated minutes;
@@ -22,7 +23,8 @@ It implements the readings in METHOD.md section 3 for the 12 main questions:
 * under N residents: the latest P1082 value of the Wikidata item linked from the place node;
 * fit: the tags the question names, inside the town's own boundary or within 3.0 km of
   the centre (q04: a national park containing the centre or within 5.0 km; q02 also takes
-  a Wikidata World Heritage item placed by its coordinates).
+  a Wikidata World Heritage item placed by its coordinates; r04 needs a beach and a coastline;
+  r05 needs a hiking route relation with a member in range).
 
 A name that matches no place is left `unknown` with a note, and settled by hand (with
 `--place query:town=node/<id>` or `--missing`). A name shared by several places takes the
@@ -78,7 +80,11 @@ TOWN_STATION_KM = 5.0  # METHOD: the town's stations, outside a "no car" questio
 CELLS = LIMIT_TYPES + ("fit",)  # the decision columns of a sheet row
 ADMIN_LIMITS = ("region", "population")
 
-# The fit fact of each API question, as Overpass filters plus a check in Python.
+# r01: the lift types queries.json names for "a ski lift", in its order.
+SKI_LIFTS = ("chair_lift", "gondola", "cable_car", "mixed_lift", "drag_lift", "t-bar", "j-bar",
+             "platter", "rope_tow", "magic_carpet")
+
+# The fit fact of each question, as Overpass filters plus a check in Python.
 FIT = {
     "q01": {"filters": ['nwr{where}["historic"="castle"]'],
             "keep": lambda tags: tags.get("historic") == "castle"
@@ -126,10 +132,36 @@ FIT = {
     "q12": {"filters": ['nwr{where}["tourism"="zoo"]'],
             "keep": lambda tags: tags.get("tourism") == "zoo",
             "what": "tourism=zoo"},
+    # The 6 reserve questions (run only for a rival B that lands between): the "decided_by" text of
+    # each one in queries.json "reserve", read as it stands (frozen with the pre-registration).
+    "r01": {"filters": ['way{where}["aerialway"~"^(' + "|".join(SKI_LIFTS) + ')$"]'],
+            "keep": lambda tags: tags.get("aerialway") in SKI_LIFTS,
+            "what": "a way tagged aerialway=" + ", ".join(SKI_LIFTS)},
+    "r02": {"filters": ['nwr{where}["waterway"="waterfall"]'],
+            "keep": lambda tags: tags.get("waterway") == "waterfall",
+            "what": "waterway=waterfall"},
+    "r03": {"filters": ['nwr{where}["leisure"="water_park"]'],
+            "keep": lambda tags: tags.get("leisure") == "water_park",
+            "what": "leisure=water_park"},
+    "r04": {"filters": ['way{where}["natural"="beach"]', 'rel{where}["natural"="beach"]',
+                        'way{where}["natural"="coastline"]'],
+            "keep": lambda tags: tags.get("natural") in ("beach", "coastline"),
+            "all_of": {"natural=beach area": lambda tags: tags.get("natural") == "beach",
+                       "natural=coastline way": lambda tags: tags.get("natural") == "coastline"},
+            "what": "a natural=beach area and a natural=coastline way, both"},
+    "r05": {"filters": ['rel{where}["route"~"^(hiking|foot)$"]'],
+            "keep": lambda tags: tags.get("route") in ("hiking", "foot"),
+            "route": True,
+            "what": "a route=hiking or route=foot relation with a member in range"},
+    "r06": {"filters": ['nwr{where}["historic"="castle"]', 'nwr{where}["historic"="palace"]',
+                        'nwr{where}["building"="palace"]'],
+            "keep": lambda tags: (tags.get("historic") in ("castle", "palace")
+                                  or tags.get("building") == "palace") and tags.get("castle_type") != "manor",
+            "what": "historic=castle, historic=palace or building=palace, castle_type not manor"},
 }
 SHOWN_TAGS = ("historic", "castle_type", "ruins", "railway", "gauge", "man_made", "aerialway",
               "heritage:operator", "leisure", "amenity", "barrier", "tower:type", "natural", "water",
-              "tourism")
+              "tourism", "waterway", "building", "route")
 
 
 def gauge_under(value: str | None, limit: int) -> bool:
@@ -394,6 +426,7 @@ def fit_objects(query_id: str, place: dict) -> dict:
             f'.town out tags;({parts_around}{parts_inside});out tags center;')
     answer = overpass(text)
     found, boundary = [], []
+    groups = rule.get("all_of")  # r04: one object of each kind must be in range
     for e in answer.get("elements", []):
         tags = e.get("tags", {})
         if e["type"] == "area":
@@ -403,10 +436,21 @@ def fit_objects(query_id: str, place: dict) -> dict:
             continue
         centre = e.get("center") or ({"lat": e["lat"], "lon": e["lon"]} if "lat" in e else None)
         km = round(km_between(lat, lon, centre["lat"], centre["lon"]), 1) if centre else None
-        found.append({"type": e["type"], "id": e["id"], "name": tags.get("name", ""), "km": km,
-                      "tag": {k: tags[k] for k in SHOWN_TAGS if k in tags}})
+        item = {"type": e["type"], "id": e["id"], "name": tags.get("name", ""), "km": km,
+                "tag": {k: tags[k] for k in SHOWN_TAGS if k in tags}}
+        if rule.get("route"):  # a long route: its centre says little; a member is in range
+            item["how"] = (f"a member within 3.0 km of the centre or inside the town boundary "
+                           f"(the centre of its extent is {km} km away)")
+        if groups:
+            item["group"] = next(name for name, test in groups.items() if test(tags))
+        found.append(item)
     found.sort(key=lambda item: (item["km"] is None, item["km"] or 0))
-    return {"objects": found, "boundary": "; ".join(boundary) or None}
+    out = {"objects": found, "boundary": "; ".join(boundary) or None}
+    if groups:
+        missing = [name for name in groups if not any(item["group"] == name for item in found)]
+        if missing:
+            out.update(objects=[], missing=missing, partial=found)
+    return out
 
 
 # ---- stations ---------------------------------------------------------------------------
@@ -440,10 +484,11 @@ def station_table_id(query_id: str, queries: dict | None = None) -> str:
     """The API question whose station table serves this one: the same start station.
 
     A table depends only on the start station, the test day and the window, which every
-    main question shares (q02, q03 -> q01; q05, q06 -> q04; q08 -> q07; q10 -> q09; q12 -> q11).
+    question shares (q02, q03 -> q01; q05, q06 -> q04; q08 -> q07; q10 -> q09; q12 -> q11;
+    reserve: r01 -> q01; r02 -> q04; r03, r06 -> q07; r04 -> q09; r05 -> q11).
     """
     queries = queries or QUERIES
-    by_id = {q["id"]: q for q in queries["queries"]}
+    by_id = {q["id"]: q for q in queries["queries"] + queries.get("reserve", [])}
     start = by_id[query_id]["start_station"]
     for api_id in queries["api_queries"]:
         if by_id[api_id]["start_station"] == start:
@@ -579,16 +624,27 @@ def judge_fit(query_id: str, place: dict) -> tuple[str, str, str]:
     found = fit_objects(query_id, place)
     rule = FIT[query_id]
     stamp = dt.date.today().isoformat()
+
+    def describe(item: dict) -> str:
+        where = item.get("how") or (f"{item['km']} km from the centre" if item.get("km") is not None
+                                    else "inside the town boundary")
+        return f"{item['type']}/{item['id']} {item['name'] or '(no name)'} {item.get('tag', '')}, {where}"
+
     if found["objects"]:
-        first = found["objects"][0]
-        extra = f" (+{len(found['objects']) - 1} more)" if len(found["objects"]) > 1 else ""
-        where = first.get("how") or (f"{first['km']} km from the centre" if first.get("km") is not None
-                                     else "inside the town boundary")
-        value = f"{first['type']}/{first['id']} {first['name'] or '(no name)'} {first.get('tag', '')}, {where}{extra}"
+        groups = rule.get("all_of")
+        shown = ([next(o for o in found["objects"] if o["group"] == name) for name in groups] if groups
+                 else found["objects"][:1])
+        extra = len(found["objects"]) - len(shown)
+        value = "; ".join(describe(item) for item in shown) + (f" (+{extra} more)" if extra else "")
         return "yes", value.replace("  ", " "), f"OpenStreetMap via Overpass, {stamp}: {rule['what']}"
     where = ("no park containing the centre or within 5.0 km" if rule.get("park") else
              f"none within 3.0 km of the centre or inside the town boundary "
              f"({found['boundary'] or 'no admin boundary of that name found'})")
+    if found.get("missing"):
+        where = (f"no {' and no '.join(found['missing'])} within 3.0 km of the centre or inside the town "
+                 f"boundary ({found['boundary'] or 'no admin boundary of that name found'})")
+        if found["partial"]:
+            where += f"; found only: {describe(found['partial'][0]).replace('  ', ' ')}"
     source = (f"Wikidata (SPARQL) and OpenStreetMap via Overpass, {stamp}" if rule.get("wikidata_whs")
               else f"OpenStreetMap via Overpass, {stamp}")
     return "no", where, f"{source}: {rule['what']}"
@@ -734,8 +790,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "stations":
         build_stations(QUERIES, QUERIES["api_queries"])
         return 0
-    by_id = {q["id"]: q for q in QUERIES["queries"]}
-    ids = [qid for qid in by_id if qid not in args.skip]  # the 12 main questions, less any skipped
+    by_id = {q["id"]: q for q in QUERIES["queries"] + QUERIES["reserve"]}
+    ids = [qid for qid in by_id if qid not in args.skip]  # main and reserve questions, less any skipped
     chosen = {key: int(node.removeprefix("node/")) for key, node in parse_settled(args.place).items()}
     missing = parse_settled(args.missing, "no such place in Poland")
     rows = load_sheet(args.sheet)
