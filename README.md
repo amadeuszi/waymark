@@ -44,22 +44,22 @@ Code-checked limits stay, as a quiet guarantee.
 
 | System | Break a limit | Unfit |
 |---|---|---|
-| ChatGPT app, 18 questions | 3 of 102 (2.9%) | 12 of 102 (11.8%) |
-| Gemini + Maps agent, 2 of 5 questions | 0 of 18 (0.0%) | 1 of 18 (5.6%) |
+| ChatGPT app | 3 of 102 (2.9%) | 12 of 102 (11.8%) |
+| Gemini + Maps agent | 0 of 18 (0.0%) | 1 of 18 (5.6%) |
 
-ChatGPT is the web app, the better of two chat apps. The agent is the Gemini API with Google Maps and Search and
-up to 2 self-checks; it finished 2 of 5 questions (the run hit its spend cap). Shares are of the towns listed;
-"unfit" means the town lacks the thing asked for (a castle, a lake). One snapshot, one answer per question. Code
-alone decided 214 of the 224 check rows, agents settled the other 10, and an independent re-check of 73 rows
-changed no cell. Method, every row and the caveats: [`evals/gate1/RESULTS.md`](evals/gate1/RESULTS.md).
+ChatGPT is the web app, the better of two chat apps, on 18 questions. The agent is the Gemini API with Google Maps
+and Search and up to 2 self-checks; it finished 2 of 5 questions (the run hit its spend cap). Shares are of the
+towns listed; "unfit" means the town lacks the thing asked for (a castle, a lake). One snapshot, one answer per
+question. Code alone decided 214 of the 224 check rows, agents settled the other 10, and an independent re-check
+of 73 rows changed no cell. Method, every row and the caveats: [`evals/gate1/RESULTS.md`](evals/gate1/RESULTS.md).
 
 ## How it will work
 
 ```mermaid
 flowchart TD
     I["You, or the<br/>morning weather"] --> A["Agent loop"]
-    A <--> T["Tools: trains,<br/>guides, maps, weather"]
     A --> C["Check limits<br/>in code"]
+    A <--> T["Tools: trains,<br/>guides, maps, weather"]
     C -->|fails| A
     C -->|passes| Y["You approve<br/>the new plan"]
 ```
