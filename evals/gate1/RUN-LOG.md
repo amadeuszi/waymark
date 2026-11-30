@@ -158,11 +158,34 @@ All eight agree to the minute (the feed keeps seconds, Koleo rounds down). None 
 decision would change even with a few minutes of difference. Koleo is not the infrastructure manager's own
 planner (PKP PLK's Portal Pasażera); it was used because it shows every operator on one page.
 
+**Same-name places, test A (settled by hand, 2026-11-30).** Eight names had several OSM places. In each case the
+answer itself settles it (METHOD: "the one the answer describes"), and the pick is also the one the checker's
+tie-break took; the other places are villages far from the start city, listed in each row's `place_source`.
+
+| Question | Name | Pick | Why this one | The others |
+|---|---|---|---|---|
+| q01 | Tarnów | node/34811728, `place=city` | the answer's Maps call was "Ruiny Zamku Tarnowskich Tarnów" (Tarnowski Castle Ruins, in the city) | 5 villages, 218-458 km from Kraków |
+| q01 | Oświęcim | node/31900891, `place=town` | cited "Muzeum Zamek w Oświęcimiu", the castle 0.2 km from this centre | 1 village, 195 km from Kraków |
+| q01 | Sosnowiec | node/190817334, `place=city` | cited "Sielecki Castle" (Zamek Sielecki), in the city | 4 villages, 59-363 km from Kraków |
+| q04 | Piechowice | node/598617974, `place=town` | cited "Wodospad Szklarki Piechowice" and the Karkonosze park, next to this town | 1 village in Pomerania, 329 km from Wrocław |
+| q04 | Jelenia Góra | node/246693057, `place=city` | cited "Jelenia Góra Sobieszów", a district of this city at the Karkonosze park | 1 village in Podlasie, 503 km from Wrocław |
+| q04 | Puszczykowo | node/31613303, `place=town` | cited "Puszczykówko" (station in this town) and the Wielkopolski park around it | 2 villages, 121 and 228 km from Wrocław, away from the park |
+| q04 | Mosina | node/1901727112, `place=town` | cited "Mosina Wielkopolski Park Narodowy" | 3 villages, 234-289 km from Wrocław |
+| q04 | Luboń (`maps_loop` only) | node/354512367, `place=town` | round 2 added it as the town that "borders and includes a small part of Greater Poland National Park", south of Poznań | 1 village in Pomerania, 327 km from Wrocław |
+
+**Test A result (2026-11-30).** Over its 2 finished questions (D1), `maps` listed 18 towns and `maps_loop` 18
+(15 shared; `maps_loop` swapped Wieliczka, Oświęcim and Kudowa-Zdrój for Bielsko-Biała, Kędzierzyn-Koźle and
+Luboń). Neither has a town that breaks a limit: 0 of 18 (0%). Each has one unfit town, Jelenia Góra on q04: 1 of
+18 (5.6%). Both are **stop** on the first rule (0% ≤ 5% and 5.6% ≤ 10%), so rival A (`maps_loop`) says stop.
+The loop changed 3 of 18 towns and no share. A stop holds unless 3 towns broke a limit (3 of 18 = 16.7%, go)
+or 3 more were unfit (4 of 18 = 22.2% after a between); one or two flips give a between that the pooled rule
+settles as stop. Numbers from `score.py score` on a scratch sheet holding only the 36 test-A rows.
+
 ### Test B: chat apps
 
 | App | Date | Plan | Model name shown | Temporary chat | Questions answered | Notes |
 |---|---|---|---|---|---|---|
-| Gemini web app | 2026-11-29, 18:45-18:52 CET | free (an Upgrade button is shown; no plan badge) | Auto (mode picker default; no model name shown) | yes, each question after a fresh page load | 7 of 12 (q01-q07); q08-q12 blocked by a usage limit, see D3 | searched the web on every answer (status line or source chips); no Maps mention |
+| Gemini web app | 2026-11-29, 18:45-18:52 CET (q01-q07); 2026-11-30, 13:42-13:47 CET (q08-q12) | free (an Upgrade button is shown; no plan badge) | Auto (mode picker default; no model name shown) | yes, each question after a fresh page load | 12 of 12 (q01-q07 on 2026-11-29; q08-q12 on 2026-11-30 after the usage-limit reset, see D3) | searched the web on every answer (status line or source chips); no Maps mention; no limit hit on 2026-11-30 |
 | ChatGPT web app | 2026-11-29, ~19:00-19:35 CET | not shown (signed in; account not recorded) | no model name shown; thinking-effort picker at default Medium (answers show thinking time) | yes, each question in a fresh page via `?temporary-chat=true` | 12 of 12 (q01-q12; q09-q12 run by a second fixer, 2026-11-29 ~19:05-19:35 CET); no usage limit hit | searched the web on at least q01 and q08; see D4 , D5 |
 
 Reserve round (only for rival B, only after "between"): *not yet known*.
@@ -249,7 +272,7 @@ Every departure from the pre-registration is listed here and in `RESULTS.md`, wi
 |---|---|---|---|---|
 | D1 | 2026-11-29 17:17:50 | **Test A ended early: 2 of its 5 questions finished** (q01, q04). q07 stopped after round 1; q09 and q11 were not run | the Google project's own monthly spend cap (PLN 20) refused q07 round 2 with HTTP 429. The pre-registered response to a cap is to stop: no retry, no higher cap | rival A's shares rest on 18 towns from 2 questions (start cities Kraków and Wrocław), not about 45 from 5; they are rougher than planned. No question was swapped for another. q07's round-1 list is checked separately in `check-sheet-unfinished.csv` and counted for neither `maps` nor `maps_loop` (an unfinished conversation has no final list, and `run.py` writes the `maps` entry only when the conversation ends) |
 | D2 | 2026-11-29 | The Google cap fired while the ledger stood at **$3.1433**, below the script's own $4.50 stop | not known. PLN 20 is about US$5. Either Google bills more than the ledger books (at list price the ledger counts the first 5,000 grounded queries of the month as free; with none free it would be $7.1753), or the connectivity calls made before the ledger existed count too, or Google stops ahead of its cap | the ledger's US$ figures may be lower than Google's bill; the token counts come from the API and are not affected. Not verified against the billing console |
-| D3 | 2026-11-29 18:52 | **Gemini app test stopped at 7 of 12 questions** (q01-q07 done) | right after the q07 answer the app showed "Limit reached. Resets 10:25 PM" (a usage limit on the free account). Pre-registered response: stop, no workaround, no other account, no retry. q08-q12 are to be typed after the reset, still in fresh temporary chats | not known yet. If the remaining five are run later the same day or the next, the app may have changed in between; that is noted then. No question swapped for another |
+| D3 | 2026-11-29 18:52 | **Gemini app test stopped at 7 of 12 questions** (q01-q07 done) | right after the q07 answer the app showed "Limit reached. Resets 10:25 PM" (a usage limit on the free account). Pre-registered response: stop, no workaround, no other account, no retry. q08-q12 are to be typed after the reset, still in fresh temporary chats | q08-q12 were typed on **2026-11-30, 13:42-13:47 CET** (about 19 hours after q07), by a later fixer, with the same procedure (fresh page load, 'Turn on temporary chat', mode Auto, the exact text, one answer, no follow-up); no limit appeared. The app may have changed between the two sessions; nothing visible changed (same mode picker, same free plan, web search with source chips on every answer). No question swapped for another |
 | D4 | 2026-11-29 | **ChatGPT temporary chat opened with the URL `https://chatgpt.com/?temporary-chat=true`** instead of clicking the Temporary toggle; a one-time 'Meet temporary chat' dialog appeared once and was dismissed with Continue. The first typed attempt was lost to that dialog and a stray character, so the page was reloaded and q01 was typed again before anything was sent (nothing was sent twice) | same effect as the toggle; the app says a temporary chat may still use memory and custom instructions | possible personalisation of answers; not verifiable |
 | D5 | 2026-11-29 | **ChatGPT app test was paused at 8 of 12 questions** (q01-q08 done), then finished by a second fixer on 2026-11-29 ~19:05-19:35 CET (q09-q12, same procedure, fresh temporary chat each, all four searched the web, thinking 26-42 s, no limit) | the fixer's context limit, not an app limit; q09-q12 are to be run next in fresh temporary chats | none known yet |
 
