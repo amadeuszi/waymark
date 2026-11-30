@@ -608,7 +608,10 @@ into `main`.
 
 - Branch from `eval/design`. End in a pull request into `main`, merged with a merge commit, never squashed.
 - Change only the files you own (the tables below). `evals/gate1/` is read-only: import it, never edit it.
-  `.gitignore` stays as it is (`data/` is already ignored).
+  The root `.gitignore` stays as it is. One exception, added by A: `evals/.gitignore`. The root pattern `data/`
+  (local downloads) also matched `evals/data/`, where the committed datasets live and which would have stayed
+  hidden, so `evals/.gitignore` re-includes `/data/`. It also ignores `heldout*.jsonl` anywhere under `evals/`,
+  so a copy of the private held-out split cannot be staged by mistake.
 - Python 3.14, standard library only. Tracing (OpenTelemetry) is the one optional dependency, and only B has it.
 - Tests run with `python3 -m unittest` from the repo root, with no network and no keys (each test folder has an
   `__init__.py`, so discovery finds it). Each step lands with its tests.
