@@ -22,7 +22,7 @@ done
 python3 -m evals.harness report --results-dir "$R" --expect evals/replay/expected-summary.json
 ```
 
-The last line ends with `replay check: the summaries match`. That is the check CI runs on every
+The last line starts with `replay check: the summaries match`. That is the check CI runs on every
 pull request ([.github/workflows/ci.yml](../../.github/workflows/ci.yml)); a changed number fails
 it. Open `$R/README.md` for the table. Without `--results-dir`, runs go to `evals/results/`, which
 is committed: the scores of record.
@@ -172,7 +172,7 @@ otherwise by code (below).
 - **What gate 1 settled by hand, the harness decides by code alone.** A name that matches no place
   in Poland breaks `place` (`not_a_place`); a population whose place has no Wikidata link stays
   `unknown`; of several places with one name, gate 1's own tie-break picks. Gate 1 writes "settled
-  by hand" into the source of a cell a person decided. The sheet comparison prints such a cell
+  by hand" into the source of a cell an agent decided by a manual lookup. The sheet comparison prints such a cell
   apart when code decides otherwise. `--strict` does not fail on a hand-settled place only where
   the harness picked a different place (that row is exempt), nor on a hand-settled cell only where
   the harness says `unknown`. Today two: Lubań's population (`app_gemini`, d05: break by hand, unknown
@@ -212,7 +212,7 @@ own default, and the one production keeps).
 - Same-name places: the harness takes the candidate that does best against the limits and cannot apply
   METHOD's "the one the answer describes" clause (the answer schema has no place id or region). That is
   lenient and can understate the broken share: 79 of the 224 check-sheet rows had more than one
-  place with that name; code picked 78 and a person settled 1 (Kalisz). Populations gate 1 settled by hand stay `unknown` here.
+  place with that name; code picked 78 and an agent settled 1 by a manual lookup (Kalisz). Populations gate 1 settled by hand stay `unknown` here.
 - `nearest` on dev needs the timetable and, once, the network for its facts (online `grade`).
   Not graded online yet: on 2026-11-30 the public Overpass API answered HTTP 429 ("intended for
   browser-based and human-operated tools; for automated use, run a local instance") and the
