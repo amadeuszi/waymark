@@ -364,6 +364,24 @@ class CommandTest(unittest.TestCase):
                     self.assertIn("must not use the snapshot's facts folder", self.err.getvalue())
                     self.assertEqual(out, "")
 
+    def test_an_unreachable_overpass_exits_2_naming_instance_and_facts_folder(self):
+        class Offline(Fakes):
+            def places_near(self, stations, km):
+                raise urllib.error.URLError("Temporary failure in name resolution")
+
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "heldout.jsonl"
+            path.write_text(json.dumps(trap_item(), ensure_ascii=False) + "\n", encoding="utf-8")
+            err = io.StringIO()
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
+                code = trap_check.main([str(path), "--date", DAY.isoformat(), "--facts", f"{folder}/facts",
+                                        "--overpass", "https://example.org/api/interpreter"],
+                                       Offline({}).sources())
+        self.assertEqual(code, 2)
+        self.assertIn("https://example.org/api/interpreter", err.getvalue())
+        self.assertIn(f"{folder}/facts", err.getvalue())
+        self.assertIn("name resolution", err.getvalue())
+
     def test_dev_items_may_use_the_snapshots_facts_folder(self):
         dev = trap_item(id="d01", split="dev")
         with tempfile.TemporaryDirectory() as folder:

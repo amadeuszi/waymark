@@ -500,7 +500,13 @@ def main(argv: list[str] | None = None, sources: Sources | None = None) -> int:
         sources = real_sources()
     broken = 0
     for item in chosen:
-        report = check_item(item, days, sources)
+        try:
+            report = check_item(item, days, sources)
+        except (urllib.error.URLError, TimeoutError) as error:  # polite_overpass raises it after its last try
+            print(f"{item['id']}: no answer from Overpass instance {args.overpass} after {OVERPASS_TRIES} tries "
+                  f"({error}); the answers stored so far are in {facts}. Check the network or pass another "
+                  f"--overpass, then run again: stored answers are not asked twice", file=sys.stderr)
+            return 2
         print_report(item, report)
         broken += bool(item.get("trap")) and not report.ok
     print(f"{len(chosen)} item(s) checked, {broken} broken trap(s)")
