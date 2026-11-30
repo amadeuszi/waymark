@@ -10,7 +10,7 @@ and speaks up first when something changes.
 [![Status: gate 1 done, eval built](https://img.shields.io/badge/status-gate%201%20done%20%C2%B7%20eval%20built-1f6feb)](#roadmap)
 [![Code: MIT](https://img.shields.io/badge/code-MIT-2ea44f)](LICENSE)
 [![Guides: Wikivoyage CC BY-SA 4.0](https://img.shields.io/badge/guides-Wikivoyage%20CC%20BY--SA%204.0-0063bf)](https://www.wikivoyage.org/)
-[![Maps: OpenStreetMap ODbL](https://img.shields.io/badge/maps-OpenStreetMap%20ODbL-7ebc6f)](https://www.openstreetmap.org/copyright)
+[![Maps: OpenStreetMap ODbL](https://img.shields.io/badge/maps-OpenStreetMap%20ODbL-2e7d32)](https://www.openstreetmap.org/copyright)
 
 </div>
 
@@ -36,17 +36,20 @@ Waymark will:
 Waymark's first pitch was "a plain chatbot guesses, Waymark checks". Gate 1 tested it first, with no app code.
 The questions, the check rules and the decision rule were pushed before any system was asked, and every suggested
 town was checked against the rail timetable, OpenStreetMap and Wikidata. The assistants mostly kept the limits, so
-the pre-registered decision is **STOP**: on this evidence, "more correct than ChatGPT" is not a product. The margin
-on fit is narrow: ChatGPT's 11.8% unfit has a 95% interval that reaches 19.6%, near the 20% go line. Waymark now
-leads with what a single answer is not, a plan that lives through the trip and an agent that acts first.
+the pre-registered decision is **STOP**: on this evidence, there is little room for a product to win on keeping
+limits alone. The assistants' weak spot is fit, not limits: 11.8% of ChatGPT's towns were unfit, and the 95%
+intervals on that share reach 19.6% and 22.1% (neither pre-registered), close to the 20% go line. Waymark now
+leads with what one chat answer can't do: a plan that lives through the trip, and an agent that speaks up first.
 Code-checked limits stay, as a quiet guarantee.
 
-| System | Towns listed | Break a limit | Unfit |
-|---|---|---|---|
-| ChatGPT web app (the better of two chat apps), 18 questions | 102 | 3 of 102 (2.9%) | 12 of 102 (11.8%) |
-| Gemini API agent with Google Maps and Search, 2 of 5 questions finished | 18 | 0 of 18 (0.0%) | 1 of 18 (5.6%) |
+| System | Break a limit | Unfit |
+|---|---|---|
+| ChatGPT app, 18 questions | 3 of 102 (2.9%) | 12 of 102 (11.8%) |
+| Gemini + Maps agent, 2 of 5 questions | 0 of 18 (0.0%) | 1 of 18 (5.6%) |
 
-"Unfit" means the town lacks the thing asked for (a castle, a lake). One snapshot, one run per question. Code
+ChatGPT is the web app, the better of two chat apps. The agent is the Gemini API with Google Maps and Search and
+up to 2 self-checks; it finished 2 of 5 questions (the run hit its spend cap). Shares are of the towns listed;
+"unfit" means the town lacks the thing asked for (a castle, a lake). One snapshot, one answer per question. Code
 alone decided 214 of the 224 check rows, agents settled the other 10, and an independent re-check of 73 rows
 changed no cell. Method, every row and the caveats: [`evals/gate1/RESULTS.md`](evals/gate1/RESULTS.md).
 
