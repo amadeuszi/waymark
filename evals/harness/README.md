@@ -208,6 +208,10 @@ own default, and the one production keeps).
   count the same breaks and unfit towns over fewer towns (ChatGPT 3 and 12 of 98, `score.py` 3
   and 12 of 102), and Gemini's Lubań, settled by hand, is left out (3 broken of 81, `score.py`
   4 of 86).
+- Same-name places: the harness takes the candidate that does best against the limits and cannot apply
+  METHOD's "the one the answer describes" clause (the answer schema has no place id or region). That is
+  lenient and can understate the broken share; RUN-LOG has 53 same-name rows, and a person overrode 1
+  (Kalisz). Populations gate 1 settled by hand stay `unknown` here.
 - `nearest` on dev needs the timetable and, once, the network for its facts (online `grade`).
   Not graded online yet: on 2026-11-30 the public Overpass API answered HTTP 429 ("intended for
   browser-based and human-operated tools; for automated use, run a local instance") and the
