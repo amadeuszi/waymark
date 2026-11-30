@@ -78,6 +78,18 @@ def git_dirty() -> bool:
         return True
 
 
+def write_whole(path: Path, text: str) -> None:
+    """Write a whole file at once: into `<name>.tmp`, flushed to disk, then renamed over `<name>`.
+    A crash or a kill leaves the old file or the new one, never part of one."""
+    path = Path(path)
+    temporary = path.with_name(path.name + ".tmp")
+    with temporary.open("w", encoding="utf-8", newline="") as handle:
+        handle.write(text)
+        handle.flush()
+        os.fsync(handle.fileno())
+    os.replace(temporary, path)
+
+
 def sha256_file(path: Path) -> str:
     digest = hashlib.sha256()
     with Path(path).open("rb") as handle:
@@ -132,11 +144,8 @@ class RunFolder:
         return self.file(name).is_file()
 
     def write_json(self, name: str, data: dict) -> None:
-        """Write the whole file at once: a crash leaves the old file or the new one, never half."""
-        target = self.file(name)
-        temporary = target.with_name(target.name + ".tmp")
-        temporary.write_text(json.dumps(paths.public(data), ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
-        os.replace(temporary, target)
+        """Write the whole file at once (write_whole): a crash leaves the old file or the new one."""
+        write_whole(self.file(name), json.dumps(paths.public(data), ensure_ascii=False, indent=1) + "\n")
 
     def read_json(self, name: str) -> dict:
         try:

@@ -15,10 +15,16 @@ never edited.
 * **Offline** (`--offline`, and always in CI), a lookup not stored raises `FactsMissing`, naming
   it, instead of calling the network.
 
-A stored file that cannot be read (cut off, or edited by hand) raises `FactsCorrupt`, naming it,
-online and offline: the grade stops (exit 2) rather than leave towns ungraded for a broken folder.
-Only a fact that is not stored (offline), or a lookup that failed on the network, leaves a town
-ungraded.
+A station table is written whole: into `<name>.tmp`, renamed when complete
+(`results.write_whole`). A grade stopped mid-write leaves no part of a table where a later grade
+reads.
+
+A stored file that cannot be read raises `FactsCorrupt`, naming it, online and offline: the grade
+stops (exit 2) rather than leave towns ungraded, or grade them against a broken table. That is an
+answer that is not JSON, and a station table that is empty, not text, cut off (its last line has
+no line end), without stations, or with a row whose fields are missing or not numbers where
+numbers belong. Only a fact that is not stored (offline), or a lookup that failed on the network,
+leaves a town ungraded.
 
 Every stored file read is remembered in `used`, and every place a name was read as in
 `places_seen`, so the replay facts can be trimmed to exactly what the recorded answers need
@@ -31,6 +37,7 @@ import contextlib
 import csv
 import datetime as dt
 import hashlib
+import io
 import json
 import re
 from pathlib import Path
@@ -38,12 +45,18 @@ from pathlib import Path
 from evals.gate1 import check_towns as ct
 from evals.gate1 import train_time
 from evals.gate1.run import fold_name
+from evals.harness.results import write_whole
 
 GATE1_DATE = dt.date(2026, 12, 5)
 GATE1_WINDOW = "07:00-10:00"
 PLACES_QUERY_START = '[out:json][timeout:180];area["ISO3166-1"="PL"][admin_level=2]->.pl;('
 PLACES_BATCH = 25  # names per place search: one Overpass query instead of 25
 QUOTED_NAME = re.compile(r'\["name"=("(?:[^"\\]|\\.)*")\]')  # gate 1 writes ["name"="…"]
+STATION_FIELDS = ("station_id", "station", "lat", "lon", "calls_that_day", "fastest_min", "departure", "arrival",
+                  "changes", "uses_bus", "legs", "direct_min", "direct_departure", "direct_arrival",
+                  "direct_train")  # gate 1's train_time.station_table, one row per station of the feed
+STATION_NUMBERS = {"lat": float, "lon": float, "calls_that_day": int, "fastest_min": float, "changes": int,
+                   "direct_min": float}  # empty, or a number of this kind
 
 
 class FactsMissing(Exception):
@@ -64,6 +77,63 @@ def read_stored(path: Path) -> dict:
     except ValueError as error:  # JSONDecodeError and UnicodeDecodeError too
         raise FactsCorrupt(f"a stored fact cannot be read: {path} ({error}); restore it (git checkout, for "
                            "evals/replay/facts) or delete it, and an online grade fetches it again") from None
+
+
+def read_station_table(path: Path) -> list[dict]:
+    """A stored station table, checked whole; one that is cut off or broken raises FactsCorrupt.
+
+    A table lists every station of the feed, so it is never empty, and gate 1's writer ends every
+    line with a line end: a file whose last line has none was cut off mid-write."""
+    def corrupt(why: str) -> FactsCorrupt:
+        return FactsCorrupt(f"a station table cannot be read: {path} ({why}); restore it (git checkout, for "
+                            "evals/replay/facts) or delete it, and a grade with the timetable computes it again")
+
+    data = path.read_bytes()
+    if not data:
+        raise corrupt("empty")
+    try:
+        text = data.decode("utf-8")
+    except UnicodeDecodeError as error:
+        raise corrupt(f"not text: byte {error.start} is not UTF-8") from None
+    if not text.endswith("\n"):
+        raise corrupt("cut off: its last line has no line end")
+    reader = csv.DictReader(io.StringIO(text, newline=""))
+    rows = []
+    try:
+        missing = [field for field in STATION_FIELDS if field not in (reader.fieldnames or ())]
+        if missing:
+            raise corrupt(f"its header lacks {', '.join(missing)}")
+        for row in reader:
+            where = f"line {reader.line_num}"
+            if None in row:
+                raise corrupt(f"{where} has more fields than the header")
+            lacking = [field for field in STATION_FIELDS if row[field] is None]
+            if lacking:
+                raise corrupt(f"{where} has no {', '.join(lacking)}")
+            if not row["station_id"] or not row["station"]:
+                raise corrupt(f"{where} names no station")
+            for field, kind in STATION_NUMBERS.items():
+                if row[field]:
+                    try:
+                        kind(row[field])
+                    except ValueError:
+                        raise corrupt(f"{where}: {field} {row[field][:20]!r} is not a number") from None
+            rows.append(row)
+    except csv.Error as error:
+        raise corrupt(f"line {reader.line_num}: {error}") from None
+    if not rows:
+        raise corrupt("no stations, only a header")
+    return rows
+
+
+def write_station_table(path: Path, rows: list[dict]) -> None:
+    """Write a station table whole (results.write_whole), as gate 1's writer lays it out."""
+    text = io.StringIO(newline="")
+    writer = csv.DictWriter(text, fieldnames=list(rows[0].keys()))
+    writer.writeheader()
+    writer.writerows(rows)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    write_whole(path, text.getvalue())
 
 
 def cache_name(query: str, prefix: str = "") -> str:
@@ -203,11 +273,6 @@ class Facts:
                                    + ("offline" if self.offline else "no timetable file (WAYMARK_DATA_DIR)"))
             feed = train_time.Feed(str(self.gtfs))
             rows = train_time.station_table(feed, date, feed.find_station(start), train_time.parse_window(window))
-            path.parent.mkdir(parents=True, exist_ok=True)
-            with path.open("w", encoding="utf-8", newline="") as handle:
-                writer = csv.DictWriter(handle, fieldnames=list(rows[0].keys()))
-                writer.writeheader()
-                writer.writerows(rows)
+            write_station_table(path, rows)
         self.used.add(path)
-        with path.open(encoding="utf-8", newline="") as handle:
-            return list(csv.DictReader(handle))
+        return read_station_table(path)

@@ -46,6 +46,33 @@ class FactsFolder(Base):
         self.assertEqual(code, 2, err)
         self.assertIn(f"a stored fact cannot be read: {cut}", err)
 
+    def test_a_cut_or_broken_station_table_exits_2_naming_the_file(self):
+        # A table read as complete when it is not would make every missing station a no_car and
+        # train_time break: false numbers with exit 0. Each way a table breaks stops the grade.
+        table = (FACTS / "stations-q01.csv").read_bytes()  # d01's start station, Kraków Główny
+        lines = table.split(b"\r\n")
+        broken = {
+            "empty": (b"", "(empty)"),
+            "header only": (lines[0] + b"\r\n", "(no stations, only a header)"),
+            "cut after 200 bytes": (table[:200], "(cut off: its last line has no line end)"),
+            "cut mid-line": (table[:table.index(b"\r\n", 5000) - 3], "(cut off: its last line has no line end)"),
+            "not text": (bytes(range(256)) * 8, "(not text: byte 128 is not UTF-8)"),
+            "a row with fields missing": (b"\r\n".join([lines[0], lines[1], lines[2].rsplit(b",", 4)[0], *lines[3:]]),
+                                          "(line 3 has no direct_min, direct_departure, direct_arrival, "
+                                          "direct_train)"),
+            "a number that is not one": (b"\r\n".join([lines[0], lines[1].replace(b",52.1", b",5x.1", 1), *lines[2:]]),
+                                         "(line 2: lat '5x.10372716493' is not a number)"),
+        }
+        for name, (data, why) in broken.items():
+            for options in (("--offline",), ()):
+                with self.subTest(name, options=options):
+                    copy = self.other / f"facts-{len(options)}-{name.replace(' ', '-')}"
+                    shutil.copytree(FACTS, copy)
+                    (copy / "stations-q01.csv").write_bytes(data)
+                    code, err = self.grade_with(*options, "--facts", str(copy))
+                    self.assertEqual(code, 2, err)
+                    self.assertIn(f"a station table cannot be read: {copy / 'stations-q01.csv'} {why}", err)
+
     def test_a_facts_folder_that_does_not_exist_exits_2(self):
         for options in (("--offline",), ()):
             with self.subTest(options=options):
