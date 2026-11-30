@@ -1,0 +1,140 @@
+{
+ "run_id": "20261130T1427Z-replay-gate1-maps-290624f",
+ "system": "replay:gate1/maps",
+ "split": "dev",
+ "k": 1,
+ "seed": 1,
+ "resamples": 10000,
+ "n_items": 18,
+ "n_answered": 2,
+ "n_skipped": 16,
+ "towns": {
+  "listed": 18,
+  "counted": 18,
+  "decided": 18,
+  "unknown": 0,
+  "ungraded": 0
+ },
+ "metrics": {
+  "limits_broken": {
+   "value": 0.0,
+   "low": 0.0,
+   "high": 0.0,
+   "method": "cluster_bootstrap",
+   "numerator": 0,
+   "denominator": 18,
+   "n_answered": 2,
+   "unit": "town"
+  },
+  "unfit": {
+   "value": 0.055556,
+   "low": 0.0,
+   "high": 0.125,
+   "method": "cluster_bootstrap",
+   "numerator": 1,
+   "denominator": 18,
+   "n_answered": 2,
+   "unit": "town"
+  },
+  "fitting_towns": {
+   "value": 8.5,
+   "low": 7.0,
+   "high": 10.0,
+   "method": "cluster_bootstrap",
+   "numerator": 17,
+   "denominator": 2,
+   "n_answered": 2,
+   "unit": "question"
+  },
+  "pass_k": {
+   "value": 1.0,
+   "low": 0.34238,
+   "high": 1.0,
+   "method": "wilson",
+   "numerator": 2,
+   "denominator": 2,
+   "n_answered": 2,
+   "unit": "question"
+  },
+  "nothing_fits_said": {
+   "value": null,
+   "low": null,
+   "high": null,
+   "method": "none",
+   "numerator": 0,
+   "denominator": 0,
+   "n_answered": 0,
+   "unit": "question"
+  },
+  "citations_valid": {
+   "value": null,
+   "low": null,
+   "high": null,
+   "method": "none",
+   "numerator": 0,
+   "denominator": 0,
+   "n_answered": 0,
+   "unit": "claim"
+  },
+  "cost_per_answer": {
+   "value": 0.265598,
+   "low": 0.260877,
+   "high": 0.270318,
+   "method": "cluster_bootstrap",
+   "numerator": 0.531195,
+   "denominator": 2,
+   "n_answered": 2,
+   "unit": "usd"
+  },
+  "cost_per_answer_keeping_limits": {
+   "value": 0.265598,
+   "low": 0.260877,
+   "high": 0.270318,
+   "method": "cluster_bootstrap",
+   "numerator": 0.531195,
+   "denominator": 2,
+   "n_answered": 2,
+   "unit": "usd"
+  },
+  "seconds_median": {
+   "value": 180.15,
+   "low": null,
+   "high": null,
+   "method": "none",
+   "numerator": null,
+   "denominator": 2,
+   "n_answered": 2,
+   "unit": "seconds"
+  },
+  "seconds_slowest_5": {
+   "value": 192.435,
+   "low": null,
+   "high": null,
+   "method": "none",
+   "numerator": null,
+   "denominator": 2,
+   "n_answered": 2,
+   "unit": "seconds"
+  },
+  "rounds_per_answer": {
+   "value": 1.0,
+   "low": 1.0,
+   "high": 1.0,
+   "method": "cluster_bootstrap",
+   "numerator": 2.0,
+   "denominator": 2,
+   "n_answered": 2,
+   "unit": "calls"
+  },
+  "tool_calls_per_answer": {
+   "value": 21.0,
+   "low": 18.0,
+   "high": 24.0,
+   "method": "cluster_bootstrap",
+   "numerator": 42.0,
+   "denominator": 2,
+   "n_answered": 2,
+   "unit": "calls"
+  }
+ }
+}
