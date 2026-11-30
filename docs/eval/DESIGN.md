@@ -456,3 +456,81 @@ format. A team-built harness is common when the checks are domain code, as here;
 (RAG faithfulness, toxicity) often start from a framework instead. Phoenix or Langfuse is a matter of taste: both
 are widely used. Phoenix cannot run on this machine until Python's venv support is installed ([section
 7](#7-open-questions)); until then traces stay in `traces.jsonl`.
+
+## 4. Architecture
+
+One command answers, grades and reports. Answering and grading are separate steps, so old answers can be graded
+again after a grader fix without paying again; the replay eval is exactly that.
+
+```mermaid
+flowchart LR
+  data[("dataset v1<br/>dev.jsonl, held-out")] --> runner["runner<br/>cli.py"]
+  config["run config<br/>date, timetable, k, budget"] --> runner
+  runner --> sys["system adapters<br/>nearest, replay, plain, command, waymark"]
+  sys --> answers["answers.jsonl"]
+  sys -.->|spans| tracing["tracing.py"]
+  tracing --> traces["traces.jsonl"]
+  tracing -.->|"OTLP over HTTP, optional"| phoenix["Arize Phoenix<br/>trace viewer"]
+  facts[("facts cache<br/>OSM, Wikidata, train times")] --> gcode
+  answers --> gcode["code graders<br/>gate 1 checks"]
+  answers --> gjudge["LLM judge<br/>from E7"]
+  traces --> gtrace["trace checks<br/>from E5"]
+  gcode --> grades["grades.jsonl"]
+  gtrace --> grades
+  gjudge --> grades
+  grades --> stats["stats.py<br/>bootstrap, Wilson, paired"]
+  stats --> summary["summary.json"]
+  summary --> table["results/README.md"]
+```
+
+How one item flows: the runner reads the item and fills in `{date}`; opens an `eval.item` span; calls the system
+under the budget ledger; checks the answer against its schema; appends it to `answers.jsonl`. The `grade` step
+runs the graders over every answer and writes `grades.jsonl`; `report` computes the statistics and writes
+`summary.json` and the table.
+
+The folder layout:
+
+```text
+evals/
+├── gate1/              gate 1, read-only: its checks are reused, never edited
+├── schema/             item, answer and result JSON Schemas
+├── data/v1/            dev.jsonl, heldout.sha256, snapshot.json, DATA-CARD.md
+├── dataset/            load and validate items, the fit-rule matcher, the trap check, tests
+├── harness/
+│   ├── cli.py          entry point: python3 -m evals.harness run | grade | report
+│   ├── systems/        nearest, replay, plain, command (waymark from E5)
+│   ├── graders/        the gate 1 adapter, citations, trace checks, the judge (E7)
+│   ├── providers.py    the one module that calls model APIs and writes chat spans
+│   ├── stats.py        cluster bootstrap, paired difference, Wilson
+│   ├── cost.py         price table, ledger, budget guard
+│   ├── tracing.py      OpenTelemetry when installed, otherwise JSONL
+│   ├── results.py      run folder, run.json, JSONL files
+│   ├── report.py       summary.json and results/README.md
+│   └── tests/
+├── replay/             the stored facts for the recorded answers, expected-summary.json
+├── results/            one folder per run, and the generated README.md table
+└── prices.json         dated prices with source URLs
+.github/workflows/ci.yml
+data/                   raw responses and caches (ignored by git)
+```
+
+Typical commands:
+
+```bash
+# offline, no keys: grade gate 1's recorded answers
+python3 -m evals.harness run --system replay:gate1/maps_loop --split dev
+# a paid run, under a cap
+python3 -m evals.harness run --system plain --model <model id> --split dev --k 3 --date 2026-12-12 --max-usd 5
+python3 -m evals.harness grade <run_id>
+python3 -m evals.harness report
+```
+
+The choices behind it:
+
+| Choice | Why |
+|---|---|
+| Answering and grading are separate steps | grade again after a fix without paying again; replay is grading recorded answers |
+| JSONL files, one row per thing | readable in a diff, easy to append; a run that crashes keeps what it has |
+| Standard library only, tracing optional | runs on this machine today and in CI, with nothing to install |
+| Gate 1's checks reused through one adapter | they were already checked by hand in gate 1; if their code moves, one file changes |
+| One provider module | one place for API calls, cost, retries and `chat` spans |
