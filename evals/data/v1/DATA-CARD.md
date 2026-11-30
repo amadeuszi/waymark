@@ -59,6 +59,9 @@ that kind under other tags inside the boundaries of two reachable cities. A syst
 right about the world but graded wrong, so the trap was not clean. Lesson for v2: before keeping a trap, also
 search for the thing by its other tags and by its name.
 
+**Open checks:** that search (other tags and name) for the two kept traps, and the check that every regular
+held-out item has at least one answer, are still to run; until then the traps rest on `trap_check.py` alone.
+
 Gate 1's Overpass instance was full that day, so the lookups were answered by the VK Maps instance
 (`https://maps.mail.ru/osm/tools/overpass/api/`, listed on the OpenStreetMap wiki). They are stored in
 `$WAYMARK_DATA_DIR/heldout-v1/check/`, each with the instance that gave it, so a re-run needs no network.
