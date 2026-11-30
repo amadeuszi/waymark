@@ -19,10 +19,12 @@ import time
 from pathlib import Path
 from typing import Iterator
 
+from evals.dataset.load import check_date, load_snapshot, load_split
 from evals.harness import paths, results, tracing
 from evals.harness.cost import Budget, Prices
 from evals.harness.results import ANSWERS, RUN, TRACES, ResultsError, RunFolder
-from evals.harness.systems import RunContext, SkipItem, SystemSpecError, error_answer, make_system
+from evals.harness.systems import (RunContext, SkipItem, SystemSpecError, answer_problems, error_answer,
+                                   make_system)
 
 DEFAULT_DATE = dt.date(2026, 12, 5)  # gate 1's Saturday: its recorded answers name this day
 DAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
@@ -86,6 +88,8 @@ def answer_all(system, items: list[dict], date: dt.date, k: int = 1, tracer=None
                 except Exception as error:  # noqa: BLE001 - any failure of a system is its answer
                     answer = error_answer(item["id"], system.name, repeat, f"{type(error).__name__}: {error}",
                                           seconds=round(time.monotonic() - started, 3))
+                if answer is not None:
+                    answer = checked(answer, item["id"], system.name, repeat, started)
                 if answer is None:
                     span.set_attribute("eval.skipped", True)
                 else:
@@ -140,6 +144,7 @@ def execute_run(system, items: list[dict], *, dataset: dict, root: Path = paths.
     created = results.utc_now()
     record = run_record("", system, dataset=dataset, date=date, k=k, seed=seed, max_usd=max_usd,
                         created=created)
+    record.update(snapshot_record(date))
     record["run_id"] = run_id or results.make_run_id(system.name, created, record["git_sha"])
     folder = RunFolder.create(root, record["run_id"])
     folder.write_json(RUN, record)
@@ -165,6 +170,41 @@ def execute_run(system, items: list[dict], *, dataset: dict, root: Path = paths.
     return folder
 
 
+def checked(answer, item_id: str, system_name: str, repeat: int, started: float) -> dict:
+    """The answer if it is valid and answers this item; otherwise an `error` answer saying why."""
+    problems = answer_problems(answer) if isinstance(answer, dict) else ["$: not an object"]
+    if not problems and (answer["item_id"], answer["repeat"]) != (item_id, repeat):
+        problems = [f"answers {answer['item_id']} repeat {answer['repeat']}, not {item_id} repeat {repeat}"]
+    if not problems:
+        return answer
+    trace_id = answer.get("trace_id") if isinstance(answer, dict) else None
+    return error_answer(item_id, system_name, repeat, "invalid answer: " + "; ".join(problems[:5]),
+                        seconds=round(time.monotonic() - started, 3),
+                        trace_id=trace_id if isinstance(trace_id, str) and len(trace_id) == 32 else None)
+
+
+def snapshot_record(date: dt.date, root: Path = paths.DATASET_DIR) -> dict:
+    """The timetable snapshot the run uses; a date it does not cover is refused."""
+    snapshot = load_snapshot(root)
+    try:
+        check_date(snapshot, date)
+    except ValueError as error:
+        raise UsageError(str(error)) from None
+    return {"timetable_sha256": snapshot["timetable"]["sha256"], "facts_snapshot": snapshot["facts"]["id"]}
+
+
+def load_items(args) -> tuple[list[dict], dict]:
+    """The items of --split (A's load_split, validated) or of --items, and their dataset record."""
+    if args.split:
+        root = args.data_root or paths.DATASET_DIR
+        try:
+            items = load_split(args.split, root)
+        except (ValueError, FileNotFoundError) as error:
+            raise UsageError(str(error)) from None
+        return items, dataset_record(Path(root) / f"{args.split}.jsonl", Path(root).name, args.split)
+    return read_items(args.items), dataset_record(args.items)
+
+
 def parse_date(text: str) -> dt.date:
     try:
         return dt.date.fromisoformat(text)
@@ -180,7 +220,10 @@ def build_parser() -> argparse.ArgumentParser:
     run = commands.add_parser("run", help="answer every item with one system; writes a run folder")
     run.add_argument("--system", required=True,
                      help="nearest | replay:gate1/<name> | plain | command[:<label>]")
-    run.add_argument("--items", type=Path, required=True, help="items to answer, one JSON object per line")
+    source = run.add_mutually_exclusive_group(required=True)
+    source.add_argument("--split", choices=("dev", "heldout"), help="a split of dataset v1")
+    source.add_argument("--items", type=Path, help="items to answer, one JSON object per line")
+    run.add_argument("--data-root", type=Path, help="the split's folder (the private one for heldout)")
     run.add_argument("--date", type=parse_date, help=f"travel date (default {DEFAULT_DATE})")
     run.add_argument("--k", type=int, default=1, help="repeats per item (default 1)")
     run.add_argument("--model", help="plain: the model id")
@@ -219,8 +262,8 @@ def cmd_run(args) -> int:
         raise UsageError("--k must be 1 or more")
     system = make_system(args.system, {"model": args.model, "provider": args.provider,
                                        "max_output_tokens": args.max_output_tokens, "command": args.command})
-    items = read_items(args.items)
-    folder = execute_run(system, items, dataset=dataset_record(args.items), root=args.results_dir,
+    items, dataset = load_items(args)
+    folder = execute_run(system, items, dataset=dataset, root=args.results_dir,
                          date=travel_date(system, args.date), k=args.k, seed=args.seed, max_usd=args.max_usd,
                          max_steps=args.max_steps, deadline_seconds=args.deadline)
     total = folder.read_json(RUN)["totals"]

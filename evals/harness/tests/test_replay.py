@@ -2,13 +2,15 @@
 
 from __future__ import annotations
 
+import contextlib
 import datetime as dt
+import io
 import tempfile
 import unittest
 from pathlib import Path
 
 from evals.harness import cli
-from evals.harness.results import ANSWERS, RUN
+from evals.harness.results import ANSWERS, RUN, result_problems
 from evals.harness.systems import RunContext, SkipItem, SystemSpecError, make_system
 from evals.harness.systems.replay import RECORDED_DATE, ReplaySystem, gate1_question
 from evals.harness.tests.answers import gate1_items, shape_problems
@@ -94,6 +96,22 @@ class Run(unittest.TestCase):
             self.assertEqual((totals["answers"], totals["skipped"], totals["error"]), (2, 1, 0))
             self.assertEqual([a["item_id"] for a in folder.rows(ANSWERS)], ["d01", "d04"])
             self.assertEqual(folder.read_json(RUN)["travel_date"], "2026-12-05")
+
+    def test_dev_split_run_writes_valid_answers_and_run_json(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with contextlib.redirect_stdout(io.StringIO()):
+                code = cli.main(["run", "--system", "replay:gate1/maps_loop", "--split", "dev", "--results-dir", tmp])
+            self.assertEqual(code, 0)
+            (folder,) = [cli.RunFolder(path) for path in Path(tmp).iterdir()]
+            record = folder.read_json(RUN)
+            self.assertEqual(result_problems("run", record), [])
+            self.assertEqual((record["dataset"]["split"], record["timetable_sha256"][:16], record["facts_snapshot"]),
+                             ("dev", "04488f41775c2adf", "gate1"))
+            answers = folder.rows(ANSWERS)
+            self.assertEqual([(a["item_id"], a["status"]) for a in answers],
+                             [("d01", "ok"), ("d04", "ok"), ("d07", "error")])
+            self.assertTrue(all(shape_problems(a) == [] for a in answers))
+            self.assertEqual(record["totals"]["skipped"], 15)
 
     def test_a_recording_answers_only_for_its_date(self):
         system = make_system("replay:gate1/maps")

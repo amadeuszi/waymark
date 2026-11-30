@@ -68,6 +68,25 @@ class Items(unittest.TestCase):
             cli.fill_date({"id": "d01", "question": "no date here"}, dt.date(2026, 12, 12))
 
 
+class Split(unittest.TestCase):
+    def test_dev_split_loads_with_the_dataset_loader(self):
+        args = cli.build_parser().parse_args(["run", "--system", "nearest", "--split", "dev"])
+        items, dataset = cli.load_items(args)
+        self.assertEqual([item["id"] for item in items], [f"d{n:02d}" for n in range(1, 19)])
+        self.assertEqual((dataset["version"], dataset["split"], dataset["file"]),
+                         ("v1", "dev", "evals/data/v1/dev.jsonl"))
+
+    def test_split_or_items_not_both(self):
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err), self.assertRaises(SystemExit):
+            cli.build_parser().parse_args(["run", "--system", "nearest", "--split", "dev", "--items", "x"])
+
+    def test_a_date_outside_the_snapshot_is_refused(self):
+        with self.assertRaisesRegex(cli.UsageError, "outside the timetable snapshot"):
+            cli.snapshot_record(dt.date(2027, 1, 9))
+        self.assertEqual(cli.snapshot_record(dt.date(2026, 12, 12))["facts_snapshot"], "gate1")
+
+
 class AnswerAll(unittest.TestCase):
     def test_every_item_and_repeat_and_skips(self):
         system = EchoSystem()
@@ -77,6 +96,22 @@ class AnswerAll(unittest.TestCase):
                          [("d01", 1, False), ("d01", 2, False), ("d04", 1, False), ("d04", 2, False),
                           ("d07", 1, True), ("d07", 2, True)])
         self.assertTrue(all("{date}" not in question for _, question, _ in system.seen))
+
+    def test_an_invalid_answer_becomes_an_error_answer(self):
+        class Sloppy(EchoSystem):
+            def answer(self, item, ctx):
+                answer = super().answer(item, ctx)
+                if item["id"] == "d01":
+                    answer["towns"] = [{"name": ""}]  # no claims, empty name
+                if item["id"] == "d04":
+                    answer["item_id"] = "d05"
+                return answer
+
+        got = list(cli.answer_all(Sloppy(), cli.read_items(FIXTURE)[:2], dt.date(2026, 12, 12)))
+        first, second = got[0][2], got[1][2]
+        self.assertEqual((first["status"], second["status"]), ("error", "error"))
+        self.assertIn("invalid answer: $.towns[0]", first["error"])
+        self.assertIn("answers d05 repeat 1, not d04", second["error"])
 
     def test_unknown_system_exits_2(self):
         err = io.StringIO()

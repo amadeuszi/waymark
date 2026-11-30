@@ -20,11 +20,20 @@ import re
 import subprocess
 from pathlib import Path
 
+from evals.dataset.jsonschema_lite import validate
 from evals.harness import paths
 
 RUN, ANSWERS, GRADES, TRACES, SUMMARY = ("run.json", "answers.jsonl", "grades.jsonl", "traces.jsonl",
                                          "summary.json")
 NO_GIT = "0000000"
+
+
+RESULT_SCHEMA = json.loads(paths.RESULT_SCHEMA.read_text(encoding="utf-8"))
+
+
+def result_problems(kind: str, instance: dict) -> list[str]:
+    """Check run.json (`run`), a grades.jsonl row (`grade`) or summary.json (`summary`)."""
+    return validate(instance, {"$ref": f"#/$defs/{kind}", "$defs": RESULT_SCHEMA["$defs"]})
 
 
 class ResultsError(Exception):
