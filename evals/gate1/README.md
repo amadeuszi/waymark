@@ -11,7 +11,7 @@ This file is the short entry point. The details:
 | [`BASELINES.md`](BASELINES.md) | what a baseline is, and every system in the test: model, tools, how it runs, why it is here |
 | [`METHOD.md`](METHOD.md) | questions, limit checks, prompts, scoring, thresholds, threats to validity, how to reproduce |
 | [`RUN-LOG.md`](RUN-LOG.md) | a dated log of every design step, trial call and cost, then the runs |
-| `RESULTS.md` | the results, written after the run |
+| [`RESULTS.md`](RESULTS.md) | the results, written after the run |
 
 ## The question
 

@@ -91,7 +91,7 @@ What the trials settled:
 ## 2026-11-29: documentation
 
 - The run is documented for a later write-up: [`BASELINES.md`](BASELINES.md) (what each system is and why it
-  is a baseline), [`METHOD.md`](METHOD.md) (how everything is checked and decided), this log, and `RESULTS.md`
+  is a baseline), [`METHOD.md`](METHOD.md) (how everything is checked and decided), this log, and [`RESULTS.md`](RESULTS.md)
   after the run. [`README.md`](README.md) stays the short entry point.
 
 ## Pre-registration push
