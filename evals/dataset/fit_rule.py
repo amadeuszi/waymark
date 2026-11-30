@@ -11,9 +11,11 @@ An item's `fit.osm` holds Overpass filters (which objects to fetch around a town
     "key": {"not": "v"}         the tag is missing or is not v
     "key": {"in": ["a", "b"]}   the tag is one of the values
     "key": {"has": "v"}         the tag is a ";" list that contains v (parts are trimmed)
-    "key": {"below": n}         the tag is a number below n; a ";" or "," list counts when its
-                                smallest number is below n, as gate 1's gauge check reads "600;750"
-    "key": {"missing": true}    the tag is not set ({"missing": false}: it is set)
+    "key": {"below": n}         the tag is a whole number below n; a ";" or "," list counts when
+                                its smallest whole number is below n, as gate 1's gauge check reads
+                                "600;750" ("762.5" holds no whole number, so it never matches)
+    "key": {"missing": true}    the tag is not set ({"missing": false}: it is set and not empty,
+                                as gate 1 reads `"water" not in tags` and `bool(tags.get("name"))`)
     "key": {"starts": ["a"]}    the tag starts with one of the values, ignoring case
     {...}                       every key of one match object must hold
     [{...}, {...}]              a list of match objects: any one of them is enough
@@ -47,7 +49,7 @@ from typing import Iterable, Mapping
 
 __all__ = ["fit_matches", "missing_parts"]
 
-NUMBER = re.compile(r"^[0-9]+(\.[0-9]+)?$")
+WHOLE_NUMBER = re.compile(r"^[0-9]+$")
 
 
 def fit_matches(match: dict | list, tags: Mapping[str, str]) -> bool:
@@ -93,13 +95,13 @@ def _holds(key: str, condition: object, value: str | None) -> bool:
         numbers = _numbers(value)
         return bool(numbers) and min(numbers) < wanted
     if form == "missing":
-        return (value is None) == wanted
+        return value is None if wanted else bool(value)
     if form == "starts":
         return value is not None and value.lower().startswith(tuple(w.lower() for w in wanted))
     raise ValueError(f"{key}: unknown match form {form!r}")
 
 
-def _numbers(value: str | None) -> list[float]:
-    """'750' -> [750.0]; '600;750' -> [600.0, 750.0]; 'standard' -> []."""
+def _numbers(value: str | None) -> list[int]:
+    """'750' -> [750]; '600;750' -> [600, 750]; 'standard' and '762.5' -> []."""
     parts = (part.strip() for part in str(value or "").replace(",", ";").split(";"))
-    return [float(part) for part in parts if NUMBER.match(part)]
+    return [int(part) for part in parts if WHOLE_NUMBER.match(part)]

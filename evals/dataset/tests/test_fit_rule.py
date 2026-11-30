@@ -37,7 +37,11 @@ class FormTest(unittest.TestCase):
         self.keeps_and_drops(match, {"gauge": "750"}, {"gauge": "1435"})
         self.assertTrue(fit_matches(match, {"gauge": "1435;600"}), "the smallest of a list counts")
         self.assertTrue(fit_matches(match, {"gauge": "1435, 600"}), "a comma list too, as gate 1 reads it")
-        self.assertTrue(fit_matches({"gauge": {"below": 1000}}, {"gauge": "762.5"}), "decimals are numbers")
+        self.assertFalse(fit_matches({"gauge": {"below": 1000}}, {"gauge": "762.5"}),
+                         "whole numbers only, as gate 1's gauge check reads them")
+        self.assertFalse(fit_matches(match, {"gauge": "1000.0"}), "1000.0 is not a whole number")
+        self.assertTrue(fit_matches(match, {"gauge": "1000.0;750"}), "the whole numbers of a list still count")
+        self.assertFalse(fit_matches(match, {"gauge": "-600"}), "a sign is not a digit")
         self.assertFalse(fit_matches(match, {"gauge": "standard"}), "no number, no match")
         self.assertFalse(fit_matches(match, {}))
 
@@ -45,6 +49,10 @@ class FormTest(unittest.TestCase):
         self.keeps_and_drops({"water": {"missing": True}}, {"natural": "water"},
                              {"natural": "water", "water": "river"})
         self.keeps_and_drops({"name": {"missing": False}}, {"name": "Gopło"}, {"natural": "water"})
+        self.assertFalse(fit_matches({"name": {"missing": False}}, {"name": ""}),
+                         "set means set and not empty, as gate 1's bool(tags.get('name'))")
+        self.assertFalse(fit_matches({"water": {"missing": True}}, {"water": ""}),
+                         "missing means not set, as gate 1's 'water' not in tags")
 
     def test_starts(self):
         match = {"name": {"starts": ["Jezioro", "Zalew"]}}
