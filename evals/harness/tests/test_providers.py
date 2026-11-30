@@ -14,7 +14,7 @@ from unittest import mock
 from evals.gate1 import run as gate1
 from evals.harness import cli, providers, tracing
 from evals.harness.cost import Budget, BudgetExceeded, Prices
-from evals.harness.providers import Completion, GoogleInteractions, HttpResult, OpenAIChat, ProviderError
+from evals.harness.providers import GoogleInteractions, HttpResult, OpenAIChat, ProviderError
 from evals.harness.results import ANSWERS, RUN, TRACES
 from evals.harness.systems import RunContext, SystemSpecError, make_system
 from evals.harness.systems.plain import PlainSystem, town_claims

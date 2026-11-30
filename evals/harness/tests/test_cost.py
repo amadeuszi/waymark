@@ -3,12 +3,10 @@
 from __future__ import annotations
 
 import json
-import re
 import tempfile
 import unittest
 from pathlib import Path
 
-from evals.harness import paths
 from evals.harness.cost import Budget, BudgetExceeded, PriceError, Prices
 
 TABLE = {"models": {"acme/small": {"input_per_million": 1.0, "cached_input_per_million": 0.25,

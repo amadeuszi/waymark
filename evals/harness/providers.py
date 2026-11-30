@@ -39,7 +39,7 @@ from pathlib import Path
 from typing import Callable
 
 from evals.gate1 import run as gate1
-from evals.harness import paths, tracing
+from evals.harness import paths
 from evals.harness.cost import BudgetExceeded
 
 MAX_RETRIES = 2
