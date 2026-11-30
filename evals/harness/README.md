@@ -167,6 +167,14 @@ own default, and the one production keeps).
   once gate 1's check sheet is complete, and check the shares `score.py` reports against
   `summary.json`.
 - `nearest` on dev needs the timetable and, once, the network for its facts (online `grade`).
+  Not graded online yet: on 2026-11-30 the public Overpass API answered HTTP 429 ("intended for
+  browser-based and human-operated tools; for automated use, run a local instance") and the
+  Wikidata query service 429 with a 1,000 s Retry-After. A 2-item slice did run the real path
+  (the timetable, a station table computed and stored, one place search fetched and stored),
+  which is how batched name searches and the fail-fast for a failed lookup came in. The grade
+  is incremental: run `grade <run_id>` again later and only what is missing is fetched. For
+  regular online grading, a local Overpass instance (or a dated OSM extract) is the production
+  answer.
 
 ## Tests
 
