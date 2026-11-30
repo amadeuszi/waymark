@@ -20,7 +20,7 @@ from evals.harness import tracing
 from evals.harness.graders.citations import grade_claims
 from evals.harness.graders.facts import Facts
 from evals.harness.graders.gate1 import CELLS, Gate1Grader, blank_cells, failures, is_graded, is_network_trouble, note
-from evals.harness.results import ANSWERS, GRADES, RUN, TRACES, RunFolder
+from evals.harness.results import ANSWERS, GRADES, RUN, SUMMARY, TRACES, RunFolder
 
 LAYER = "code"
 
@@ -80,7 +80,11 @@ def town_rows(run_id: str, answer: dict, item: dict, grader: Gate1Grader, tracer
 
 
 def grade_run(folder: RunFolder, items: dict[str, dict], facts: Facts, tracing_backend: str = "auto") -> list[dict]:
-    """Grade every answer of a run; write grades.jsonl (again from scratch) and eval.grade spans."""
+    """Grade every answer of a run; write grades.jsonl (again from scratch) and eval.grade spans.
+
+    grades.jsonl is replaced only once every answer is graded (RunFolder.replacing): a grade that
+    is stopped keeps the previous grades, or leaves none. The summary of the replaced grades is
+    removed with them; `report` writes it again."""
     record = folder.read_json(RUN)
     date = dt.date.fromisoformat(record["travel_date"])
     answers = folder.rows(ANSWERS)
@@ -88,12 +92,11 @@ def grade_run(folder: RunFolder, items: dict[str, dict], facts: Facts, tracing_b
     if missing:
         raise GradeError(f"answers to items not in the dataset: {', '.join(missing)} (is --data-root the "
                          "folder the run was made from?)")
-    folder.clear(GRADES)
     tracer = tracing.Tracer(folder.file(TRACES), backend=tracing_backend)
     grader = Gate1Grader(facts, date)
     out = []
     try:
-        with facts.use():
+        with facts.use(), folder.replacing(GRADES) as write:
             try:  # online: every listed name searched in a few batched queries, before the towns one by one
                 facts.prefetch_places([town["name"] for answer in answers if answer["status"] == "ok"
                                        for town in answer["towns"]])
@@ -112,8 +115,9 @@ def grade_run(folder: RunFolder, items: dict[str, dict], facts: Facts, tracing_b
                     span.set_attributes({"eval.grade.towns": len(rows) - 1,
                                          "eval.grade.failures": sum(bool(r["failures"]) for r in rows)})
                 for row in rows:
-                    folder.append(GRADES, row)
+                    write(row)
                 out += rows
     finally:
         tracer.close()
+    folder.clear(SUMMARY)
     return out

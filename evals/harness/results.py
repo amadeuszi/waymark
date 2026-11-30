@@ -8,10 +8,13 @@
 
 JSONL rows are appended one at a time and flushed to disk, so a run that crashes keeps every
 row written before the crash. A torn last line (the crash hit mid-write) is dropped on reading.
+A file derived whole from others (grades.jsonl) is written to `<name>.partial` and renamed only
+when it is complete, so a grade that is stopped leaves the previous file, or none, never part of one.
 """
 
 from __future__ import annotations
 
+import contextlib
 import datetime as dt
 import hashlib
 import json
@@ -25,6 +28,7 @@ from evals.harness import paths
 
 RUN, ANSWERS, GRADES, TRACES, SUMMARY = ("run.json", "answers.jsonl", "grades.jsonl", "traces.jsonl",
                                          "summary.json")
+PARTIAL = ".partial"
 NO_GIT = "0000000"
 
 
@@ -165,6 +169,21 @@ class RunFolder:
     def clear(self, name: str) -> None:
         """Remove a derived file (grades, summary) before writing it again."""
         self.file(name).unlink(missing_ok=True)
+
+    @contextlib.contextmanager
+    def replacing(self, name: str):
+        """Write a JSONL file whole: yields `write(row)`, which appends to `<name>.partial`; that file
+        replaces `<name>` only when the block ends without an error. Stopped (an error, Ctrl-C, a
+        killed process), the old file stays as it was, or there is none."""
+        partial = name + PARTIAL
+        self.clear(partial)
+        self.file(partial).touch()
+        try:
+            yield lambda row: self.append(partial, row)
+        except BaseException:
+            self.clear(partial)
+            raise
+        os.replace(self.file(partial), self.file(name))
 
 
 def list_runs(root: Path) -> list[RunFolder]:
