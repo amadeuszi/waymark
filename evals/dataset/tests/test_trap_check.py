@@ -176,6 +176,31 @@ class RuleShapeTest(unittest.TestCase):
         self.assertEqual(found("beach")["objects"], [], "a lake beach alone does not fit")
         self.assertEqual(len(found("beach", "coastline")["objects"]), 2)
 
+    def test_a_match_broader_than_its_parts_keeps_only_objects_a_part_matches(self):
+        fit = dict(trap_item()["fit"], osm={
+            "filters": ["way{where}[\"natural\"]"],
+            "match": {"natural": {"in": ["beach", "coastline", "sand"]}},
+            "all_of": [{"what": "beach area", "match": {"natural": "beach"}},
+                       {"what": "coastline way", "match": {"natural": "coastline"}}]})
+        rule = trap_check.gate1_rule(fit)
+        self.assertTrue(rule["keep"]({"natural": "beach"}))
+        self.assertFalse(rule["keep"]({"natural": "sand"}), "the match keeps sand, but no part asks for it")
+
+        def found(*kinds: str) -> dict:
+            answer = {"elements": [{"type": "way", "id": n, "center": {"lat": 54.5, "lon": 18.55},
+                                    "tags": {"natural": kind}} for n, kind in enumerate(kinds, start=1)]}
+            trap_check.check_towns.FIT[trap_check.TRAP_RULE_ID] = rule
+            try:
+                with mock.patch.object(trap_check.check_towns, "overpass", lambda q: answer):
+                    return trap_check.check_towns.fit_objects(trap_check.TRAP_RULE_ID, place(9, "Morze", 54.5, 18.55))
+            finally:
+                del trap_check.check_towns.FIT[trap_check.TRAP_RULE_ID]
+
+        self.assertEqual(found("sand", "beach")["objects"], [], "sand does not stand in for the coastline")
+        self.assertEqual(found("sand", "beach")["missing"], ["coastline way"])
+        both = found("sand", "beach", "coastline")["objects"]
+        self.assertEqual(sorted(o["id"] for o in both), [2, 3], "the sand way is not listed as a fit object")
+
     def test_a_radius_gate1_does_not_use_is_refused(self):
         fit = trap_item()["fit"]
         for within_km in (2.0, 5.0, 3.5):
