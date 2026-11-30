@@ -20,15 +20,13 @@ import json
 import os
 from pathlib import Path
 
-from .jsonschema_lite import validate
+from .validate import SPLITS, check_file
 
 __all__ = ["DEFAULT_ROOT", "SPLITS", "check_date", "data_dir", "facts_dir", "load_snapshot", "load_split",
            "snapshot_covers", "timetable_path"]
 
 REPO = Path(__file__).resolve().parents[2]
 DEFAULT_ROOT = REPO / "evals" / "data" / "v1"
-ITEM_SCHEMA_PATH = REPO / "evals" / "schema" / "item.schema.json"
-SPLITS = ("dev", "heldout")
 SNAPSHOT_FIELDS = {"timetable": ("file", "url", "version", "first_day", "last_day", "sha256"),
                    "facts": ("id", "folder")}
 
@@ -44,7 +42,8 @@ def data_dir() -> Path:
 def load_split(name: str, root: Path = DEFAULT_ROOT) -> list[dict]:
     """The items of one split (`<root>/<name>.jsonl`), validated, in file order.
 
-    Raises ValueError listing every problem as `file:line: field: problem`.
+    Validated by validate.py's checks (the schema and the rest); raises ValueError listing every
+    problem as `file:line: field: problem`.
     """
     if name not in SPLITS:
         raise ValueError(f"unknown split {name!r}; the splits are {', '.join(SPLITS)}")
@@ -52,38 +51,10 @@ def load_split(name: str, root: Path = DEFAULT_ROOT) -> list[dict]:
     if not path.is_file():
         hint = " (the held-out split lives outside the repo: pass root=)" if name == "heldout" else ""
         raise FileNotFoundError(f"{path}: no such file{hint}")
-    lines, problems = _read_jsonl(path)
-    schema = json.loads(ITEM_SCHEMA_PATH.read_text(encoding="utf-8"))
-    for line, item in lines:
-        problems += [f"{path}:{line}: {_field(message)}" for message in validate(item, schema)]
-        if isinstance(item, dict) and item.get("split", name) != name:
-            problems.append(f"{path}:{line}: split: {item['split']!r} in the {name} file")
+    items, problems = check_file(path, split=name)
     if problems:
         raise ValueError("\n".join(problems))
-    return [item for _, item in lines]
-
-
-def _read_jsonl(path: Path) -> tuple[list[tuple[int, object]], list[str]]:
-    """(line number, value) for every non-blank line, and a problem for each line that is not JSON."""
-    lines, problems = [], []
-    with path.open(encoding="utf-8") as handle:
-        for number, text in enumerate(handle, start=1):
-            if not text.strip():
-                continue
-            try:
-                lines.append((number, json.loads(text)))
-            except json.JSONDecodeError as error:
-                problems.append(f"{path}:{number}: item: not valid JSON ({error.msg}, column {error.colno})")
-    return lines, problems
-
-
-def _field(message: str) -> str:
-    """'$.limits[0].max_minutes: …' -> 'limits[0].max_minutes: …'; '$: …' -> 'item: …'."""
-    if message.startswith("$."):
-        return message[2:]
-    if message.startswith("$["):
-        return message[1:]
-    return "item" + message[1:] if message.startswith("$") else message
+    return items
 
 
 # ---- snapshot ---------------------------------------------------------------------------------

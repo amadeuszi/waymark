@@ -1,0 +1,221 @@
+#!/usr/bin/env python3
+"""Check split files: the item schema, plus what a schema cannot say.
+
+    python3 -m evals.dataset.validate evals/data/v1/dev.jsonl
+    python3 -m evals.dataset.validate "$WAYMARK_HELDOUT_DIR/heldout.jsonl"
+
+Exit 0 when every file is valid, 1 when any problem is found (one line each, as
+`file:line: field: problem`), 2 when a file cannot be read.
+
+Beyond the schema (evals/schema/item.schema.json):
+
+* ids are unique in a file, and their letter matches the split (d = dev, h = heldout);
+* the split matches the file (dev.jsonl holds dev items, heldout.jsonl held-out items);
+* a held-out item is new: gate 1's questions are public, so none may come back as held-out;
+* `{date}` appears exactly once in the question; the date the item was written is a real day;
+* the departure window is a real window (start before end, hours 00-23);
+* each limit type appears at most once, `place` and `train_time` are always there, each limit has
+  the fields its type needs and no field of another type, and a direct-train question asks
+  train_time for direct trains only;
+* each Overpass filter holds `{where}` exactly once.
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import json
+import re
+import sys
+from pathlib import Path
+
+from .jsonschema_lite import validate as schema_problems
+
+__all__ = ["SPLITS", "check_file", "check_items", "read_jsonl"]
+
+REPO = Path(__file__).resolve().parents[2]
+ITEM_SCHEMA_PATH = REPO / "evals" / "schema" / "item.schema.json"
+SPLITS = ("dev", "heldout")
+ID_LETTER = {"dev": "d", "heldout": "h"}
+DATE_SLOT = "{date}"
+WHERE_SLOT = "{where}"
+REQUIRED_LIMITS = ("place", "train_time")
+
+# The fields each limit type needs, and every type-specific field (gate 1's shapes).
+LIMIT_NEEDS = {
+    "place": (),
+    "region": ("name",),
+    "population": ("under",),
+    "no_car": ("station_within_km",),
+    "train_time": ("max_minutes", "passes_up_to_minutes", "direct_only", "station_within_km"),
+    "direct_train": (),
+}
+COMMON_LIMIT_FIELDS = {"type", "rule", "source"}
+WINDOW = re.compile(r"^(\d{2}):(\d{2})-(\d{2}):(\d{2})$")
+
+
+def read_jsonl(path: Path) -> tuple[list[tuple[int, object]], list[str]]:
+    """(line number, value) for every non-blank line, and a problem for each line that is not JSON."""
+    lines, problems = [], []
+    with Path(path).open(encoding="utf-8") as handle:
+        for number, text in enumerate(handle, start=1):
+            if not text.strip():
+                continue
+            try:
+                lines.append((number, json.loads(text)))
+            except json.JSONDecodeError as error:
+                problems.append(f"{path}:{number}: item: not valid JSON ({error.msg}, column {error.colno})")
+    return lines, problems
+
+
+def check_file(path: Path, split: str | None = None) -> tuple[list[dict], list[str]]:
+    """The items of one file and every problem found. `split` defaults to the file's name when it is
+    dev.jsonl or heldout.jsonl; otherwise each item's own split is used."""
+    path = Path(path)
+    if split is None and path.stem in SPLITS:
+        split = path.stem
+    lines, problems = read_jsonl(path)
+    problems += check_items(path, lines, split)
+    return [item for _, item in lines], problems
+
+
+def check_items(path: Path, lines: list[tuple[int, object]], split: str | None = None) -> list[str]:
+    schema = json.loads(ITEM_SCHEMA_PATH.read_text(encoding="utf-8"))
+    problems: list[str] = []
+    seen: dict[str, int] = {}
+    for line, item in lines:
+        found = [_field(message) for message in schema_problems(item, schema)]
+        if isinstance(item, dict):
+            found += _id_problems(item, split, seen, line)
+            found += _text_problems(item)
+            found += _limit_problems(item.get("limits"))
+            found += _fit_problems(item.get("fit"))
+        problems += [f"{path}:{line}: {problem}" for problem in found]
+    return problems
+
+
+# ---- the checks -------------------------------------------------------------------------------
+
+def _id_problems(item: dict, split: str | None, seen: dict[str, int], line: int) -> list[str]:
+    out = []
+    item_id, item_split = item.get("id"), item.get("split")
+    if split is not None and item_split is not None and item_split != split:
+        out.append(f"split: {item_split!r} in the {split} file")
+    expected = split or item_split
+    if isinstance(item_id, str):
+        if item_id in seen:
+            out.append(f"id: {item_id!r} again (first on line {seen[item_id]})")
+        else:
+            seen[item_id] = line
+        if expected in ID_LETTER and not item_id.startswith(ID_LETTER[expected]):
+            out.append(f"id: {item_id!r} in the {expected} split must start with {ID_LETTER[expected]!r}")
+    if expected == "heldout" and item.get("origin") not in (None, "new"):
+        out.append(f"origin: {item['origin']!r}; a held-out item must be new (gate 1's questions are public)")
+    return out
+
+
+def _text_problems(item: dict) -> list[str]:
+    out = []
+    question = item.get("question")
+    if isinstance(question, str) and question.count(DATE_SLOT) > 1:
+        out.append(f"question: {DATE_SLOT} appears {question.count(DATE_SLOT)} times, once is allowed")
+    written = item.get("written")
+    if isinstance(written, dict) and isinstance(written.get("on"), str):
+        try:
+            dt.date.fromisoformat(written["on"])
+        except ValueError:
+            out.append(f"written.on: {written['on']!r} is not a real date")
+    window = item.get("depart_window")
+    if isinstance(window, str) and (match := WINDOW.match(window)):
+        start_h, start_m, end_h, end_m = (int(group) for group in match.groups())
+        if start_h > 23 or end_h > 23:
+            out.append(f"depart_window: {window!r} has an hour past 23")
+        elif (start_h, start_m) >= (end_h, end_m):
+            out.append(f"depart_window: {window!r} must start before it ends")
+    return out
+
+
+def _limit_problems(limits: object) -> list[str]:
+    if not isinstance(limits, list):
+        return []
+    out = []
+    types = [limit.get("type") for limit in limits if isinstance(limit, dict)]
+    for kind in REQUIRED_LIMITS:
+        if kind not in types:
+            out.append(f"limits: no {kind!r} limit; every item needs one")
+    for kind in sorted({t for t in types if isinstance(t, str) and types.count(t) > 1}):
+        out.append(f"limits: {kind!r} appears {types.count(kind)} times, once is allowed")
+    typed_fields = {field for needs in LIMIT_NEEDS.values() for field in needs}
+    for index, limit in enumerate(limits):
+        if not isinstance(limit, dict) or limit.get("type") not in LIMIT_NEEDS:
+            continue  # the schema reports it
+        needs = LIMIT_NEEDS[limit["type"]]
+        for field in needs:
+            if field not in limit:
+                out.append(f"limits[{index}].{field}: a {limit['type']} limit needs it")
+        for field in sorted(set(limit) - COMMON_LIMIT_FIELDS - set(needs)):
+            if field in typed_fields:
+                out.append(f"limits[{index}].{field}: not used by a {limit['type']} limit")
+        if limit["type"] == "train_time" and {"max_minutes", "passes_up_to_minutes"} <= set(limit):
+            if _number(limit["passes_up_to_minutes"]) and _number(limit["max_minutes"]) \
+                    and limit["passes_up_to_minutes"] < limit["max_minutes"]:
+                out.append(f"limits[{index}].passes_up_to_minutes: below max_minutes")
+    train = next((l for l in limits if isinstance(l, dict) and l.get("type") == "train_time"), None)
+    if "direct_train" in types and train is not None and train.get("direct_only") is False:
+        index = limits.index(train)
+        out.append(f"limits[{index}].direct_only: false, but the item has a direct_train limit")
+    return out
+
+
+def _fit_problems(fit: object) -> list[str]:
+    if not isinstance(fit, dict) or not isinstance(fit.get("osm"), dict):
+        return []
+    out = []
+    for index, text in enumerate(fit["osm"].get("filters") or []):
+        if isinstance(text, str) and text.count(WHERE_SLOT) > 1:
+            out.append(f"fit.osm.filters[{index}]: {WHERE_SLOT} appears {text.count(WHERE_SLOT)} times, "
+                       f"once is allowed")
+    return out
+
+
+def _number(value: object) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
+def _field(message: str) -> str:
+    """'$.limits[0].max_minutes: …' -> 'limits[0].max_minutes: …'; '$: …' -> 'item: …'."""
+    if message.startswith("$."):
+        return message[2:]
+    if message.startswith("$["):
+        return message[1:]
+    return "item" + message[1:] if message.startswith("$") else message
+
+
+# ---- command line -----------------------------------------------------------------------------
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("files", nargs="+", type=Path, help="split files (JSONL), e.g. evals/data/v1/dev.jsonl")
+    parser.add_argument("--split", choices=SPLITS, help="the split every file holds (default: from the file name)")
+    args = parser.parse_args(argv)
+
+    status = 0
+    for path in args.files:
+        try:
+            items, problems = check_file(path, args.split)
+        except (OSError, UnicodeDecodeError) as error:
+            print(f"{path}: cannot read: {error}", file=sys.stderr)
+            return 2
+        for problem in problems:
+            print(problem)
+        if problems:
+            status = 1
+            print(f"{path}: {len(problems)} problem(s) in {len(items)} item(s)", file=sys.stderr)
+        else:
+            traps = sum(isinstance(i, dict) and i.get("trap") is True for i in items)
+            print(f"{path}: {len(items)} items valid ({traps} trap(s))")
+    return status
+
+
+if __name__ == "__main__":
+    sys.exit(main())
