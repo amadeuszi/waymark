@@ -44,6 +44,20 @@ def answer(item: str, repeat: int = 1, status: str = "ok", towns: int = 1, nothi
 
 
 class Summary(unittest.TestCase):
+    def test_a_break_next_to_an_unknown_cell_follows_gate1s_rule(self):
+        # Gate 1's score.py scores a row only when every cell is decided, except that a `place`
+        # break makes the other cells n/a. So a break beside an unknown cell is left out of the
+        # town shares (and counted as unknown), yet it still fails its answer for pass^k.
+        no_place = town("d01", fit="n/a")
+        no_place.update(place="break", no_car="n/a", train_time="n/a")
+        grades = [answer_grade("d01"), answer_grade("d02"), no_place,
+                  town("d02", broken=True, unknown="region")]
+        summary = report.summarize(RECORD, [answer("d01"), answer("d02")], grades, resamples=200)
+        m = summary["metrics"]
+        self.assertEqual((m["limits_broken"]["numerator"], m["limits_broken"]["denominator"]), (1, 1))
+        self.assertEqual(summary["towns"]["unknown"], 1)
+        self.assertEqual((m["pass_k"]["numerator"], m["pass_k"]["denominator"]), (0, 2))
+
     def test_town_shares_count_only_listed_graded_decided_towns(self):
         answers = [answer("d01", towns=6), answer("d02", towns=2)]
         grades = [answer_grade("d01"), answer_grade("d02"),

@@ -7,6 +7,10 @@ never read without its n (gate 1's `maps` answered 2 of 18).
 Which towns count in the town shares: those listed (a place listed twice counts once), graded
 (their facts were found), and fully decided (no cell `unknown`). The others are not failures and
 not passes; `towns` in summary.json counts them, so a partial grade shows how partial it is.
+This is gate 1's frozen rule (score.py `row_problems`): a row is scored only when every cell is
+decided, except that a `place` break makes the other cells n/a. So a town with a `break` beside
+an `unknown` cell is left out of the shares, as gate 1 would not score it; its answer still fails
+pass^k, since one definite break is enough for that.
 
 Intervals (DESIGN.md 2.3): pooled shares and means resample whole questions (the cluster
 bootstrap, 10,000 resamples, the run's seed); one value per question uses Wilson. The summary

@@ -114,7 +114,9 @@ How to read them:
   and fully decided. The rest is in `towns` of `summary.json` and in the table's last column:
   `unknown` (a cell code cannot decide, such as a place with no region boundary in OpenStreetMap)
   and `not graded` (its facts are not stored; offline, the town is skipped and counted, never
-  guessed).
+  guessed). As in gate 1's `score.py`, a town with a `break` beside an `unknown` cell is not
+  decided, so it stays out of the shares too (only a `place` break settles the other cells); its
+  answer still fails pass^k.
 - **Broken % alone can be gamed** by listing one safe town; read it next to fitting towns found.
 - `grades.jsonl` says why: each town row names its failure types (`not_a_place`, `region`,
   `population`, `no_car`, `direct_train`, `train_time`, `unfit`, `bad_citation`) and the answer row
