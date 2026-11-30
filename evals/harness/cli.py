@@ -22,7 +22,7 @@ from typing import Iterator
 from evals.dataset.load import check_date, load_snapshot, load_split
 from evals.harness import paths, report, results, tracing
 from evals.harness.cost import Budget, Prices
-from evals.harness.graders import grade_run, sheet
+from evals.harness.graders import GradeError, grade_run, sheet
 from evals.harness.graders.facts import Facts
 from evals.harness.graders.gate1 import CELLS
 from evals.harness.results import ANSWERS, GRADES, RUN, TRACES, ResultsError, RunFolder
@@ -377,6 +377,6 @@ def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
         return args.handler(args)
-    except (UsageError, SystemSpecError, ResultsError) as error:
+    except (UsageError, SystemSpecError, ResultsError, GradeError) as error:
         print(f"error: {error}", file=sys.stderr)
         return 2

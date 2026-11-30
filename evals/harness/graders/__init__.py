@@ -22,6 +22,11 @@ from evals.harness.graders.gate1 import CELLS, Gate1Grader, blank_cells, failure
 from evals.harness.results import ANSWERS, GRADES, RUN, TRACES, RunFolder
 
 LAYER = "code"
+
+
+class GradeError(Exception):
+    """A run that cannot be graded against these items. Safe to print."""
+
 NO_CLAIMS = {"citation": "n/a", "citation_value": "no claims", "claims": 0, "claims_valid": 0}
 
 
@@ -80,7 +85,8 @@ def grade_run(folder: RunFolder, items: dict[str, dict], facts: Facts, tracing_b
     answers = folder.rows(ANSWERS)
     missing = sorted({a["item_id"] for a in answers} - set(items))
     if missing:
-        raise KeyError(f"answers to items not in the dataset: {', '.join(missing)}")
+        raise GradeError(f"answers to items not in the dataset: {', '.join(missing)} (is --data-root the "
+                         "folder the run was made from?)")
     folder.clear(GRADES)
     tracer = tracing.Tracer(folder.file(TRACES), backend=tracing_backend)
     grader = Gate1Grader(facts, date)

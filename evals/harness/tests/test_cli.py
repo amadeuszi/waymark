@@ -139,6 +139,21 @@ class AnswerAll(unittest.TestCase):
         self.assertEqual(code, 2)
         self.assertIn("--k 1", err)
 
+    def test_answers_to_items_not_in_the_dataset_exit_2(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            code, _ = self.run_main(["run", "--system", "replay:gate1/maps", "--items", str(FIXTURE),
+                                     "--results-dir", tmp])
+            self.assertEqual(code, 0)
+            fewer = Path(tmp) / "fewer"
+            fewer.mkdir()
+            (fewer / FIXTURE.name).write_text(FIXTURE.read_text(encoding="utf-8").splitlines()[0] + "\n",
+                                              encoding="utf-8")
+            (run,) = [p for p in Path(tmp).iterdir() if p.name != "fewer"]
+            code, err = self.run_main(["grade", str(run), "--offline", "--facts", str(paths.REPLAY_DIR / "facts"),
+                                       "--data-root", str(fewer), "--results-dir", tmp])
+        self.assertEqual(code, 2)
+        self.assertIn("answers to items not in the dataset: d04", err)
+
     def test_unknown_system_exits_2(self):
         err = io.StringIO()
         with contextlib.redirect_stderr(err):
