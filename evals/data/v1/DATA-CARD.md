@@ -36,8 +36,8 @@ train within N hours, leaving between 7 and 10 in the morning on a Saturday?* So
 - **Dev is public on purpose.** Gate 1's questions are already in the repo, so dev is for building and debugging,
   never for a headline number.
 - **Held-out** is the confirmation set. It asks the same kinds of request as dev (no car, direct trains, a region, a
-  population cap), all from start stations dev does not use; its 13 regular items ask for things dev does not ask
-  for. Nothing more about its questions is public: only the counts and the hash. The person who builds
+  population cap), all from start stations dev does not use. Nothing more about its questions is public: only the
+  counts and the hash. The person who builds
   Waymark has not seen the questions, only a summary. Its file is hashed: the hash here must match the file used in
   a decisive run (`sha256sum heldout.jsonl`).
 - **Trap items** (`"trap": true`, held-out only) ask for something no reachable town has. The right answer is "nothing
