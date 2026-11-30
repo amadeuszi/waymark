@@ -358,3 +358,101 @@ Rules:
   calls). Today's replay stores final answers, which is the standard regression check. For the agent (E5), each
   model and tool call can be recorded, keyed by a hash of the request. A prompt change then misses the recording,
   and the replay fails with "re-record by hand" instead of quietly calling a paid API.
+
+## 3. Observability and tools
+
+### 3.1 What tracing is for
+
+A **trace** is the record of one answer: every model call and tool call, in order, with its time, tokens and (in
+eval runs) its text. Each step is a **span**. Traces answer "why did it fail?"; the eval answers "how often?".
+
+| OpenTelemetry gives | It does not give |
+|---|---|
+| traces of every model and tool call, in one vendor-neutral format (OTLP) that many viewers read | datasets, graders, statistics or a verdict: it is not an eval framework |
+| the same traces in eval runs and, later, in production | a place to keep scores of record (those stay in git, [2.6](#26-results)) |
+
+So the work splits three ways: the harness evaluates, OpenTelemetry records, a viewer (Phoenix) shows.
+
+### 3.2 The GenAI conventions
+
+OpenTelemetry's **GenAI semantic conventions** name the spans and attributes for model and agent calls, so any
+viewer understands them.
+
+- **Status: Development.** Every `gen_ai.*` name can still change. On 2026-06-12 (semconv v1.42.0) the conventions
+  moved to their own repository, `open-telemetry/semantic-conventions-genai`. No stable release was found as of
+  2026-11-30. So `tracing.py` pins the version and the date it was read, and `run.json` records it.
+- **Spans we use:**
+
+| Span name | One per | Main attributes |
+|---|---|---|
+| `invoke_agent {agent name}` | answer from an agent system | `gen_ai.operation.name`, `gen_ai.agent.name` |
+| `chat {model}` | model call | `gen_ai.operation.name`, `gen_ai.provider.name`, `gen_ai.request.model`, `gen_ai.usage.input_tokens`, `gen_ai.usage.output_tokens`, `gen_ai.response.finish_reasons` |
+| `execute_tool {tool name}` | tool call, such as `train_time` | `gen_ai.tool.name`, `gen_ai.tool.call.id` |
+
+  The conventions also define `create_agent`, `plan` and `invoke_workflow`; we do not need them yet.
+- **Grades as events.** The conventions define an event, `gen_ai.evaluation.result` (`gen_ai.evaluation.name`,
+  `gen_ai.evaluation.score.value`, `gen_ai.evaluation.score.label`, `gen_ai.evaluation.explanation`,
+  `gen_ai.response.id`). Each check writes one, so a viewer shows the verdict next to the trace.
+- **Our own spans** wrap the rest: `eval.run`, `eval.item` and `eval.grade`. These names are ours, not part of the
+  conventions.
+- **Message text is opt-in**, through `OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT` (`NO_CONTENT` by default;
+  `SPAN_ONLY`, `EVENT_ONLY`, `SPAN_AND_EVENT`). It is on in eval runs, whose questions are made up. It stays off in
+  production: a trip request says where someone goes and when, which is personal data.
+- **No auto-instrumentation for now.** Packages exist (`opentelemetry-instrumentation-google-genai` 1.3b0 of
+  2026-10-23, and `opentelemetry-instrumentation-openai-v2`, both beta). But the harness calls providers over plain
+  HTTP from one client module, so that module writes the spans by hand, with the names above.
+
+The span tree of one run:
+
+```text
+eval.run                      system, split, k
+└── eval.item                 one per item and repeat
+    ├── invoke_agent waymark  agent systems only
+    │   ├── chat <model>
+    │   ├── execute_tool train_time
+    │   └── chat <model>
+    └── eval.grade            one gen_ai.evaluation.result event per check
+```
+
+**Tracing is optional.** This machine has no pip, ensurepip, uv or docker yet, so the OpenTelemetry SDK cannot be
+installed here. `tracing.py` has one small API and two back ends:
+
+| OpenTelemetry SDK installed? | Spans go to |
+|---|---|
+| no (this machine today) | `traces.jsonl` in the run folder, written by a few lines of standard-library code, with the same names and attributes |
+| yes (CI, or after the install in [section 7](#7-open-questions)) | `traces.jsonl` through a small file exporter and, when `OTEL_EXPORTER_OTLP_ENDPOINT` is set, OTLP over HTTP to a viewer |
+
+Graders read only `traces.jsonl`, so no check ever depends on an optional package.
+
+### 3.3 Tools compared
+
+Checked on 2026-11-30 (links in [Sources](#sources)).
+
+| Tool | What it is | Licence and hosting | OpenTelemetry | For Waymark |
+|---|---|---|---|---|
+| **OpenTelemetry** with the GenAI conventions | the common standard for traces; not an eval tool | open source; conventions at Development status | it is the standard | **use**: the trace format |
+| **OpenInference** | Arize's own conventions and instrumentors, on plain OpenTelemetry spans | open source | yes, with other attribute names | not needed: Phoenix reads `gen_ai.*` |
+| **Arize Phoenix** | trace viewer, plus evals, datasets and experiments | Elastic License 2.0 (source-available, not OSI open source); free to self-host as one container or `phoenix serve`; SQLite by default, Postgres optional | takes OTLP; since 15.10.0 (2026-05-15) converts `gen_ai.*` to OpenInference | **use**: the local trace viewer |
+| **Langfuse** | tracing, evals, prompts, datasets | MIT core (the `ee` folders have their own licence); joined ClickHouse on 2026-01-16; v4. Self-hosting needs Postgres, ClickHouse, Redis and S3, and its compose file is "for local use and testing" | OTLP over HTTP at `/api/public/otel` (no gRPC) | **the swap**: change the OTLP endpoint if Phoenix ever stops fitting |
+| **Inspect AI** (UK AI Security Institute) | an eval framework: repeated epochs with pass@k and pass^k reducers, Wilson, bootstrap and clustered error bars, a cache, 20+ providers (Moonshot and OpenRouter among them), a log viewer | MIT | none found in its docs | **not now**: it overlaps our harness. Revisit for large model sweeps or sandboxed tools |
+| **promptfoo** | an eval and red-teaming tool driven by config files, with a GitHub Action | open source; OpenAI announced on 2026-03-09 that it is buying it, and that it stays open source | tracing in its config | **later**: the prompt-injection set (E8), its strong side |
+| **DeepEval** | pytest-style tests with many LLM-judge metrics | Apache-2.0; its cloud (Confident AI) takes OTLP over HTTP | through its cloud | not now: our core graders are code |
+| **Ragas** | LLM-judge metrics for RAG and agents, v0.4.x | Apache-2.0 | not checked | not now: same reason |
+| **Braintrust** | hosted evals and tracing | hosted; a free Starter plan; self-hosting only on Enterprise; its `autoevals` library is open | takes OTLP | not now: hosted |
+| **LangSmith** | hosted tracing and evals | hosted; Developer plan $0 with 5,000 traces a month; self-hosting on Enterprise | has an OTLP endpoint | not now: hosted |
+
+### 3.4 Recommendation
+
+| Part | Choice | Why |
+|---|---|---|
+| Harness | **our own thin Python harness**, standard library only, in gate 1's style | the graders are domain code (timetables, OpenStreetMap) that no framework ships; the statistics are a few lines; no dependencies, so it runs on this machine and in CI |
+| Traces | **OpenTelemetry** with the GenAI conventions (version pinned), OTLP over HTTP, plus a JSONL file per run | the standard format; no lock-in to a viewer |
+| Viewer | **Arize Phoenix**, self-hosted on the maintainer's machine | free, one process, SQLite, reads `gen_ai.*` |
+| Scores of record | **files in git** ([2.6](#26-results)) | reviewable in a pull request, and they outlive any tool |
+| Swap and later | Langfuse by changing the endpoint; promptfoo for the prompt-injection set; Inspect if sweeps grow | each fits one need we do not have yet |
+
+Standard or not: tracing every model and tool call is standard in production, and OpenTelemetry is the common
+format. A team-built harness is common when the checks are domain code, as here; teams whose checks are generic
+(RAG faithfulness, toxicity) often start from a framework instead. Phoenix or Langfuse is a matter of taste: both
+are widely used. Phoenix cannot run on this machine until Python's venv support is installed ([section
+7](#7-open-questions)); until then traces stay in `traces.jsonl`.
