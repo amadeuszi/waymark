@@ -276,6 +276,9 @@ def cmd_run(args) -> int:
         raise UsageError("--k must be 1 or more")
     system = make_system(args.system, {"model": args.model, "provider": args.provider,
                                        "max_output_tokens": args.max_output_tokens, "command": args.command})
+    if getattr(system, "recorded", False) and args.k > 1:
+        raise UsageError(f"{system.name} is a recording: every repeat would be the same answer, so pass^k would "
+                         "only repeat pass^1; run it with --k 1")
     if getattr(system, "paid", False) and args.max_usd is None:
         raise UsageError(f"{system.name} makes paid model calls: give the run a budget with --max-usd")
     items, dataset = load_items(args)

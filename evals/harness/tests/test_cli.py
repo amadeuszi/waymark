@@ -131,6 +131,14 @@ class AnswerAll(unittest.TestCase):
         self.assertEqual(code, 2)
         self.assertIn("--max-usd", err)
 
+    def test_a_recording_is_not_repeated(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            code, err = self.run_main(["run", "--system", "replay:gate1/maps", "--items", str(FIXTURE),
+                                       "--k", "3", "--results-dir", tmp])
+            self.assertEqual(list(Path(tmp).iterdir()), [])
+        self.assertEqual(code, 2)
+        self.assertIn("--k 1", err)
+
     def test_unknown_system_exits_2(self):
         err = io.StringIO()
         with contextlib.redirect_stderr(err):

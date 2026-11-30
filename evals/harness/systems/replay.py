@@ -63,6 +63,7 @@ def round_call(model: str, entry: dict) -> dict | None:
 
 class ReplaySystem:
     fixed_date = RECORDED_DATE
+    recorded = True  # one answer per item: `run` refuses --k above 1
 
     def __init__(self, source: str, answers_dir: Path = GATE1_ANSWERS):
         collection, _, recorded = source.partition("/")
