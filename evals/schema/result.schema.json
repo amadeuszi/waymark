@@ -1,0 +1,188 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Waymark eval results, v1",
+  "$comment": "One file, three shapes: validate run.json against #/$defs/run, each grades.jsonl row against #/$defs/grade and summary.json against #/$defs/summary.",
+  "$defs": {
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "maybe_sha256": {"type": ["string", "null"], "pattern": "^[0-9a-f]{64}$"},
+    "run_id": {"type": "string", "pattern": "^[0-9]{8}T[0-9]{4}Z-[a-z0-9_.-]+-[0-9a-f]{7}$"},
+    "item_id": {"type": "string", "pattern": "^[dh][0-9]{2}$"},
+    "run": {
+      "type": "object",
+      "required": ["run_id", "created", "git_sha", "git_dirty", "system", "models", "prompt_sha256", "dataset",
+                   "travel_date", "timetable_sha256", "facts_snapshot", "prices_sha256", "semconv", "k",
+                   "max_usd", "seed", "preregistered_commit", "totals"],
+      "additionalProperties": false,
+      "properties": {
+        "run_id": {"$ref": "#/$defs/run_id"},
+        "created": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"},
+        "git_sha": {"type": "string", "pattern": "^[0-9a-f]{7,40}$"},
+        "git_dirty": {"type": "boolean"},
+        "system": {
+          "type": "object",
+          "required": ["name", "config"],
+          "additionalProperties": false,
+          "properties": {"name": {"type": "string", "minLength": 1}, "config": {"type": "object"}}
+        },
+        "models": {"type": "array", "items": {"type": "string", "minLength": 1}},
+        "prompt_sha256": {"$ref": "#/$defs/maybe_sha256"},
+        "dataset": {
+          "type": "object",
+          "required": ["version", "split", "file", "sha256"],
+          "additionalProperties": false,
+          "properties": {
+            "version": {"type": "string", "minLength": 1},
+            "split": {"type": "string", "minLength": 1},
+            "file": {"type": "string", "minLength": 1},
+            "sha256": {"$ref": "#/$defs/sha256"}
+          }
+        },
+        "travel_date": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"},
+        "timetable_sha256": {"$ref": "#/$defs/maybe_sha256"},
+        "facts_snapshot": {"type": ["string", "null"]},
+        "prices_sha256": {"$ref": "#/$defs/sha256"},
+        "semconv": {
+          "type": "object",
+          "required": ["name", "version", "read_on"],
+          "additionalProperties": false,
+          "properties": {
+            "name": {"type": "string", "minLength": 1},
+            "version": {"type": "string", "minLength": 1},
+            "read_on": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"}
+          }
+        },
+        "k": {"type": "integer", "minimum": 1},
+        "max_usd": {"type": ["number", "null"], "minimum": 0},
+        "seed": {"type": "integer", "minimum": 0},
+        "preregistered_commit": {"type": ["string", "null"], "pattern": "^[0-9a-f]{7,40}$"},
+        "totals": {"anyOf": [{"type": "null"}, {"$ref": "#/$defs/totals"}]}
+      }
+    },
+    "totals": {
+      "type": "object",
+      "required": ["items", "answers", "skipped", "ok", "no_answer", "error", "cost_usd", "seconds"],
+      "additionalProperties": false,
+      "properties": {
+        "items": {"type": "integer", "minimum": 0},
+        "answers": {"type": "integer", "minimum": 0},
+        "skipped": {"type": "integer", "minimum": 0},
+        "ok": {"type": "integer", "minimum": 0},
+        "no_answer": {"type": "integer", "minimum": 0},
+        "error": {"type": "integer", "minimum": 0},
+        "cost_usd": {"type": ["number", "null"], "minimum": 0},
+        "seconds": {"type": "number", "minimum": 0}
+      }
+    },
+    "limit_cell": {"enum": ["pass", "break", "n/a", "unknown"]},
+    "grade": {
+      "type": "object",
+      "required": ["run_id", "system", "item_id", "repeat", "kind", "status", "trap", "listed_as", "town",
+                   "counted", "graded", "place", "place_value", "place_source", "region", "region_value", "region_source",
+                   "population", "population_value", "population_source", "no_car", "no_car_value",
+                   "no_car_source", "direct_train", "direct_train_value", "direct_train_source",
+                   "train_time", "train_time_value", "train_time_source", "fit", "fit_value", "fit_source",
+                   "citation", "citation_value", "claims", "claims_valid", "note", "layer", "failure",
+                   "failures"],
+      "additionalProperties": false,
+      "properties": {
+        "run_id": {"$ref": "#/$defs/run_id"},
+        "system": {"type": "string", "minLength": 1},
+        "item_id": {"$ref": "#/$defs/item_id"},
+        "repeat": {"type": "integer", "minimum": 1},
+        "kind": {"enum": ["town", "answer"]},
+        "status": {"enum": ["ok", "no_answer", "error"]},
+        "trap": {"type": "boolean"},
+        "listed_as": {"type": ["string", "null"]},
+        "town": {"type": ["string", "null"]},
+        "counted": {"type": "boolean"},
+        "graded": {"type": "boolean"},
+        "place": {"$ref": "#/$defs/limit_cell"},
+        "place_value": {"type": "string"},
+        "place_source": {"type": "string"},
+        "region": {"$ref": "#/$defs/limit_cell"},
+        "region_value": {"type": "string"},
+        "region_source": {"type": "string"},
+        "population": {"$ref": "#/$defs/limit_cell"},
+        "population_value": {"type": "string"},
+        "population_source": {"type": "string"},
+        "no_car": {"$ref": "#/$defs/limit_cell"},
+        "no_car_value": {"type": "string"},
+        "no_car_source": {"type": "string"},
+        "direct_train": {"$ref": "#/$defs/limit_cell"},
+        "direct_train_value": {"type": "string"},
+        "direct_train_source": {"type": "string"},
+        "train_time": {"$ref": "#/$defs/limit_cell"},
+        "train_time_value": {"type": "string"},
+        "train_time_source": {"type": "string"},
+        "fit": {"enum": ["yes", "no", "n/a", "unknown"]},
+        "fit_value": {"type": "string"},
+        "fit_source": {"type": "string"},
+        "citation": {"enum": ["pass", "fail", "n/a"]},
+        "citation_value": {"type": "string"},
+        "claims": {"type": "integer", "minimum": 0},
+        "claims_valid": {"type": "integer", "minimum": 0},
+        "note": {"type": "string"},
+        "layer": {"enum": ["code", "trace", "judge"]},
+        "failure": {"anyOf": [{"type": "null"}, {"$ref": "#/$defs/failure"}]},
+        "failures": {"type": "array", "items": {"$ref": "#/$defs/failure"}}
+      }
+    },
+    "failure": {"enum": ["not_a_place", "region", "population", "no_car", "train_time", "direct_train", "unfit",
+                         "missed_trap", "bad_citation", "parse"]},
+    "summary": {
+      "type": "object",
+      "required": ["run_id", "system", "split", "k", "seed", "resamples", "n_items", "n_answered", "n_skipped",
+                   "answers", "towns", "metrics"],
+      "additionalProperties": false,
+      "properties": {
+        "run_id": {"$ref": "#/$defs/run_id"},
+        "system": {"type": "string", "minLength": 1},
+        "split": {"type": "string", "minLength": 1},
+        "k": {"type": "integer", "minimum": 1},
+        "seed": {"type": "integer", "minimum": 0},
+        "resamples": {"type": "integer", "minimum": 1},
+        "n_items": {"type": "integer", "minimum": 0},
+        "n_answered": {"type": "integer", "minimum": 0},
+        "n_skipped": {"type": "integer", "minimum": 0},
+        "answers": {
+          "type": "object",
+          "required": ["ok", "no_answer", "error"],
+          "additionalProperties": false,
+          "properties": {
+            "ok": {"type": "integer", "minimum": 0},
+            "no_answer": {"type": "integer", "minimum": 0},
+            "error": {"type": "integer", "minimum": 0}
+          }
+        },
+        "towns": {
+          "type": "object",
+          "required": ["listed", "counted", "decided", "unknown", "ungraded"],
+          "additionalProperties": false,
+          "properties": {
+            "listed": {"type": "integer", "minimum": 0},
+            "counted": {"type": "integer", "minimum": 0},
+            "decided": {"type": "integer", "minimum": 0},
+            "unknown": {"type": "integer", "minimum": 0},
+            "ungraded": {"type": "integer", "minimum": 0}
+          }
+        },
+        "metrics": {"type": "object", "minProperties": 1, "additionalProperties": {"$ref": "#/$defs/metric"}}
+      }
+    },
+    "metric": {
+      "type": "object",
+      "required": ["value", "low", "high", "method", "numerator", "denominator", "n_questions", "unit"],
+      "additionalProperties": false,
+      "properties": {
+        "value": {"type": ["number", "null"]},
+        "low": {"type": ["number", "null"]},
+        "high": {"type": ["number", "null"]},
+        "method": {"enum": ["cluster_bootstrap", "wilson", "wilson_questions", "no_variation", "bootstrap", "none"]},
+        "numerator": {"type": ["number", "null"]},
+        "denominator": {"type": "integer", "minimum": 0},
+        "n_questions": {"type": "integer", "minimum": 0},
+        "unit": {"enum": ["town", "question", "claim", "answer", "usd", "seconds", "calls"]}
+      }
+    }
+  }
+}

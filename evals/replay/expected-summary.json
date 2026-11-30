@@ -1,0 +1,581 @@
+{
+ "$comment": "The replay check (DESIGN.md 2.7): run, grade --offline --facts evals/replay/facts and report of gate 1's four systems on dev must give these summaries exactly (run_id aside). Rebuilt by `python3 -m evals.harness.replay_facts`; a pull request that changes it says why.",
+ "summaries": {
+  "replay:gate1/app_chatgpt": {
+   "answers": {
+    "error": 0,
+    "no_answer": 0,
+    "ok": 18
+   },
+   "k": 1,
+   "metrics": {
+    "citations_valid": {
+     "denominator": 0,
+     "high": null,
+     "low": null,
+     "method": "none",
+     "n_questions": 0,
+     "numerator": 0,
+     "unit": "claim",
+     "value": null
+    },
+    "cost_per_answer": {
+     "denominator": 0,
+     "high": null,
+     "low": null,
+     "method": "none",
+     "n_questions": 0,
+     "numerator": 0.0,
+     "unit": "usd",
+     "value": null
+    },
+    "cost_per_answer_keeping_limits": {
+     "denominator": 0,
+     "high": null,
+     "low": null,
+     "method": "none",
+     "n_questions": 0,
+     "numerator": 0.0,
+     "unit": "usd",
+     "value": null
+    },
+    "fitting_towns": {
+     "denominator": 17,
+     "high": 6.1875,
+     "low": 3.666667,
+     "method": "cluster_bootstrap",
+     "n_questions": 17,
+     "numerator": 83,
+     "unit": "question",
+     "value": 4.882353
+    },
+    "limits_broken": {
+     "denominator": 98,
+     "high": 0.064815,
+     "low": 0.0,
+     "method": "cluster_bootstrap",
+     "n_questions": 16,
+     "numerator": 3,
+     "unit": "town",
+     "value": 0.030612
+    },
+    "nothing_fits_said": {
+     "denominator": 0,
+     "high": null,
+     "low": null,
+     "method": "none",
+     "n_questions": 0,
+     "numerator": 0,
+     "unit": "question",
+     "value": null
+    },
+    "pass_k": {
+     "denominator": 17,
+     "high": 0.938089,
+     "low": 0.589705,
+     "method": "wilson",
+     "n_questions": 17,
+     "numerator": 14,
+     "unit": "question",
+     "value": 0.823529
+    },
+    "rounds_per_answer": {
+     "denominator": 18,
+     "high": null,
+     "low": null,
+     "method": "no_variation",
+     "n_questions": 18,
+     "numerator": 18.0,
+     "unit": "calls",
+     "value": 1.0
+    },
+    "seconds_median": {
+     "denominator": 0,
+     "high": null,
+     "low": null,
+     "method": "none",
+     "n_questions": 0,
+     "numerator": null,
+     "unit": "seconds",
+     "value": null
+    },
+    "seconds_slowest_5": {
+     "denominator": 0,
+     "high": null,
+     "low": null,
+     "method": "none",
+     "n_questions": 0,
+     "numerator": null,
+     "unit": "seconds",
+     "value": null
+    },
+    "tool_calls_per_answer": {
+     "denominator": 18,
+     "high": null,
+     "low": null,
+     "method": "no_variation",
+     "n_questions": 18,
+     "numerator": 0.0,
+     "unit": "calls",
+     "value": 0.0
+    },
+    "unfit": {
+     "denominator": 98,
+     "high": 0.230769,
+     "low": 0.026316,
+     "method": "cluster_bootstrap",
+     "n_questions": 16,
+     "numerator": 12,
+     "unit": "town",
+     "value": 0.122449
+    }
+   },
+   "n_answered": 18,
+   "n_items": 18,
+   "n_skipped": 0,
+   "resamples": 10000,
+   "seed": 1,
+   "split": "dev",
+   "system": "replay:gate1/app_chatgpt",
+   "towns": {
+    "counted": 102,
+    "decided": 98,
+    "listed": 102,
+    "ungraded": 4,
+    "unknown": 0
+   }
+  },
+  "replay:gate1/app_gemini": {
+   "answers": {
+    "error": 0,
+    "no_answer": 0,
+    "ok": 12
+   },
+   "k": 1,
+   "metrics": {
+    "citations_valid": {
+     "denominator": 0,
+     "high": null,
+     "low": null,
+     "method": "none",
+     "n_questions": 0,
+     "numerator": 0,
+     "unit": "claim",
+     "value": null
+    },
+    "cost_per_answer": {
+     "denominator": 0,
+     "high": null,
+     "low": null,
+     "method": "none",
+     "n_questions": 0,
+     "numerator": 0.0,
+     "unit": "usd",
+     "value": null
+    },
+    "cost_per_answer_keeping_limits": {
+     "denominator": 0,
+     "high": null,
+     "low": null,
+     "method": "none",
+     "n_questions": 0,
+     "numerator": 0.0,
+     "unit": "usd",
+     "value": null
+    },
+    "fitting_towns": {
+     "denominator": 10,
+     "high": 7.416667,
+     "low": 4.363636,
+     "method": "cluster_bootstrap",
+     "n_questions": 10,
+     "numerator": 59,
+     "unit": "question",
+     "value": 5.9
+    },
+    "limits_broken": {
+     "denominator": 81,
+     "high": 0.102564,
+     "low": 0.0,
+     "method": "cluster_bootstrap",
+     "n_questions": 11,
+     "numerator": 3,
+     "unit": "town",
+     "value": 0.037037
+    },
+    "nothing_fits_said": {
+     "denominator": 0,
+     "high": null,
+     "low": null,
+     "method": "none",
+     "n_questions": 0,
+     "numerator": 0,
+     "unit": "question",
+     "value": null
+    },
+    "pass_k": {
+     "denominator": 10,
+     "high": 0.943318,
+     "low": 0.490162,
+     "method": "wilson",
+     "n_questions": 10,
+     "numerator": 8,
+     "unit": "question",
+     "value": 0.8
+    },
+    "rounds_per_answer": {
+     "denominator": 12,
+     "high": null,
+     "low": null,
+     "method": "no_variation",
+     "n_questions": 12,
+     "numerator": 12.0,
+     "unit": "calls",
+     "value": 1.0
+    },
+    "seconds_median": {
+     "denominator": 0,
+     "high": null,
+     "low": null,
+     "method": "none",
+     "n_questions": 0,
+     "numerator": null,
+     "unit": "seconds",
+     "value": null
+    },
+    "seconds_slowest_5": {
+     "denominator": 0,
+     "high": null,
+     "low": null,
+     "method": "none",
+     "n_questions": 0,
+     "numerator": null,
+     "unit": "seconds",
+     "value": null
+    },
+    "tool_calls_per_answer": {
+     "denominator": 12,
+     "high": null,
+     "low": null,
+     "method": "no_variation",
+     "n_questions": 12,
+     "numerator": 0.0,
+     "unit": "calls",
+     "value": 0.0
+    },
+    "unfit": {
+     "denominator": 81,
+     "high": 0.287234,
+     "low": 0.067568,
+     "method": "cluster_bootstrap",
+     "n_questions": 11,
+     "numerator": 14,
+     "unit": "town",
+     "value": 0.17284
+    }
+   },
+   "n_answered": 12,
+   "n_items": 18,
+   "n_skipped": 6,
+   "resamples": 10000,
+   "seed": 1,
+   "split": "dev",
+   "system": "replay:gate1/app_gemini",
+   "towns": {
+    "counted": 86,
+    "decided": 81,
+    "listed": 86,
+    "ungraded": 4,
+    "unknown": 1
+   }
+  },
+  "replay:gate1/maps": {
+   "answers": {
+    "error": 0,
+    "no_answer": 0,
+    "ok": 2
+   },
+   "k": 1,
+   "metrics": {
+    "citations_valid": {
+     "denominator": 0,
+     "high": null,
+     "low": null,
+     "method": "none",
+     "n_questions": 0,
+     "numerator": 0,
+     "unit": "claim",
+     "value": null
+    },
+    "cost_per_answer": {
+     "denominator": 2,
+     "high": 0.270318,
+     "low": 0.260877,
+     "method": "cluster_bootstrap",
+     "n_questions": 2,
+     "numerator": 0.531195,
+     "unit": "usd",
+     "value": 0.265598
+    },
+    "cost_per_answer_keeping_limits": {
+     "denominator": 2,
+     "high": 0.270318,
+     "low": 0.260877,
+     "method": "cluster_bootstrap",
+     "n_questions": 2,
+     "numerator": 0.531195,
+     "unit": "usd",
+     "value": 0.265598
+    },
+    "fitting_towns": {
+     "denominator": 2,
+     "high": 10.0,
+     "low": 7.0,
+     "method": "cluster_bootstrap",
+     "n_questions": 2,
+     "numerator": 17,
+     "unit": "question",
+     "value": 8.5
+    },
+    "limits_broken": {
+     "denominator": 18,
+     "high": 0.65762,
+     "low": 0.0,
+     "method": "wilson_questions",
+     "n_questions": 2,
+     "numerator": 0,
+     "unit": "town",
+     "value": 0.0
+    },
+    "nothing_fits_said": {
+     "denominator": 0,
+     "high": null,
+     "low": null,
+     "method": "none",
+     "n_questions": 0,
+     "numerator": 0,
+     "unit": "question",
+     "value": null
+    },
+    "pass_k": {
+     "denominator": 2,
+     "high": 1.0,
+     "low": 0.34238,
+     "method": "wilson",
+     "n_questions": 2,
+     "numerator": 2,
+     "unit": "question",
+     "value": 1.0
+    },
+    "rounds_per_answer": {
+     "denominator": 2,
+     "high": null,
+     "low": null,
+     "method": "no_variation",
+     "n_questions": 2,
+     "numerator": 2.0,
+     "unit": "calls",
+     "value": 1.0
+    },
+    "seconds_median": {
+     "denominator": 2,
+     "high": null,
+     "low": null,
+     "method": "none",
+     "n_questions": 2,
+     "numerator": null,
+     "unit": "seconds",
+     "value": 180.15
+    },
+    "seconds_slowest_5": {
+     "denominator": 2,
+     "high": null,
+     "low": null,
+     "method": "none",
+     "n_questions": 2,
+     "numerator": null,
+     "unit": "seconds",
+     "value": 192.435
+    },
+    "tool_calls_per_answer": {
+     "denominator": 2,
+     "high": 24.0,
+     "low": 18.0,
+     "method": "cluster_bootstrap",
+     "n_questions": 2,
+     "numerator": 42.0,
+     "unit": "calls",
+     "value": 21.0
+    },
+    "unfit": {
+     "denominator": 18,
+     "high": 0.125,
+     "low": 0.0,
+     "method": "cluster_bootstrap",
+     "n_questions": 2,
+     "numerator": 1,
+     "unit": "town",
+     "value": 0.055556
+    }
+   },
+   "n_answered": 2,
+   "n_items": 18,
+   "n_skipped": 16,
+   "resamples": 10000,
+   "seed": 1,
+   "split": "dev",
+   "system": "replay:gate1/maps",
+   "towns": {
+    "counted": 18,
+    "decided": 18,
+    "listed": 18,
+    "ungraded": 0,
+    "unknown": 0
+   }
+  },
+  "replay:gate1/maps_loop": {
+   "answers": {
+    "error": 1,
+    "no_answer": 0,
+    "ok": 2
+   },
+   "k": 1,
+   "metrics": {
+    "citations_valid": {
+     "denominator": 0,
+     "high": null,
+     "low": null,
+     "method": "none",
+     "n_questions": 0,
+     "numerator": 0,
+     "unit": "claim",
+     "value": null
+    },
+    "cost_per_answer": {
+     "denominator": 3,
+     "high": 1.143102,
+     "low": 0.289665,
+     "method": "cluster_bootstrap",
+     "n_questions": 3,
+     "numerator": 2.557128,
+     "unit": "usd",
+     "value": 0.852376
+    },
+    "cost_per_answer_keeping_limits": {
+     "denominator": 2,
+     "high": 1.722432,
+     "low": 1.124361,
+     "method": "cluster_bootstrap",
+     "n_questions": 2,
+     "numerator": 2.557128,
+     "unit": "usd",
+     "value": 1.278564
+    },
+    "fitting_towns": {
+     "denominator": 3,
+     "high": 10.0,
+     "low": 0.0,
+     "method": "cluster_bootstrap",
+     "n_questions": 3,
+     "numerator": 17,
+     "unit": "question",
+     "value": 5.666667
+    },
+    "limits_broken": {
+     "denominator": 18,
+     "high": 0.65762,
+     "low": 0.0,
+     "method": "wilson_questions",
+     "n_questions": 2,
+     "numerator": 0,
+     "unit": "town",
+     "value": 0.0
+    },
+    "nothing_fits_said": {
+     "denominator": 0,
+     "high": null,
+     "low": null,
+     "method": "none",
+     "n_questions": 0,
+     "numerator": 0,
+     "unit": "question",
+     "value": null
+    },
+    "pass_k": {
+     "denominator": 3,
+     "high": 0.938508,
+     "low": 0.20766,
+     "method": "wilson",
+     "n_questions": 3,
+     "numerator": 2,
+     "unit": "question",
+     "value": 0.666667
+    },
+    "rounds_per_answer": {
+     "denominator": 3,
+     "high": 3.0,
+     "low": 1.0,
+     "method": "cluster_bootstrap",
+     "n_questions": 3,
+     "numerator": 7.0,
+     "unit": "calls",
+     "value": 2.333333
+    },
+    "seconds_median": {
+     "denominator": 3,
+     "high": null,
+     "low": null,
+     "method": "none",
+     "n_questions": 3,
+     "numerator": null,
+     "unit": "seconds",
+     "value": 597.7
+    },
+    "seconds_slowest_5": {
+     "denominator": 3,
+     "high": null,
+     "low": null,
+     "method": "none",
+     "n_questions": 3,
+     "numerator": null,
+     "unit": "seconds",
+     "value": 597.97
+    },
+    "tool_calls_per_answer": {
+     "denominator": 3,
+     "high": 45.0,
+     "low": 20.0,
+     "method": "cluster_bootstrap",
+     "n_questions": 3,
+     "numerator": 106.0,
+     "unit": "calls",
+     "value": 35.333333
+    },
+    "unfit": {
+     "denominator": 18,
+     "high": 0.125,
+     "low": 0.0,
+     "method": "cluster_bootstrap",
+     "n_questions": 2,
+     "numerator": 1,
+     "unit": "town",
+     "value": 0.055556
+    }
+   },
+   "n_answered": 3,
+   "n_items": 18,
+   "n_skipped": 15,
+   "resamples": 10000,
+   "seed": 1,
+   "split": "dev",
+   "system": "replay:gate1/maps_loop",
+   "towns": {
+    "counted": 18,
+    "decided": 18,
+    "listed": 18,
+    "ungraded": 0,
+    "unknown": 0
+   }
+  }
+ }
+}

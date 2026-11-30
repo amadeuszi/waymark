@@ -181,6 +181,22 @@ The loop changed 3 of 18 towns and no share. A stop holds unless 3 towns broke a
 or 3 more were unfit (4 of 18 = 22.2% after a between); one or two flips give a between that the pooled rule
 settles as stop. Numbers from `score.py score` on a scratch sheet holding only the 36 test-A rows.
 
+**Threat to validity: Jelenia Góra (q04), a reading, not a rule change (2026-11-30).** The one unfit test-A
+town (also unfit for the ChatGPT app) fails the frozen q04 reading, "a national park that contains the centre or
+lies within 5.0 km of it": the nearest point of the Karkonosze National Park boundary (OSM relation 1329832,
+2,497 boundary nodes) is **8.35 km** from the city's centre node (node/246693057). Yet the city reaches the park:
+628 of those boundary nodes lie inside the OSM areas named Jelenia Góra (admin levels 6-8), and the `maps` answer
+cited "Jelenia Góra Sobieszów", a district of the city. A town-boundary reading
+would make it fit. The frozen reading stands; the flip would not change rival A's verdict (0 unfit of 18, still
+stop). Overpass queries of 2026-11-30 (cached under `data/gate1/check/overpass/`).
+
+**The unfinished q07 conversation (descriptive only, D1).** Its round-1 list (Środa Wielkopolska, Gniezno,
+Pleszew) was checked with the same code in `check-sheet-unfinished.csv` (`check_towns.py fill --sheet …`,
+2026-11-30): Środa Wielkopolska and Gniezno keep every limit and fit; Pleszew breaks "no car" and the train limit
+(its station, in Kowalew, is 3.73 km out), as in both apps' rows. Not scored: an unfinished conversation has no
+final list, so it counts for neither `maps` nor `maps_loop`. Had it counted for `maps`, the shares would be 1 of
+21 broken (4.8%) and 1 of 21 unfit (4.8%), still stop.
+
 ### Test B: chat apps
 
 | App | Date | Plan | Model name shown | Temporary chat | Questions answered | Notes |
@@ -188,7 +204,7 @@ settles as stop. Numbers from `score.py score` on a scratch sheet holding only t
 | Gemini web app | 2026-11-29, 18:45-18:52 CET (q01-q07); 2026-11-30, 13:42-13:47 CET (q08-q12) | free (an Upgrade button is shown; no plan badge) | Auto (mode picker default; no model name shown) | yes, each question after a fresh page load | 12 of 12 (q01-q07 on 2026-11-29; q08-q12 on 2026-11-30 after the usage-limit reset, see D3) | searched the web on every answer (status line or source chips); no Maps mention; no limit hit on 2026-11-30 |
 | ChatGPT web app | 2026-11-29, ~19:00-19:35 CET | not shown (signed in; account not recorded) | no model name shown; thinking-effort picker at default Medium (answers show thinking time) | yes, each question in a fresh page via `?temporary-chat=true` | 12 of 12 (q01-q12; q09-q12 run by a second fixer, 2026-11-29 ~19:05-19:35 CET); no usage limit hit | searched the web on at least q01 and q08; see D4 , D5 |
 
-Reserve round (only for rival B, only after "between"): *not yet known*.
+Reserve round (only for rival B, only after "between"): **needed** (2026-11-30): rival B is the ChatGPT app and it is between (see "Scores before the reserve round"). **Run on 2026-11-30, 15:43-15:53 CET**, ChatGPT app only, 6 of 6 answered (see "Test B: the reserve round"); its 33 rows were checked the same day and pooled: rival B **stop**, decision **STOP** (see "Scores after the reserve round").
 
 ### Test B: checking the towns
 
@@ -200,6 +216,18 @@ of them: the tags, radii, limits, tolerances and the reading of every limit are 
 risk is that code written with the answers on disk could lean, even unknowingly, toward them; to limit it, the
 code was written and unit-tested against made-up places, and no ChatGPT row was run through it before it was
 committed (`c58df46`, then the HTTP 429 wait in `c7db727`).
+*The same holds for the reserve questions (2026-11-30).* The check code for r01-r06 (`d191106`) was written
+**after the 33 ChatGPT reserve answers were collected** (15:43-15:53 CET the same day). It only reads fields
+frozen in [`queries.json`](queries.json) "reserve": each question's limits (rules, minutes, tolerances, station
+radii, region, population cap) are read from the file at run time, as for the main questions; each fit rule is
+the question's `decided_by` text turned into Overpass filters (r01 the ten `aerialway` lift types it names; r02
+`waterway=waterfall`; r03 `leisure=water_park` only, no `public_bath` as in q03; r04 a `natural=beach` area and a
+`natural=coastline` way, both in range; r05 a `route=hiking` or `route=foot` relation with a member in range;
+r06 `historic=castle`, `historic=palace` or `building=palace`, never `castle_type=manor`), each with its frozen
+3.0 km radius; each question borrows the station table of the API question with the same start station (r01
+q01, r02 q04, r03 and r06 q07, r04 q09, r05 q11). No rule, tag, radius, limit or tolerance changed. The tests
+check the lift list and the tags against the `decided_by` text in `queries.json` and run on made-up places; no
+reserve row went through the code before it was committed.
 
 **Procedure: `--answers-dir` (2026-11-29).** The Gemini app answered only 7 of 12 questions (D3), so its rows
 must not enter the sheet yet. `score.py init-sheet` and `score.py score` read every answers file in
@@ -211,9 +239,13 @@ are kept).
 **The fill (2026-11-29, ChatGPT rows).** `check_towns.py fill` from `82cc9c8`, same cache as test A, generic
 User-Agents, one place query per question (3 to 10 names each). The Wikidata Query Service answered the World
 Heritage query (q02 only) with HTTP 429 and `Retry-After: 1000`; the first fill was stopped, the wait was made to
-follow `Retry-After` (up to 30 min), and the other eleven questions were filled with `--skip q02` while the
-World Heritage list was fetched once on its own after the wait; q02 was filled last. No rule, radius or tag
-changed. Logs: `data/gate1/check/fill-chatgpt*.log` (not committed).
+follow `Retry-After` (up to 30 min), and the other eleven questions were filled with `--skip q02` while a
+separate job tried to fetch the World Heritage list after the wait. No rule, radius or tag changed. Logs:
+`data/gate1/check/fill-chatgpt*.log` (not committed).
+*Correction (2026-11-30):* an earlier version of this note said the list was fetched and q02 "was filled
+last". It was not: the Wikidata Query Service kept answering HTTP 429 (also after the full 1000 s waits), and the
+4 ChatGPT q02 rows stayed `unknown` until 2026-11-30, when they were filled with the Gemini q02 rows from an item
+list read off Wikidata entity pages (see "q02, World Heritage" below).
 - **Regression check:** the 11 ChatGPT rows naming a town that `maps` also listed for the same question (q01:
   Wieliczka, Tarnów, Będzin, Oświęcim, Rzeszów, Łańcut, Sucha Beskidzka; q04: Karpacz, Szklarska Poręba,
   Piechowice, Jelenia Góra) got exactly the cells and place node of the `maps` rows.
@@ -234,6 +266,62 @@ changed. Logs: `data/gate1/check/fill-chatgpt*.log` (not committed).
   `sport=swimming`). METHOD counts a real sight missing from the frozen tags as unfit ("A real castle missing
   in OSM counts as unfit"), so all four stay unfit; Dąbrowa Górnicza is the one where the tag, not the town,
   decides.
+
+**q02, World Heritage: item list read from entity pages (2026-11-30, a procedure note, not a rule change).**
+The Wikidata Query Service refused the World Heritage SPARQL on both days (HTTP 429 with `Retry-After: 1000`,
+again on the first q02 row of the Gemini fill), so the 8 q02 rows (the same four towns in both apps) were filled
+from an item list read by hand. Same reading as METHOD (an item with P1435 = Q9259 "World Heritage Site" or a
+P757 "World Heritage Site ID", placed by its P625 coordinates, inside the town boundary or within 3.0 km of the
+centre); only the way the items were found changed: the Wikidata search API (`haswbstatement:P1435=Q9259` or
+`haswbstatement:P757`, with `nearcoord:6km,<town>`) instead of the SPARQL, then each item's entity page
+(`Special:EntityData/<QID>.json`, read 2026-11-30) for P1435 / P757 and P625. A harness (`data/gate1/check/q02_fill.py`,
+not committed) put that list in place of the query result and ran `check_towns.py fill` on q02 alone; the place,
+direct-train, train-time and distance cells are the checker's own code, and the OSM half of the fit
+(`heritage:operator=whc`) was queried as usual.
+
+| Item | What | P757 | Nearest q02 town (distance from its centre) |
+|---|---|---|---|
+| Q15240748 | Wieliczka and Bochnia Royal Salt Mines (P1435 = Q9259) | 32 | Wieliczka, 0.4 km |
+| Q454019 | Wieliczka Salt Mine | 32ter-001 | Wieliczka, 0.3 km |
+| Q9386781 | Żupny Castle (Wieliczka) | 32ter-003 | **Wieliczka, 0.2 km** (taken) |
+| Q4936252 | Bochnia Salt Mine | 32ter-002 | **Bochnia, 0.9 km** (taken) |
+| Q7341 | Auschwitz (P1435 = Q9259) | 31 | Oświęcim, 3.1 km |
+| Q819729 | Auschwitz-Birkenau State Museum | 31 | Oświęcim, 3.1 km |
+| Q662563 | Auschwitz I concentration camp | 31-001 | **Oświęcim, 1.8 km** (taken) |
+| Q663764 | Auschwitz II-Birkenau concentration camp | 31-002 | Oświęcim, 3.3 km |
+| Q1280433 | Kalwaria Zebrzydowska: the Mannerist park and pilgrimage complex (P1435 = Q9259) | 905 | **Kalwaria Zebrzydowska, 0.8 km** (taken) |
+
+All 8 rows keep every limit and fit: Wieliczka 10.6 min direct (to Kraków Bieżanów, 4.84 km from Wieliczka's
+centre, inside the 5.0 km town radius), Bochnia 21.5 min, Oświęcim 41 min, Kalwaria Zebrzydowska 32.5 min, all
+direct. The search was limited to 6 km round each town, so it cannot miss an item within 3.0 km of a centre; the
+boundary test was not needed, because every town has an item within 3.0 km. Log: `data/gate1/check/fill-q02.log`.
+
+**The fill (2026-11-30, Gemini rows).** `check_towns.py fill --skip q02` from `82cc9c8` (no code change since the
+ChatGPT fill), same cache, 13:53-15:30 CET. Overpass was often "at capacity" (HTTP 502), so four lookups
+failed after their retries (Bielsko-Biała q03, Chojnów and Strzegom q05, Dobiegniew q08) and the same command was
+run again for them. Logs: `data/gate1/check/fill-gemini-*.log` (not committed). Two rows were settled by hand,
+each with its source in the row:
+- **Kalisz (q07), a same-name pick.** The checker's tie-break ("does best against the limits") took the village
+  Kalisz in Pomerania (node/31531981: 1 broken limit, 278 min to Kalisz Kaszubski), because the city of Kalisz
+  breaks 2. METHOD puts "the one the answer describes" first, and the answer describes the city in Greater
+  Poland (direct trains from Poznań in about 1 h 25 min, the Kaliska Kolej Dojazdowa narrow-gauge network), so
+  the row was re-run with `--place q07:Kalisz=node/1697928657`. The city's centre node is 2.53 km from Kalisz
+  station (the nearest with calls), so it breaks "no car" (2.0 km) and the train limit with it (no station in
+  range); no narrow-gauge line lies in the city or within 3.0 km, so it is also unfit. Either pick breaks a
+  limit, so the broken count does not depend on it; the unfit count does (the village was unfit too).
+- **Lubań (q05), population.** Its OSM node has no `wikidata` tag. The town's item, Q115723 ("city and urban
+  gmina of Poland"; its P402 is OSM relation 2993700, its P625 is 0.8 km from the node), was found with the
+  Wikidata search API; its latest P1082 is **20,096** (2021-03-31, the census; preferred rank), so it breaks
+  "under 20,000", by 96 residents (0.5%). The answer itself gave "~19,800". Flagged as near the line.
+- **Same-name places:** 30 Gemini rows had several OSM places of the name (and 23 ChatGPT rows, 7 each for
+  `maps` and `maps_loop`). Except Kalisz, every pick is the city or town the answer describes, and the checker's
+  tie-break took the same one; each row's `note` now says what the answer gives for it (a sight, a travel time,
+  a population) and `place_source` lists the other places, all villages elsewhere in Poland.
+- **Władysławowo (q09) is unfit** on the literal reading: the answer lists it as "gateway to Rozewie" and itself
+  places the lighthouse "in the village of Rozewie within the Władysławowo municipality"; Rozewie is a separate
+  village of the commune, outside the town's boundary and more than 3.0 km from its centre. Flagged: a commune
+  reading would make it fit.
+- **Rows left `unknown`: none.** `unchecked`: none.
 
 **Spot-check of train times against a journey planner (2026-11-29, ChatGPT rows).** Fifteen of the 69 rows
 (about one in five), one or more per question, chosen to cover every start station, near-limit times (Hel,
@@ -264,6 +352,204 @@ times; which station of a town a row uses is the checker's (the fastest within t
 several stations (Jastarnia, Wisła, Kalwaria Zebrzydowska) the row may name a slightly faster one, also from
 the same feed.
 
+**Spot-check of train times against a journey planner (2026-11-30, Gemini rows).** Seventeen of the 86 rows
+(about one in five), at least one per question, chosen to cover every start station, changes, direct-only
+questions and the longest times, were looked up on Koleo as before (`koleo.pl/rozklad-pkp/<from>/<to>/05-12-2026_07:00`,
+in a browser, while the fill ran) and compared afterwards with the feed's station table for the same station.
+
+| Question | From → to | Feed (`train_time.py`) | Koleo | Agrees |
+|---|---|---|---|---|
+| q01 | Kraków Główny → Chrzanów | 09:14 → 10:00:36, 46.6 min, direct | 09:14 → 10:00, 46 min, direct | yes |
+| q01 | Kraków Główny → Olkusz | 08:43 → 09:54:30, 71.5 min, direct | 08:43 → 09:54, 71 min, direct | yes |
+| q02 | Kraków Główny → Bochnia | 07:30 → 07:51:30, 21.5 min, direct | 07:30 → 07:51, 21 min, direct | yes |
+| q03 | Kraków Główny → Kielce Główne | 09:07 → 10:47:30, 100.5 min, direct | 09:07 → 10:47, 100 min, direct | yes |
+| q03 | Kraków Główny → Szaflary | 08:56 → 11:23:30, 147.5 min, 1 change (Chabówka Stadion) | 08:56 → 11:23, 147 min, 1 change | yes |
+| q04 | Wrocław Główny → Polanica-Zdrój | 08:05 → 09:30:06, 85.1 min, direct | 08:05 → 09:30, 85 min, direct | yes |
+| q05 | Wrocław Główny → Lubań Śląski | 09:55 → 12:05, **130 min**, 2 changes | 08:22 → 10:05, **103 min**, 1 change (Węgliniec) | **no**, see below |
+| q06 | Wrocław Główny → Boguszów-Gorce | 08:30 → 09:48:24, 78.4 min, direct | 08:30 → 09:48, 78 min, direct | yes |
+| q06 | Wrocław Główny → Poznań Główny | 07:10 → 08:40, 90 min, direct | 07:10 → 08:40, 90 min, direct | yes |
+| q07 | Poznań Główny → Kalisz | 07:08 → 08:37, 89 min, direct | 07:08 → 08:37, 89 min, direct | yes |
+| q07 | Poznań Główny → Bydgoszcz Główna | 08:27 → 09:49, 82 min, direct | 08:27 → 09:49, 82 min, direct | yes |
+| q08 | Poznań Główny → Choszczno | 09:36 → 10:48, 72 min, direct (07:36 → 08:48:12, 72.2 min, also in the feed) | 07:36 → 08:48, 72 min, direct | yes |
+| q08 | Poznań Główny → Dobiegniew | 09:36 → 10:32, 56 min, direct (07:36 → 08:32:36 also in the feed) | 07:36 → 08:32, 56 min, direct | yes |
+| q09 | Gdańsk Główny → Władysławowo | 08:20 → 09:38, 78 min, 1 change (Gdynia Główna) | 08:20 → 09:38, 78 min, 1 change | yes |
+| q10 | Gdańsk Główny → Kwidzyn | 08:43 → 09:54, 71 min, direct | 08:43 → 09:54, 71 min, direct | yes |
+| q11 | Katowice → Ustroń | 07:06 → 08:35, 89 min, direct | 07:06 → 08:35, 89 min, direct | yes |
+| q12 | Katowice → Wrocław Główny | 08:50 → 10:50, 120 min, direct | 08:50 → 10:50, 120 min, direct (next direct 09:41, 129 min) | yes |
+
+Sixteen of seventeen agree to the minute. Three rows use another station than the one looked up, all from the
+same feed: Chrzanów's row takes Chrzanów Śródmieście (0.84 km from the centre; 26.5 min direct, faster);
+Szaflary's takes Szaflary Centrum (155 min), because Szaflary station is 2.05 km from the centre, outside the
+2.0 km "no car" radius; Kalisz's row has no station in range at all (the city's centre is 2.53 km from Kalisz
+station), so it breaks "no car" whatever the train takes.
+
+- **Lubań Śląski, the one difference.** Koleo's 08:22 journey changes at Węgliniec in 4.5 minutes (09:37:30 →
+  09:42 in the feed), under the pre-registered 5-minute minimum change, so the feed's fastest is the 09:55
+  journey (130 min). With a 3-minute or 0-minute minimum, `train_time.py` finds Koleo's 103 min. The decision is
+  the same either way: the limit is 120 min and passes up to 130, so 130 passes (at the line) and 103 passes;
+  the row breaks on population anyway. The 5-minute rule can only lengthen journeys; no train-time break in
+  the sheet rests on it, since every train-time break is a town with no station in range.
+- **Not near the line:** q12 Wrocław (and the same 120 min in Gemini's q11 row) passes with 10 minutes to
+  spare, because every time limit passes up to 10 minutes over.
+  Szaflary (q03) passes with 25 minutes to spare (155 of 180).
+
+### Scores before the reserve round (2026-11-30)
+
+`score.py score --answers-dir <scratch copy of the four answers files>` on the check sheet as of `55ed469`
+(191 rows, none `unknown`, no duplicates). The independent re-check of rows (1 in 5 plus every broken or unfit
+row, METHOD section 6) has not run yet, so these numbers are provisional until it does.
+
+| System | Questions answered | Towns listed | Break a limit | Unfit | Rule on its questions |
+|---|---|---|---|---|---|
+| `maps` | 2 of 5 | 18 | 0 (0.0%) | 1 (5.6%) | stop |
+| `maps_loop` | 2 of 5 | 18 | 0 (0.0%) | 1 (5.6%) | stop |
+| `app_gemini` | 12 of 12 | 86 | 4 (4.7%) | 14 (16.3%) | between |
+| `app_chatgpt` | 12 of 12 | 69 | 2 (2.9%) | 9 (13.0%) | between |
+
+- **Rival A** (`maps_loop`): **stop** (0% break a limit, 5.6% unfit), final.
+- **Rival B** is the **ChatGPT app**: the lower broken share on the 12 main questions (2.9% against 4.7%). It is
+  **between**: 2.9% is under 5%, but 13.0% unfit is over 10%. The pre-registered next step is the 6 reserve
+  questions in the ChatGPT app only, then the pooled rule on all 18 (go if 15% or more break a limit or 20% or
+  more are unfit, else stop). The Gemini app is between too, but it is not rival B, so it gets no reserve round.
+- **Combined decision: pending** until that round. With A at stop it can only end **STOP** (B pooled stop) or
+  **THIN** (B pooled go); GO is no longer possible. For scale only (not a prediction): with about 6 towns per
+  question the round adds about 35 towns, and a pooled go would need about 12 of them unfit (34%) or about 14 of
+  them breaking a limit (40%).
+- **What breaks.** ChatGPT: Ruda Śląska (q03, "no car" by 20 m) and Pleszew (q07, station 3.73 km out).
+  Gemini: the same two, plus Lubań (q05, 20,096 residents against "under 20,000") and Kalisz (q07, station
+  2.53 km from the centre). Every broken town breaks "no car" or a population limit; no town breaks a train limit
+  by its travel time (each train-time break is a town with no station in range), and no listed place is made up
+  or outside Poland.
+- **What is unfit.** ChatGPT (9): q03 Dąbrowa Górnicza, Trzebinia, Nowy Targ, Oświęcim (no water-park or bath
+  tag); q04 Jelenia Góra; q06 Środa Śląska, Oleśnica, Legnica, Świdnica (no observation tower). Gemini (14): q01
+  Chrzanów, Olkusz; q03 Wieliczka, Dąbrowa Górnicza, Kielce; q04 Polanica-Zdrój; q06 Świdnica, Kłodzko, Opole,
+  Brzeg, Legnica; q07 Kalisz, Bydgoszcz; q09 Władysławowo.
+- **Cost of rival A** (`score.py cost`, list price): $2.2675 over its 2 finished questions, $1.1337 a question
+  on average; q07's unfinished round 1 cost $0.2897 more.
+
+**Sensitivity check (not pre-registered; reported only, it changes no rule and no verdict).** The rows that sit
+near a line or depend on a reading, flipped one at a time and all together (broken / unfit towns):
+
+| Flip | `maps_loop` (18) | ChatGPT app (69) | Gemini app (86) | Rival B |
+|---|---|---|---|---|
+| none (as checked) | 0 / 1: stop | 2 / 9: between | 4 / 14: between | ChatGPT |
+| Ruda Śląska passes "no car" (2.02 km against 2.0 km; both apps) | 0 / 1: stop | 1 / 9: between | 3 / 14: between | ChatGPT |
+| Lubań passes "under 20,000" (20,096; Gemini) | 0 / 1: stop | 2 / 9: between | 3 / 14: between | ChatGPT |
+| Jelenia Góra fits (its boundary reaches the park; A and ChatGPT) | 0 / 0: stop | 2 / 8: between | 4 / 14: between | ChatGPT |
+| Dąbrowa Górnicza fits (its aquapark is tagged `sports_centre`; both apps) | 0 / 1: stop | 2 / 8: between | 4 / 13: between | ChatGPT |
+| Władysławowo fits (the lighthouse is in its commune; Gemini) | 0 / 1: stop | 2 / 9: between | 4 / 13: between | ChatGPT |
+| all five together | 0 / 0: stop | 1 / 7 (10.1% unfit): between | 2 / 12: between | ChatGPT |
+
+No flip changes a verdict or the choice of rival B. The Wrocław rows at 120 min (Gemini q11 and q12) and
+Lubań's train time (130 min, at the line; Koleo 103) pass either way. For the ChatGPT app to be stop on its 12
+questions, its unfit count would have to fall to 6 of 69 (8.7%), three fewer than checked; for go, 11 of 69 would
+have to break a limit.
+
+### Test B: the reserve round (2026-11-30)
+
+The 6 reserve questions (r01-r06), in the ChatGPT app only, as METHOD section 7 requires for a rival B that lands
+between. The Gemini app gets no reserve round.
+
+| | |
+|---|---|
+| When | 2026-11-30, 15:43-15:53 CET, one question after another (about 21 hours after the 12 main questions) |
+| App, plan, model shown | ChatGPT web app in Chrome, signed in (plan not shown, account not recorded); no model name shown; thinking-effort picker at its default "Medium", not touched; each answer shows its thinking time ("Przetwarzano przez", 15 s to 1 min 11 s) |
+| Procedure | as for q01-q12: a fresh temporary chat per question, opened with `https://chatgpt.com/?temporary-chat=true` (the "Czat tymczasowy" screen was shown each time; the one-time dialog of D4 did not appear); the exact text from `run.py --print-app-prompts --reserve`, checked in the prompt box before sending; one answer, no follow-up, no regenerate; the answer text copied with `get_page_text` into `data/gate1/raw/apps/chatgpt/r01..r06.txt` (not committed), towns read off into `answers/app_chatgpt.json` |
+| What the app did | searched the web on every answer (source chips; "Przeszukano Internet" status on r01, r04 and r06 while answering); every answer but r04 embedded a map with a pin per town or sight, as several main answers did; no usage limit, no warning |
+| Towns listed | r01 4, r02 3, r03 7, r04 **0**, r05 10, r06 9: **33 towns** |
+| Check sheet | `score.py init-sheet` over the full `answers/` folder: 33 rows added (set `reserve`), the 191 rows already there unchanged (the diff is insertions only) |
+
+- **r04 lists no towns.** The answer says it could verify none ("Confirmed qualifying towns: 0": no direct morning
+  train found to Puck, Władysławowo, Jastarnia, Hel or Łeba; Sopot excluded by population). By the odd-case rule
+  it is noted and adds nothing to the shares; none of the places it names counts.
+- **Exclusions not counted:** r03 Leszno and Konin (named as closed water parks).
+- **Sights mapped to the town listed:** r06 Września (its entry names Opieszyn Palace), r06 Kórnik (the answer says
+  its station is about 5 km out), r02 Piechowice (Wodospad Szklarki, 5.3 km on foot from the station, as the answer
+  says), r01 Poronin (Ski Suche is named as a lift nearby, not as a town). Each is checked as the town listed.
+- **Not checked yet.** `check_towns.py fill` covers only the 12 main questions: it has no fit tags or station
+  tables for r01-r06 yet. That code, like the check code for seven main questions (see "Threat to validity" under
+  "Test B: checking the towns"), will be written after the answers were collected; it must implement the frozen
+  readings in [`queries.json`](queries.json) and nothing else. The pooled rule is applied once the 33 rows are
+  decided.
+- No procedure change, so no new deviation.
+- *Update (2026-11-30, evening):* the 33 rows are checked; see "Checking the reserve towns" below.
+
+**Checking the reserve towns (2026-11-30).** `check_towns.py fill` from `d191106` (the reserve code; see the
+threat note under "Test B: checking the towns"), run with `--skip q01 ... --skip q12` so that only reserve rows
+could be touched; the 191 main rows were already decided and stayed byte-identical (each commit's diff changes
+reserve lines only). Same cache, generic User-Agents, one process at a time. The first run decided 21
+rows and stopped when the session running it ended (~17:40); the sheet saves after every row, so
+those rows were committed as they stood (`2b96b32`) and the same command was started again (it skips decided
+rows). Overpass was slow and answered HTTP 502 for Łazy (r05) twice: it shares its name with 26 villages, each
+looked up for the rail, region and population cells; a third run on r05 alone decided it (cached lookups are
+not sent again). Population came from the Wikidata entity pages of the items linked from the OSM nodes (the
+checker's usual path; the query service was not needed). Log: `data/gate1/check/fill-reserve.log` (not
+committed). Result: 33 of 33 rows decided by the code, none `unknown`, nothing settled by hand.
+- **What breaks (1):** Kórnik (r06): no station within 2.0 km (the answer itself says the station is about 5 km
+  out).
+- **What is unfit (3):** Kościan and Oborniki (r03): their pools are tagged `leisure=sports_centre` with
+  `sport=swimming`, not `leisure=water_park` (the tag decides, as for Dąbrowa Górnicza in q03); Grodzisk
+  Wielkopolski (r06): no object named after Helena Ziemann within 3.0 km, and the palace-like buildings there are
+  tagged `historic=yes` (a "pałacyk") or `historic=manor` (a museum), neither in the frozen reading.
+- **Close calls that stand:** Gniezno (r03) fits only through outdoor summer pools tagged `leisure=water_park`
+  (likely closed in December; the reading has no season); Buk (r06) fits through an unnamed `historic=castle`
+  node 2.9 km from the centre, while the palace the answer names is tagged `historic=building`. Both are in the
+  sensitivity check.
+- **Same-name places:** 12 rows had several OSM places of the name (Łazy 27, Poręba 10, Leszno 8, Piła 7, Buk 5,
+  Jarocin 4 in both r03 and r06, Września 3; Nowy Targ, Piechowice, Skoczów and Kalety 2 each). In every one the checker's
+  pick is the town the answer describes, and every other candidate is a village elsewhere in Poland that does
+  worse against the limits; each row's note says so.
+- **Every train limit holds by travel time:** every listed town but Kórnik has a station with calls in range,
+  and its fastest journey is inside the limit with at least 13 minutes to spare (the closest: Szklarska Poręba,
+  166.5 min against r02's 180; then Wisła 102.5 against 120 and Wągrowiec 72.4 against 90). The
+  journey planner spot-check done for the main rows was not repeated for these 33 rows.
+- Lookups for the notes on Kościan, Oborniki, Gniezno, Grodzisk Wielkopolski and Buk: one Overpass query
+  (2026-11-30) listing the swimming places, palaces and manors within 3.0 km; descriptive only, no cell changed.
+
+### Scores after the reserve round (2026-11-30)
+
+`score.py score --answers-dir <scratch copy of the four answers files>` on the check sheet as of `ccce104`
+(224 rows, none `unknown`, no duplicates). The independent re-check of rows (1 in 5 plus every broken or unfit
+row, METHOD section 6) has not run yet, so these numbers are provisional until it does.
+
+| ChatGPT app (rival B) | Questions | Towns listed | Break a limit | Unfit | Rule |
+|---|---|---|---|---|---|
+| 12 main questions | 12 | 69 | 2 (2.9%) | 9 (13.0%) | between |
+| 6 reserve questions | 6 (r04 lists no towns) | 33 | 1 (3.0%) | 3 (9.1%) | (not judged alone) |
+| **pooled, 18 questions** | 18 | **102** | **3 (2.9%)** | **12 (11.8%)** | **stop** |
+
+- **Rival B pooled: stop.** The pooled rule says go only if 15% or more break a limit (16 of 102) or 20% or more
+  are unfit (21 of 102); 3 and 12 are far below both.
+- **Rival A** (`maps_loop`): **stop** (18 towns, 0 break a limit, 1 unfit, 5.6%), unchanged.
+- **Combined decision: STOP** (B stop -> STOP, whatever A says): normal users of the better chat app do not get a
+  list that breaks their limits often enough for the pre-registered "go". `score.py` prints the same:
+  `DECISION: STOP`.
+- Per reserve question: r01 4 towns, all fit and keep every limit; r02 3, all fit; r03 7, 2 unfit; r04 no towns;
+  r05 10, all fit and keep every limit (region, population, no car, train time); r06 9, 1 breaks, 1 unfit.
+- Cost: unchanged, the chat apps cost nothing per call; rival A $2.2675 over its 2 finished questions
+  (`score.py cost`).
+
+**Sensitivity check (not pre-registered; reported only, it changes no rule and no verdict).** The rows that sit
+near a line or depend on a tag reading, flipped one at a time and together, through `score.score` on copies of
+the sheet (ChatGPT app, broken / unfit towns):
+
+| Flip | 12 main (69) | Pooled 18 (102) | Rival B pooled | Decision |
+|---|---|---|---|---|
+| none (as checked) | 2 / 9: between | 3 / 12 (2.9% / 11.8%) | stop | STOP |
+| Ruda Śląska passes "no car" (q03, 2.02 km against 2.0 km) | 1 / 9 | 2 / 12 | stop | STOP |
+| Jelenia Góra fits (q04, its boundary reaches the park) | 2 / 8 | 3 / 11 | stop | STOP |
+| Dąbrowa Górnicza fits (q03, its aquapark is tagged `sports_centre`) | 2 / 8 | 3 / 11 | stop | STOP |
+| Kościan fits (r03, its pool is tagged `sports_centre`) | 2 / 9 | 3 / 11 | stop | STOP |
+| Oborniki fits (r03, its pool is tagged `sports_centre`) | 2 / 9 | 3 / 11 | stop | STOP |
+| Grodzisk Wielkopolski fits (r06, its "pałacyk" counted as a palace) | 2 / 9 | 3 / 11 | stop | STOP |
+| Gniezno unfit (r03, its only water park is outdoor summer pools) | 2 / 9 | 3 / 13 | stop | STOP |
+| Buk unfit (r06, the 2.9 km unnamed node not counted) | 2 / 9 | 3 / 13 | stop | STOP |
+| all six toward fit / pass together | 1 / 7 | 2 / 7 (2.0% / 6.9%) | stop | STOP |
+| both toward unfit together | 2 / 9 | 3 / 14 (2.9% / 13.7%) | stop | STOP |
+
+No flip changes a verdict or the decision. Rival A stays stop in every row (with Jelenia Góra fitting it has
+0 / 0). For a pooled go, 13 more of the 102 towns would have to break a limit, or 9 more be unfit.
+
 ### Deviations
 
 Every departure from the pre-registration is listed here and in `RESULTS.md`, with the reason.
@@ -275,6 +561,7 @@ Every departure from the pre-registration is listed here and in `RESULTS.md`, wi
 | D3 | 2026-11-29 18:52 | **Gemini app test stopped at 7 of 12 questions** (q01-q07 done) | right after the q07 answer the app showed "Limit reached. Resets 10:25 PM" (a usage limit on the free account). Pre-registered response: stop, no workaround, no other account, no retry. q08-q12 are to be typed after the reset, still in fresh temporary chats | q08-q12 were typed on **2026-11-30, 13:42-13:47 CET** (about 19 hours after q07), by a later fixer, with the same procedure (fresh page load, 'Turn on temporary chat', mode Auto, the exact text, one answer, no follow-up); no limit appeared. The app may have changed between the two sessions; nothing visible changed (same mode picker, same free plan, web search with source chips on every answer). No question swapped for another |
 | D4 | 2026-11-29 | **ChatGPT temporary chat opened with the URL `https://chatgpt.com/?temporary-chat=true`** instead of clicking the Temporary toggle; a one-time 'Meet temporary chat' dialog appeared once and was dismissed with Continue. The first typed attempt was lost to that dialog and a stray character, so the page was reloaded and q01 was typed again before anything was sent (nothing was sent twice) | same effect as the toggle; the app says a temporary chat may still use memory and custom instructions | possible personalisation of answers; not verifiable |
 | D5 | 2026-11-29 | **ChatGPT app test was paused at 8 of 12 questions** (q01-q08 done), then finished by a second fixer on 2026-11-29 ~19:05-19:35 CET (q09-q12, same procedure, fresh temporary chat each, all four searched the web, thinking 26-42 s, no limit) | the fixer's context limit, not an app limit; q09-q12 are to be run next in fresh temporary chats | none known yet |
+| D6 | 2026-11-30 | **Wikidata read through its search API and entity pages, not its query service** (METHOD: "Wikidata through its query service"): the q02 World Heritage items (8 rows, both apps) and the item for Lubań (q05), whose OSM node has no `wikidata` link | the query service refused the World Heritage query with HTTP 429 on 2026-11-29 and again on 2026-11-30, also after its 1000 s waits | none found: the same properties (P1435 = Q9259, P757, P625, P1082) and the same 3.0 km reading; every q02 town has an item 0.2-1.8 km from its centre, so an item the search might have missed could not change a cell. Lubań's item is a manual lookup of an undecided row, as METHOD allows, with its source in the row |
 
 ### Spend
 

@@ -370,6 +370,197 @@ class FitRules(unittest.TestCase):
         self.assertEqual([(i["id"], i["lat"], i["lon"]) for i in items], [("Q1", 49.98, 20.05)])
 
 
+# ---- the 6 reserve questions --------------------------------------------------------------
+
+def real_queries() -> dict:
+    import json
+    return json.loads(ct.QUERIES_PATH.read_text(encoding="utf-8"))
+
+
+def reserve(query_id: str) -> dict:
+    return next(q for q in real_queries()["reserve"] if q["id"] == query_id)
+
+
+class ReserveFitRules(unittest.TestCase):
+    """Each reserve fit rule is the "decided_by" text of queries.json, read as it stands."""
+
+    def test_every_reserve_question_has_a_rule_and_the_3_km_radius_the_code_uses(self):
+        for query in real_queries()["reserve"]:
+            self.assertIn(query["id"], ct.FIT)
+            self.assertEqual(query["fit"]["within_km"], 3.0, query["id"])
+
+    def test_r01_takes_exactly_the_lift_types_queries_json_names(self):
+        text = reserve("r01")["fit"]["decided_by"]
+        self.assertTrue(text.startswith("an OSM way tagged aerialway="))
+        named = tuple(text.split("aerialway=", 1)[1].replace(" or ", ", ").split(", "))
+        self.assertEqual(named, ct.SKI_LIFTS)
+        keep = ct.FIT["r01"]["keep"]
+        for lift in named:
+            self.assertTrue(keep({"aerialway": lift}), lift)
+        for other in ("station", "pylon", "zip_line", "goods"):
+            self.assertFalse(keep({"aerialway": other}), other)
+        self.assertTrue(ct.FIT["r01"]["filters"][0].startswith("way{where}"))  # "an OSM way"
+
+    def test_r02_waterfall(self):
+        self.assertIn("waterway=waterfall", reserve("r02")["fit"]["decided_by"])
+        keep = ct.FIT["r02"]["keep"]
+        self.assertTrue(keep({"waterway": "waterfall"}))
+        self.assertFalse(keep({"waterway": "river"}))
+
+    def test_r03_water_park_only_no_public_bath_unlike_q03(self):
+        self.assertEqual(reserve("r03")["fit"]["decided_by"], "an OSM object tagged leisure=water_park")
+        keep = ct.FIT["r03"]["keep"]
+        self.assertTrue(keep({"leisure": "water_park"}))
+        self.assertFalse(keep({"amenity": "public_bath"}))
+        self.assertFalse(keep({"leisure": "sports_centre", "sport": "swimming"}))
+
+    def test_r05_hiking_or_foot_route_relations(self):
+        self.assertIn("route=hiking or route=foot", reserve("r05")["fit"]["decided_by"])
+        keep = ct.FIT["r05"]["keep"]
+        self.assertTrue(keep({"type": "route", "route": "hiking"}))
+        self.assertTrue(keep({"type": "route", "route": "foot"}))
+        self.assertFalse(keep({"type": "route", "route": "bicycle"}))
+        self.assertTrue(ct.FIT["r05"]["filters"][0].startswith("rel{where}"))  # a route relation
+
+    def test_r06_castle_or_palace_but_never_a_manor(self):
+        text = reserve("r06")["fit"]["decided_by"]
+        for tag in ("historic=castle", "castle_type=palace", "castle_type=stately", "historic=palace",
+                    "building=palace", "castle_type is not manor"):
+            self.assertIn(tag, text)
+        keep = ct.FIT["r06"]["keep"]
+        self.assertTrue(keep({"historic": "castle", "ruins": "yes"}))
+        self.assertTrue(keep({"historic": "castle", "castle_type": "palace"}))
+        self.assertTrue(keep({"historic": "castle", "castle_type": "stately"}))
+        self.assertTrue(keep({"historic": "palace"}))
+        self.assertTrue(keep({"building": "palace"}))
+        self.assertFalse(keep({"building": "palace", "castle_type": "manor"}))
+        self.assertFalse(keep({"historic": "castle", "castle_type": "manor"}))
+        self.assertFalse(keep({"historic": "manor"}))
+
+
+class ReserveFitLookups(unittest.TestCase):
+    """fit_objects / judge_fit on made-up Overpass answers (r04 needs both kinds, r05 is a route)."""
+
+    def setUp(self):
+        self.original = ct.overpass
+
+    def tearDown(self):
+        ct.overpass = self.original
+
+    def answer(self, *elements):
+        ct.overpass = lambda query: {"elements": [{"type": "area", "id": 3600000001,
+                                                   "tags": {"admin_level": "7"}}, *elements]}
+
+    @staticmethod
+    def element(kind, number, tags, lat=54.70, lon=18.70):
+        return {"type": kind, "id": number, "tags": tags, "center": {"lat": lat, "lon": lon}}
+
+    def test_r04_a_beach_without_a_coastline_is_unfit(self):
+        self.answer(self.element("way", 11, {"natural": "beach", "name": "Plaża"}))
+        cell = ct.judge_fit("r04", place(54.70, 18.70))
+        self.assertEqual(cell[0], "no")
+        self.assertIn("no natural=coastline way", cell[1])
+        self.assertIn("found only: way/11", cell[1])
+
+    def test_r04_a_beach_and_a_coastline_fit_and_both_are_shown(self):
+        self.answer(self.element("way", 11, {"natural": "beach"}),
+                    self.element("way", 12, {"natural": "coastline"}),
+                    self.element("way", 13, {"natural": "beach"}, lat=54.71))
+        cell = ct.judge_fit("r04", place(54.70, 18.70))
+        self.assertEqual(cell[0], "yes")
+        self.assertIn("way/11", cell[1])
+        self.assertIn("way/12", cell[1])
+        self.assertIn("(+1 more)", cell[1])
+
+    def test_r05_a_route_counts_by_a_member_in_range_not_by_its_centre(self):
+        self.answer(self.element("relation", 21, {"type": "route", "route": "hiking", "name": "Szlak"},
+                                 lat=49.90))
+        cell = ct.judge_fit("r05", place(50.20, 18.70))
+        self.assertEqual(cell[0], "yes")
+        self.assertIn("relation/21 Szlak", cell[1])
+        self.assertIn("a member within 3.0 km", cell[1])
+
+    def test_r03_a_sports_centre_alone_is_unfit(self):
+        self.answer(self.element("way", 31, {"leisure": "sports_centre", "sport": "swimming"}))
+        self.assertEqual(ct.judge_fit("r03", place(52.40, 17.07))[0], "no")
+
+
+class ReserveRows(unittest.TestCase):
+    def setUp(self):
+        ct.QUERIES.clear()
+        ct.QUERIES.update(real_queries())
+
+    def test_each_reserve_question_borrows_the_table_of_its_start_station(self):
+        queries = real_queries()
+        tables = {q["id"]: ct.station_table_id(q["id"], queries) for q in queries["reserve"]}
+        self.assertEqual(tables, {"r01": "q01", "r02": "q04", "r03": "q07", "r04": "q09", "r05": "q11",
+                                  "r06": "q07"})
+        by_id = {q["id"]: q for q in queries["queries"]}
+        for query in queries["reserve"]:  # the same start city and station as the table's question
+            table = by_id[tables[query["id"]]]
+            self.assertEqual((query["start_city"], query["start_station"]),
+                             (table["start_city"], table["start_station"]))
+
+    def test_r01_three_hours_pass_up_to_190_minutes(self):
+        query = reserve("r01")
+        self.assertEqual(ct.judge(query, place(49.30, 19.95), [station("A", 49.30, 19.96, minutes="190.0")])
+                         ["train_time"][0], "pass")
+        self.assertEqual(ct.judge(query, place(49.30, 19.95), [station("A", 49.30, 19.96, minutes="190.5")])
+                         ["train_time"][0], "break")
+        self.assertEqual(ct.station_radius(query), 2.0)
+
+    def test_r04_is_direct_only_with_stations_within_5_km(self):
+        query = reserve("r04")
+        self.assertTrue(ct.is_direct(query))
+        self.assertEqual(ct.station_radius(query), 5.0)
+        cells = ct.judge(query, place(54.70, 18.70), [direct_station("A", 54.73, 18.70, direct="125.0")])
+        self.assertEqual((cells["direct_train"][0], cells["train_time"][0]), ("pass", "pass"))
+
+    def test_fill_decides_a_reserve_row_from_made_up_facts_and_leaves_decided_rows_alone(self):
+        import tempfile
+        from pathlib import Path
+        from evals.gate1 import score
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        sheet = Path(tmp.name) / "sheet.csv"
+        decided = score.new_row("app_chatgpt", "q01", "main", "Ojcowo", ["place", "no_car", "train_time"])
+        decided.update(place="pass", no_car="pass", train_time="pass", fit="yes", note="kept as is")
+        todo = score.new_row("app_chatgpt", "r06", "reserve", "Testowo", ["place", "no_car", "train_time"])
+        score.save_sheet(sheet, [decided, todo])
+        before = score.load_sheet(sheet)[0]
+        town = {"id": 7, "lat": 52.30, "lon": 16.50, "tags": {"name": "Testowo", "place": "town"}}
+        tables_read = []
+        patches = {
+            "find_places": lambda names: {name: [town] for name in names},
+            "load_stations": lambda table: tables_read.append(table) or [station("Testowo", 52.305, 16.50,
+                                                                                 minutes="75.0")],
+            "overpass": lambda query: {"elements": [
+                {"type": "way", "id": 41, "tags": {"historic": "castle", "castle_type": "palace",
+                                                   "name": "Pałac"}, "center": {"lat": 52.301, "lon": 16.50}}]},
+        }
+        originals = {name: getattr(ct, name) for name in patches}
+        for name, fake in patches.items():
+            setattr(ct, name, fake)
+        try:
+            import contextlib
+            import io
+            with contextlib.redirect_stdout(io.StringIO()):
+                ct.main(["fill", "--sheet", str(sheet)])
+        finally:
+            for name, original in originals.items():
+                setattr(ct, name, original)
+        rows = score.load_sheet(sheet)
+        self.assertEqual(rows[0], before)  # a decided row is not touched
+        row = rows[1]
+        self.assertEqual((row["place"], row["no_car"], row["train_time"], row["fit"]),
+                         ("pass", "pass", "pass", "yes"))
+        self.assertIn("way/41 Pałac", row["fit_value"])
+        self.assertIn("historic=palace or building=palace", row["fit_source"])
+        self.assertIn("passes up to 130 min", row["train_time_source"])
+        self.assertEqual(tables_read, ["q07"])
+        self.assertEqual(row["note"], "keeps every limit, fits")
+
+
 class RateLimit(unittest.TestCase):
     """fetch_json waits out Wikidata's HTTP 429 instead of giving up after a few short waits."""
 
@@ -379,20 +570,24 @@ class RateLimit(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.original_dir = ct.CACHE_DIR
         ct.CACHE_DIR = Path(self.tmp.name)
+        self.errors = []
 
     def tearDown(self):
         ct.CACHE_DIR = self.original_dir
         self.tmp.cleanup()
+        for error in self.errors:  # an unclosed HTTPError warns when it is collected, maybe in a later test
+            error.close()
 
-    @staticmethod
-    def too_many(retry_after=None):
+    def too_many(self, retry_after=None):
         import email.message
         import urllib.error
         headers = email.message.Message()
         if retry_after is not None:
             headers["Retry-After"] = retry_after
-        return urllib.error.HTTPError("https://query.wikidata.org/sparql", 429, "Too Many Requests",
-                                      headers, None)
+        error = urllib.error.HTTPError("https://query.wikidata.org/sparql", 429, "Too Many Requests",
+                                       headers, None)
+        self.errors.append(error)
+        return error
 
     def opener(self, failures):
         import io

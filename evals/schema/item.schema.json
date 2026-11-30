@@ -1,0 +1,113 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Waymark eval item, v1",
+  "type": "object",
+  "required": ["id", "split", "origin", "written", "question", "start", "depart_window", "limits", "fit", "trap"],
+  "additionalProperties": false,
+  "properties": {
+    "id": {"type": "string", "pattern": "^[dh][0-9]{2}$"},
+    "split": {"enum": ["dev", "heldout"]},
+    "origin": {"type": "string", "pattern": "^(gate1:[qr][0-9]{2}|new)$"},
+    "written": {
+      "type": "object",
+      "required": ["on", "by", "blind"],
+      "additionalProperties": false,
+      "properties": {
+        "on": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"},
+        "by": {"type": "string", "minLength": 1},
+        "blind": {"type": "boolean"}
+      }
+    },
+    "question": {"type": "string", "pattern": "\\{date\\}"},
+    "start": {
+      "type": "object",
+      "required": ["city", "station"],
+      "additionalProperties": false,
+      "properties": {
+        "city": {"type": "string", "minLength": 1},
+        "station": {"type": "string", "minLength": 1}
+      }
+    },
+    "depart_window": {"type": "string", "pattern": "^[0-2][0-9]:[0-5][0-9]-[0-2][0-9]:[0-5][0-9]$"},
+    "limits": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/limit"}},
+    "fit": {"$ref": "#/$defs/fit"},
+    "trap": {"type": "boolean"},
+    "notes": {"type": "string"}
+  },
+  "$defs": {
+    "limit": {
+      "type": "object",
+      "required": ["type", "rule", "source"],
+      "additionalProperties": false,
+      "properties": {
+        "type": {"enum": ["place", "region", "population", "no_car", "train_time", "direct_train"]},
+        "rule": {"type": "string", "minLength": 1},
+        "source": {"type": "string", "minLength": 1},
+        "name": {"type": "string", "minLength": 1},
+        "under": {"type": "integer", "minimum": 1},
+        "max_minutes": {"type": "integer", "minimum": 1},
+        "passes_up_to_minutes": {"type": "integer", "minimum": 1},
+        "direct_only": {"type": "boolean"},
+        "station_within_km": {"type": "number", "exclusiveMinimum": 0}
+      }
+    },
+    "fit": {
+      "type": "object",
+      "required": ["what", "source", "within_km"],
+      "additionalProperties": false,
+      "anyOf": [{"required": ["osm"]}, {"required": ["lookup"]}],
+      "properties": {
+        "what": {"type": "string", "minLength": 1},
+        "source": {"type": "string", "minLength": 1},
+        "within_km": {"type": "number", "exclusiveMinimum": 0},
+        "where": {"type": "string"},
+        "osm": {
+          "type": "object",
+          "required": ["filters", "match"],
+          "additionalProperties": false,
+          "properties": {
+            "filters": {"type": "array", "minItems": 1, "items": {"type": "string", "pattern": "\\{where\\}"}},
+            "match": {"$ref": "#/$defs/match"},
+            "all_of": {
+              "type": "array",
+              "minItems": 2,
+              "items": {
+                "type": "object",
+                "required": ["what", "match"],
+                "additionalProperties": false,
+                "properties": {
+                  "what": {"type": "string", "minLength": 1},
+                  "match": {"$ref": "#/$defs/match"}
+                }
+              }
+            }
+          }
+        },
+        "lookup": {"enum": ["world_heritage", "national_park"]}
+      }
+    },
+    "match": {
+      "oneOf": [
+        {"$ref": "#/$defs/tag_match"},
+        {"type": "array", "minItems": 2, "items": {"$ref": "#/$defs/tag_match"}}
+      ]
+    },
+    "tag_match": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "oneOf": [
+          {"type": "string"},
+          {"type": "object", "required": ["not"], "additionalProperties": false, "properties": {"not": {"type": "string"}}},
+          {"type": "object", "required": ["in"], "additionalProperties": false,
+           "properties": {"in": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}}}},
+          {"type": "object", "required": ["has"], "additionalProperties": false, "properties": {"has": {"type": "string", "minLength": 1}}},
+          {"type": "object", "required": ["below"], "additionalProperties": false, "properties": {"below": {"type": "number"}}},
+          {"type": "object", "required": ["missing"], "additionalProperties": false, "properties": {"missing": {"type": "boolean"}}},
+          {"type": "object", "required": ["starts"], "additionalProperties": false,
+           "properties": {"starts": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}}}}
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,31 @@
+{
+ "about": "US$ list prices for model calls (per million tokens) and paid tool calls (per 1,000 queries). Each entry names its source and the day it was checked. A run stores this file's sha256 in run.json. A model or tool missing here cannot be run: a paid call with no known price is refused.",
+ "currency": "USD",
+ "models": {
+  "google/gemini-4-neon": {
+   "input_per_million": 3.0,
+   "cached_input_per_million": 3.0,
+   "output_per_million": 15.0,
+   "reasoning_per_million": 15.0,
+   "source": "https://ai.google.dev/gemini-api/docs/pricing",
+   "checked": "2026-11-29",
+   "note": "Gate 1's model and prices (evals/gate1/BASELINES.md). Thinking is billed as output. No cached-input price was checked, so cached tokens count at the full input price: the cost can only be overcounted."
+  }
+ },
+ "tools": {
+  "google/google_maps": {
+   "per_1000": 14.0,
+   "free_per_month": 5000,
+   "source": "https://ai.google.dev/gemini-api/docs/pricing",
+   "checked": "2026-11-29",
+   "note": "Grounding with Google Maps: 5,000 free queries a month, shared across Gemini 3 and newer models, then $14 per 1,000."
+  },
+  "google/google_search": {
+   "per_1000": 14.0,
+   "free_per_month": 5000,
+   "source": "https://ai.google.dev/gemini-api/docs/pricing",
+   "checked": "2026-11-29",
+   "note": "Grounding with Google Search: as for Maps."
+  }
+ }
+}
