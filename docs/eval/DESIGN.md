@@ -167,8 +167,15 @@ The tag match is small on purpose:
 | `"key": {"not": "v"}` | the tag is missing or is not v | `"castle_type": {"not": "manor"}` |
 | `"key": {"in": [...]}` | the tag is one of the values | `"aerialway": {"in": ["chair_lift", "gondola", "cable_car", "mixed_lift"]}` |
 | `"key": {"has": "v"}` | the tag is a `;` list that contains v | `"heritage:operator": {"has": "whc"}` |
-| `"key": {"below": n}` | the tag is a number below n | `"gauge": {"below": 1435}` |
+| `"key": {"below": n}` | the tag is a whole number below n; in a `;` or `,` list the smallest whole number counts | `"gauge": {"below": 1435}` |
+| `"key": {"missing": true}` | the tag is not set (`false`: it is set and not empty) | `"water": {"missing": true}` (lake rule, q08) |
+| `"key": {"starts": [...]}` | the tag starts with one of the values, ignoring case | `"name": {"starts": ["Jezioro", "Zalew"]}` |
 | a list of match objects | any one of them matches | narrow gauge, **or** preserved with a gauge below 1435 mm |
+
+A match looks at one object. When a question needs two kinds of object, each in range (gate 1's r04, item d16: a beach area
+**and** a coastline way, so d16 follows gate 1), the item adds an optional `all_of` list next to `match`: each part has a `what` and its
+own `match`, and the place fits only if every part is matched by some object in range. Items without `all_of` read
+as before.
 
 Two gate 1 checks need more than tags: the World Heritage list from Wikidata (q02) and the national park boundary
 (q04). An item names them (`"lookup": "world_heritage"`, `"lookup": "national_park"`) and the grader keeps one
@@ -198,6 +205,11 @@ Three layers, cheapest and most trusted first. A later layer grades only what th
 Every grade row names the layer that decided it and, when it fails, one failure type from a fixed list
 (`not_a_place`, `region`, `population`, `no_car`, `train_time`, `direct_train`, `unfit`, `missed_trap`,
 `bad_citation`, `parse`). Counting failures by type is how the next fix is chosen.
+
+Two places where the built harness differs from gate 1, on purpose: a name that matches no place in Poland breaks
+`place` (`not_a_place`), decided by code alone (gate 1 left such a row unknown and settled it by hand; `grade` prints
+any row where the sheet's hand-settled value differs). And a town whose facts are not stored is not graded when
+grading offline (`graded: false`): it is counted, left out of the shares, and never guessed.
 
 Rules for the LLM judge (proposed):
 
@@ -244,6 +256,13 @@ Small counts read differently than they look (Wilson intervals, for one value pe
 | 0 of 15 | 0% to 20.4% | no failure on 15 questions does not prove 0%: the truth could be 1 in 5 |
 | 14 of 15 | 70.2% to 98.8% | "93%" could be 70% |
 
+**No variation, no zero-width interval.** When every question gives the same value (none or all of its towns
+broken, or only one question), every bootstrap resample is identical and the interval would collapse to a point.
+A share then uses a Wilson interval over the q questions as the tries, marked †. This is the worst case: the towns
+of one question may break together, so q questions are worth q tries (Kish's effective sample size). Example: 0 of 18
+towns broken over 2 questions reads "0.0% [0.0 to 65.8]†", not "0.0% [0.0 to 0.0]". Like "0 of 15" above, it does
+not prove 0%. A mean with no variation (fitting towns found, say) shows "no variation" instead of an interval.
+
 Rules (proposed):
 
 | Rule | Value |
@@ -252,6 +271,7 @@ Rules (proposed):
 | Pooled shares (limits broken %, unfit %) | total broken over total towns, computed again in each resample (not an average of per-question shares) |
 | Interval | 95%, percentile bootstrap, 10,000 resamples, the seed stored in `run.json` |
 | One value per question (pass^3, "nothing fits" said) | Wilson interval |
+| Every question gives the same value | Wilson over the q questions, marked †; a mean shows "no variation" |
 | A change counts if | the paired 95% interval of the difference excludes 0, **and** the gap is larger than an A/A run's gap |
 | Repeats | k = 3 on decisive runs. **Pass^3** = the share of questions where all 3 runs keep every limit: a traveller needs it to work every time, not once in three (that would be pass@3) |
 | Held-out | used once per decision. With about 15 questions, expect intervals of ±10 to 15 points: a gap under about 10 points is noise |
@@ -346,9 +366,13 @@ git sha (for example `20261212T0930Z-plain-1a2b3c4`).
 | `answers.jsonl` | one answer per item and repeat |
 | `grades.jsonl` | one row per town, with gate 1's check-sheet columns (a value and a source per limit), the deciding layer and the failure type |
 | `traces.jsonl` | the run's spans ([section 3](#3-observability-and-tools)) |
-| `summary.json` | each metric with its value, its 95% interval and the counts behind it |
+| `summary.json` | each metric with its value, its 95% interval, its method and the counts behind it, including `n_questions` (the questions behind that metric); `n_answered` of `n_items`; and `answers`, the answers counted by status (`ok`, `no_answer`, `error`) |
 
-`evals/results/README.md` is a table generated from every `summary.json`, newest first. Raw provider responses stay
+`evals/results/README.md` is a table generated from every `summary.json`, newest first. Its Answered cell reads
+"N of 18, k errors" (for example "3 of 18, 1 error"; with k > 1 repeats it adds "of 36 answers"). An error answer
+counts as answered, and is shown separately. **A system that did not run is never read as a score:** when every
+answer of a run is an error (a program that is not there, a missing key), `run` warns with the first error, and
+`report` shows the run as it is ("18 of 18, 18 errors", n/a in every metric cell), warns, and exits 1. Raw provider responses stay
 in `data/`, which git ignores: they are large, and the answer file already holds what grading needs. The scores of
 record are these files in git, not a tool's database.
 
@@ -356,7 +380,7 @@ record are these files in git, not a tool's database.
 
 | When | What runs | Needs |
 |---|---|---|
-| Every pull request (GitHub Actions) | unit tests (`python -m unittest`); dataset validation; the **replay eval**: grade the recorded answers with the stored facts and compare `summary.json` with the committed `evals/replay/expected-summary.json` | no keys, no network, no cost |
+| Every pull request (GitHub Actions) | unit tests (`python -m unittest`); dataset validation; the **replay eval**: grade the recorded answers with the stored facts and compare `summary.json` with the committed `evals/replay/expected-summary.json` (`report --expect`, which exits 1 on a difference) | no keys, no network, no cost |
 | Every pull request, a second job | the tracing tests, with the OpenTelemetry SDK installed at pinned versions | pip, in CI only |
 | By hand, from the maintainer's machine | paid runs: model sweeps, held-out runs | API keys, `--max-usd`, a provider spend cap |
 
@@ -589,7 +613,10 @@ into `main`.
 
 - Branch from `eval/design`. End in a pull request into `main`, merged with a merge commit, never squashed.
 - Change only the files you own (the tables below). `evals/gate1/` is read-only: import it, never edit it.
-  `.gitignore` stays as it is (`data/` is already ignored).
+  The root `.gitignore` stays as it is. One exception, added by A: `evals/.gitignore`. The root pattern `data/`
+  (local downloads) also matched `evals/data/`, where the committed datasets live and which would have stayed
+  hidden, so `evals/.gitignore` re-includes `/data/`. It also ignores `heldout*.jsonl` anywhere under `evals/`,
+  so a copy of the private held-out split cannot be staged by mistake.
 - Python 3.14, standard library only. Tracing (OpenTelemetry) is the one optional dependency, and only B has it.
 - Tests run with `python3 -m unittest` from the repo root, with no network and no keys (each test folder has an
   `__init__.py`, so discovery finds it). Each step lands with its tests.
@@ -720,7 +747,7 @@ Step 0 is setup and makes no commit; steps 1 onward are one commit each, about 5
 | 10 | Merge `origin/eval/dataset-v1` (after A's step 6). `--split dev` loads items with A's `load_split`; every answer is checked with A's `validate`, and an invalid one becomes an `error` answer | `run --system replay:gate1/maps_loop --split dev` writes valid answers |
 | 11 | `graders/gate1.py`, the one adapter to gate 1's checks: it turns an item into the shapes gate 1's functions expect, grades the fit with the item's rule through A's `fit_matches`, and writes `grades.jsonl` rows with gate 1's check-sheet columns, the deciding layer and the failure type. For gate 1's items it builds the same Overpass query text as gate 1, so the stored facts in `$WAYMARK_DATA_DIR/gate1/check/` (step 0) are reused | the graded rows of gate 1's 4 systems match, on the verdict columns, every row of `check-sheet.csv` that was decided when B last merged gate 1 (gate 1 writes today's date into the source text, so sources are not compared); once `score.py` scores the sheet, the shares it reports match too. Checked again after gate 1 is merged into `main` |
 | 12 | Citation and trap grading: a claim's source is present and on an allowed list (one constant, reviewed in the pull request); a trap item answered with towns is a `missed_trap`. Checking that each source resolves is left for later | each failure type of [2.2](#22-graders) that code can give has a test |
-| 13 | `report.py`: `summary.json` (each metric with its value, 95% interval and counts, n answered among them) and `evals/results/README.md` | a report on the replay runs shows every code-graded metric of [1.3](#13-what-good-means-the-metrics) with an interval |
+| 13 | `report.py`: `summary.json` (each metric with its value, 95% interval and counts, `n_questions` among them; `n_answered` and `answers` at the top) and `evals/results/README.md` | a report on the replay runs shows every code-graded metric of [1.3](#13-what-good-means-the-metrics) with an interval |
 | 14 | `evals/replay/`: the facts trimmed to what the recorded answers need (copied from `$WAYMARK_DATA_DIR/gate1/check/`), and `expected-summary.json`; the four replay runs committed as the first results | with the network blocked, `run`, `grade` and `report` reproduce `expected-summary.json` exactly |
 | 15 | `ci.yml`: on `pull_request` only, a read-only token, actions pinned to a commit sha. Job 1: unit tests, `validate.py` on dev, the replay eval against the expected summary. Job 2: installs `requirements-tracing.txt` (pinned versions, each released at least 2 weeks earlier and checked on OSV.dev) and runs the tracing tests | CI is green with no secrets; the replay check fails when one number in `expected-summary.json` is changed (tried locally, not pushed) |
 | 16 | `evals/harness/README.md`: how to run, how to add a system, how to read the results | a reader can run the replay eval from it alone |
