@@ -19,8 +19,9 @@ import time
 from pathlib import Path
 from typing import Iterator
 
-from evals.harness import paths, results
-from evals.harness.results import ANSWERS, RUN, ResultsError, RunFolder
+from evals.harness import paths, results, tracing
+from evals.harness.cost import Prices
+from evals.harness.results import ANSWERS, RUN, TRACES, ResultsError, RunFolder
 from evals.harness.systems import RunContext, SkipItem, SystemSpecError, error_answer, make_system
 
 DEFAULT_DATE = dt.date(2026, 12, 5)  # gate 1's Saturday: its recorded answers name this day
@@ -64,24 +65,34 @@ def read_items(path: Path) -> list[dict]:
     return items
 
 
-def answer_all(system, items: list[dict], date: dt.date, k: int = 1,
+def answer_all(system, items: list[dict], date: dt.date, k: int = 1, tracer=None,
                **context) -> Iterator[tuple[dict, int, dict | None]]:
     """(item, repeat, answer) for every item and repeat; the answer is None when skipped.
 
     A system that raises becomes an `error` answer, never a crashed run (DESIGN.md 2.5).
     """
+    tracer = tracer or tracing.null_tracer()
     for item in items:
         filled = fill_date(item, date)
         for repeat in range(1, k + 1):
-            ctx = RunContext(date=date, repeat=repeat, **context)
-            started = time.monotonic()
-            try:
-                answer = system.answer(filled, ctx)
-            except SkipItem:
-                answer = None
-            except Exception as error:  # noqa: BLE001 - any failure of a system is its answer
-                answer = error_answer(item["id"], system.name, repeat, f"{type(error).__name__}: {error}",
-                                      seconds=round(time.monotonic() - started, 3))
+            ctx = RunContext(date=date, repeat=repeat, tracer=tracer, **context)
+            with tracer.span("eval.item", {"eval.item.id": item["id"], "eval.repeat": repeat,
+                                           "eval.system": system.name}) as span:
+                started = time.monotonic()
+                try:
+                    answer = system.answer(filled, ctx)
+                except SkipItem:
+                    answer = None
+                except Exception as error:  # noqa: BLE001 - any failure of a system is its answer
+                    answer = error_answer(item["id"], system.name, repeat, f"{type(error).__name__}: {error}",
+                                          seconds=round(time.monotonic() - started, 3))
+                if answer is None:
+                    span.set_attribute("eval.skipped", True)
+                else:
+                    span.set_attributes({"eval.skipped": False, "eval.answer.status": answer["status"],
+                                         "eval.answer.towns": len(answer["towns"])})
+                    if answer["status"] == "error":
+                        span.set_error(answer["error"] or "error")
             yield item, repeat, answer
 
 
@@ -111,8 +122,8 @@ def run_record(run_id: str, system, *, dataset: dict, date: dt.date, k: int, see
         "travel_date": date.isoformat(),
         "timetable_sha256": None,
         "facts_snapshot": None,
-        "prices_sha256": None,
-        "semconv": None,
+        "prices_sha256": Prices.load().sha256,
+        "semconv": dict(tracing.SEMCONV),
         "k": k,
         "max_usd": max_usd,
         "seed": seed,
@@ -123,8 +134,9 @@ def run_record(run_id: str, system, *, dataset: dict, date: dt.date, k: int, see
 
 def execute_run(system, items: list[dict], *, dataset: dict, root: Path = paths.RESULTS_DIR,
                 date: dt.date = DEFAULT_DATE, k: int = 1, seed: int = 1,
-                max_usd: float | None = None, run_id: str | None = None) -> RunFolder:
-    """Answer every item k times; write run.json, then one answers.jsonl row per answer."""
+                max_usd: float | None = None, run_id: str | None = None,
+                tracing_backend: str = "auto", **context) -> RunFolder:
+    """Answer every item k times; write run.json, one answers.jsonl row per answer and the spans."""
     created = results.utc_now()
     record = run_record("", system, dataset=dataset, date=date, k=k, seed=seed, max_usd=max_usd,
                         created=created)
@@ -133,13 +145,20 @@ def execute_run(system, items: list[dict], *, dataset: dict, root: Path = paths.
     folder.write_json(RUN, record)
     started = time.monotonic()
     answers, skipped = [], 0
-    for item, repeat, answer in answer_all(system, items, date, k):
-        if answer is None:
-            skipped += 1
-            continue
-        folder.append(ANSWERS, answer)
-        answers.append(answer)
-    record["totals"] = results.totals(answers, len(items), skipped, time.monotonic() - started)
+    tracer = tracing.Tracer(folder.file(TRACES), backend=tracing_backend)
+    try:
+        with tracer.span("eval.run", {"eval.run.id": record["run_id"], "eval.system": system.name,
+                                      "eval.split": dataset["split"], "eval.k": k}) as span:
+            for item, repeat, answer in answer_all(system, items, date, k, tracer=tracer, **context):
+                if answer is None:
+                    skipped += 1
+                    continue
+                folder.append(ANSWERS, answer)
+                answers.append(answer)
+            record["totals"] = results.totals(answers, len(items), skipped, time.monotonic() - started)
+            span.set_attributes({f"eval.totals.{key}": value for key, value in record["totals"].items()})
+    finally:
+        tracer.close()
     folder.write_json(RUN, record)
     return folder
 

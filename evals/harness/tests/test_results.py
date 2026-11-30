@@ -9,7 +9,8 @@ import unittest
 from pathlib import Path
 
 from evals.harness import cli, results
-from evals.harness.results import ANSWERS, RUN, ResultsError, RunFolder
+from evals.harness.results import ANSWERS, RUN, TRACES, ResultsError, RunFolder
+from evals.harness.tracing import read_spans
 from evals.harness.tests.test_cli import FIXTURE, EchoSystem
 
 
@@ -83,6 +84,21 @@ class ExecuteRun(unittest.TestCase):
                                                 "seconds": record["totals"]["seconds"]})
             self.assertEqual([(a["item_id"], a["repeat"]) for a in folder.rows(ANSWERS)],
                              [("d01", 1), ("d01", 2), ("d04", 1), ("d04", 2)])
+            self.assertRegex(record["prices_sha256"], r"^[0-9a-f]{64}$")
+            self.assertIn("Development", record["semconv"]["version"])
+
+    def test_run_writes_eval_spans_and_no_chat_spans(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = cli.execute_run(EchoSystem(), cli.read_items(FIXTURE), dataset=cli.dataset_record(FIXTURE),
+                                     root=Path(tmp), tracing_backend="jsonl")
+            spans = read_spans(folder.file(TRACES))
+            self.assertEqual(sorted(span["name"] for span in spans), ["eval.item"] * 3 + ["eval.run"])
+            run = next(span for span in spans if span["name"] == "eval.run")
+            items = [span for span in spans if span["name"] == "eval.item"]
+            self.assertTrue(all(span["parent_span_id"] == run["span_id"] for span in items))
+            self.assertEqual([(s["attributes"]["eval.item.id"], s["attributes"]["eval.skipped"]) for s in items],
+                             [("d01", False), ("d04", False), ("d07", True)])
+            self.assertEqual(run["attributes"]["eval.totals.skipped"], 1)
 
     def test_a_system_that_raises_gives_an_error_answer(self):
         class Raises(EchoSystem):
