@@ -581,7 +581,7 @@ practice when two people build in parallel.
 **Gate 1 is still moving.** This split was written against `origin/gate-1` as merged into `eval/design` on
 2026-11-30. Gate 1's town checks and scoring are still being finished: on that day `check-sheet.csv` had 191 rows,
 90 of them not yet decided (86 of the Gemini app's, added that day, and 4 of ChatGPT's), and `score.py` refuses to
-score while any row is undecided. Its rows may still change and grow. So every check below that uses gate 1's rows
+score while any row is undecided. The sheet may still change and grow. So every check below that uses gate 1's rows
 runs against the rows decided at the time the workstream last merged gate 1, and runs again once gate 1 is merged
 into `main`.
 
@@ -613,7 +613,7 @@ export WAYMARK_HELDOUT_DIR=<private folder>   # A only, for step 10 (open questi
 ```
 
 - An agent whose shell forgets variables between commands writes `WAYMARK_DATA_DIR=… ` in front of each command
-  that needs the data. Unit tests never do: they use small fake tables and feeds.
+  that needs the data. Unit tests never need it: they use small fake tables and feeds.
 - No absolute path goes into code or committed config; the code only reads the variable.
 - Gate 1's `check_towns` builds its paths from its own file (`CHECK_DIR`, `CACHE_DIR` = `CHECK_DIR / "overpass"`,
   `GTFS_PATH`), so in a worktree it would miss the cache and call Overpass again. Code that calls it (A's
