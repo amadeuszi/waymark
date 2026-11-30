@@ -37,13 +37,13 @@
    "unit": "town"
   },
   "fitting_towns": {
-   "value": 4.5,
-   "low": 3.083333,
-   "high": 6.0,
+   "value": 4.909091,
+   "low": 3.636364,
+   "high": 6.363636,
    "method": "cluster_bootstrap",
    "numerator": 54,
-   "denominator": 12,
-   "n_answered": 12,
+   "denominator": 11,
+   "n_answered": 11,
    "unit": "question"
   },
   "pass_k": {
