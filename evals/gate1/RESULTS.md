@@ -1,11 +1,6 @@
 # Gate 1 results: do AI assistants already keep your limits?
 
-Written on 2026-11-30, after the run. The pre-registration ([`README.md`](README.md), [`METHOD.md`](METHOD.md),
-[`BASELINES.md`](BASELINES.md)) was frozen at commit `f52ec6e`; the dated log is [`RUN-LOG.md`](RUN-LOG.md).
-The counts, shares, verdicts and API costs come from files in this folder: the check sheet (its decisions as of
-`ccce104`; its `recheck` column filled at `9ab4bd0`), the answers files, and `score.py`. The whole-gate spend comes
-from the spend ledger, which is not committed (section 8). [Section 12](#12-how-to-reproduce) gives the commands
-and says which numbers they print and which are counted from the same files without a command of their own.
+Written on 2026-11-30, after the run. Provenance (frozen commits, the ledger, what each command prints) is in [section 12](#12-how-to-reproduce).
 
 ## Summary
 
@@ -17,8 +12,9 @@ limits?
 102 towns over 18 questions: 3 broke a limit and 12 lacked the thing asked for. A Gemini API agent with Google
 Maps and Google Search that checks its own list listed 18 towns on the 2 questions it finished: none broke a
 limit and 1 was unfit. Against thresholds fixed before any answer was seen, both rivals say **stop**, so the
-pre-registered decision is **STOP**: on this evidence, ordinary assistants do not leave a gap in keeping a
-traveller's limits that a product could be built on.
+pre-registered decision is **STOP**: on this evidence, ordinary assistants mostly keep a traveller's limits, so
+there is little room for a product to win on that alone. The weak spot is fit: rival B's unfit share is 11.8%,
+and its intervals reach about 20% to 22%, close to the go line (details below).
 
 | Rival | System | Questions | Towns listed | Break a limit | Unfit | Verdict |
 |---|---|---|---|---|---|---|
@@ -32,8 +28,8 @@ Read with care:
   hand", it means an agent looked a source up itself instead of through the check code; no person decided a row.
   An independent re-check of 73 rows by other agents changed no cell ([section 11](#11-independent-re-check)).
 - **Rival B's unfit share sits near its go line.** 12 of 102 towns (11.8%) are unfit, against the 20% that
-  would have meant go. Its exact 95% interval (Clopper–Pearson) reaches 19.6%, and one that resamples towns by
-  question reaches 22.1% (neither interval was pre-registered). 9 more unfit towns (21 of 102) would have turned
+  would have meant go. Its exact 95% interval (Clopper–Pearson) reaches 19.6%, and one that resamples whole
+  questions reaches 22.1% (neither interval was pre-registered). 9 more unfit towns (21 of 102) would have turned
   rival B's verdict to go and, since rival A says stop, the decision to THIN ("users have the problem, but a
   simple loop fixes it"). Its broken share is well clear of its line: 3 of 102 (2.9%) against 15%
   ([section 10](#10-threats-to-validity)).
@@ -108,7 +104,7 @@ for a plain `TOWNS:` … `END` list, so a script can read it ([`METHOD.md`](METH
 - **Rival B** is the chat app with the lower broken share on the 12 main questions (tie: lower unfit share),
   fixed after those 12. It came out as the ChatGPT app (section 6).
 - **The apps were used as they open:** no model, mode or tool switch was changed by hand. Each question went
-  into a fresh **temporary chat**, typed as a person would, with one answer, no follow-up and no regenerate.
+  into a fresh **temporary chat**, typed into the app by an agent through a browser, as a person would, with one answer, no follow-up and no regenerate.
   Both apps searched the web on their own (source chips or search status in the answers). The Gemini app never
   mentioned Google Maps. The ChatGPT app named no map tool, but its answers often embedded a map with a pin per
   town or sight (every reserve answer but r04, and several main answers). The answer text was saved and an
@@ -145,7 +141,8 @@ the code alone, all 33 reserve rows among them.
 | A same-name place where the code's tie-break took a different place than the answer describes | 1 (Gemini app, q07 Kalisz) | the answer describes the city; the row was re-run with that place node |
 | A population the code could not reach (the place node has no Wikidata link) | 1 (Gemini app, q05 Lubań) | the town's item found with the Wikidata search API and read from its entity page |
 | World Heritage sites (q02), when the Wikidata query service kept refusing (HTTP 429) | 8 (both apps) | items found with the Wikidata search API, read from their entity pages, then fed to the same check code (deviation D6) |
-| Train times, spot-checked against a journey planner | 40 lookups | see below |
+
+Separately, 40 train-time lookups on Koleo spot-checked the code's journeys (see below); they decided no cell.
 
 "Settled by hand" in the sheet or the log means exactly this: **an agent's manual lookup of a source, not a
 person.**
@@ -303,8 +300,8 @@ the fit to `yes` or `no`) and runs `score.py score --sheet <copy>`. Cells show b
 
 No flip changes the decision. With every flip toward the system, the ChatGPT app is stop on its 12 main
 questions alone. Toward "go", the two shares differ. Rival B pooled would need 13 more of its 102 towns to break
-a limit (16 of 102, 15.7%), but only 9 more to be unfit (21 of 102, 20.6%); that would have turned its verdict to
-go and, as rival A says stop, the decision to THIN. The one flip toward go in the table (Gniezno and Buk) adds 2
+a limit (16 of 102, 15.7%), but only 9 more to be unfit (21 of 102, 20.6%); the consequence is in the summary and
+section 10. The one flip toward go in the table (Gniezno and Buk) adds 2
 unfit towns.
 
 ## 8. Cost
@@ -368,11 +365,11 @@ seeds 1 to 7 move the bounds by less than 0.4 points.
 
 | Share | Measured | 95% interval, clustered by question | Resamples at or over the go line |
 |---|---|---|---|
-| Rival B pooled, broken | 3 of 102 (2.9%) | 0.0% – 6.25% | none reach 15% |
+| Rival B pooled, broken | 3 of 102 (2.9%) | 0.0% – 6.3% | none reach 15% |
 | Rival B pooled, unfit | 12 of 102 (11.8%) | 2.6% – 22.1% | 5.3% reach 20% (5.3% to 6.1% over seeds 1 to 7) |
 
 Rival B's stop needs both shares under their go lines (15% broken, 20% unfit), so it is only as safe as the
-closer one. The broken share has room: the top of either interval (8.4%, 6.25%) is well below 15%, and 13 more
+closer one. The broken share has room: the top of either interval (8.4%, 6.3%) is well below 15%, and 13 more
 broken towns of 102 would be needed. The unfit share has little: 11.8% against 20%, an exact interval that
 reaches 19.6% and a clustered one that passes 20%, and 9 more unfit towns of 102 would have made rival B go and
 the decision THIN. The rule uses the measured shares, as pre-registered; these intervals are context, not a
@@ -474,8 +471,15 @@ request [#5](https://github.com/amadeuszi/waymark/pull/5), replays these four an
 of the map and timetable facts gate 1 used, and reports every share with a 95% interval clustered by question.
 The 18 questions are the dev split of the dataset [`evals/data/v1/`](../data/v1/DATA-CARD.md), added by pull
 request [#4](https://github.com/amadeuszi/waymark/pull/4). Both paths exist once those pull requests are merged;
-on the `gate-1` branch alone they do not. The harness grades with its own code; this check sheet stays the record
-of gate 1.
+on the `gate-1` branch alone they do not. The harness grades with its own code and does not reproduce these shares exactly: its denominators and intervals
+differ slightly (for example rival B: 12 of 98 unfit, with ungraded q02 towns left out). The sheet's are the record.
+
+**Provenance.** The pre-registration ([`README.md`](README.md), [`METHOD.md`](METHOD.md),
+[`BASELINES.md`](BASELINES.md)) was frozen at commit `f52ec6e`; the dated log is [`RUN-LOG.md`](RUN-LOG.md). The counts,
+shares, verdicts and API costs come from files in this folder: the check sheet (its decisions as of `ccce104`; its
+`recheck` column filled at `9ab4bd0`), the answers files, and `score.py`. The whole-gate spend comes from the spend
+ledger, which is not committed (section 8). This section says which numbers the commands print and which are
+counted from the same files without a command of their own.
 
 ## 13. Files
 
