@@ -168,6 +168,46 @@ def headline(summary: dict) -> str:
             f"{_share(m['limits_broken'], 'towns')}; unfit {_share(m['unfit'], 'towns')}")
 
 
+# ---- the replay check (DESIGN.md 2.7) -----------------------------------------------------
+
+def comparable(summary: dict) -> dict:
+    """A summary without its run id (the run id holds the time and the git sha)."""
+    return {key: value for key, value in summary.items() if key != "run_id"}
+
+
+def differences(got, expected, where: str = "") -> list[str]:
+    """Every JSON path where `got` differs from `expected`."""
+    if isinstance(got, dict) and isinstance(expected, dict):
+        out = []
+        for key in sorted(set(got) | set(expected)):
+            path = f"{where}.{key}" if where else key
+            if key not in got:
+                out.append(f"{path} is missing")
+            elif key not in expected:
+                out.append(f"{path} is not expected")
+            else:
+                out += differences(got[key], expected[key], path)
+        return out
+    return [] if got == expected else [f"{where} is {got!r}, expected {expected!r}"]
+
+
+def check_expected(summaries: list[dict], expected: dict) -> list[str]:
+    """Every difference from the expected summaries ({system: summary without run id}), by system."""
+    out, reported = [], {}
+    for summary in summaries:
+        if summary["system"] in reported:
+            out.append(f"{summary['system']}: reported twice ({summary['run_id']}); check one run per system")
+        reported[summary["system"]] = summary
+    for system in sorted(set(reported) | set(expected)):
+        if system not in reported:
+            out.append(f"{system}: expected, but no run of it was reported")
+        elif system not in expected:
+            out.append(f"{system}: reported, but not in the expected summaries")
+        else:
+            out += [f"{system}: {line}" for line in differences(comparable(reported[system]), expected[system])]
+    return out
+
+
 # ---- the results table ------------------------------------------------------------------
 
 def _share(m: dict, of: str) -> str:

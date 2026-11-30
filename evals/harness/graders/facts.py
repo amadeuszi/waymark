@@ -11,8 +11,9 @@ never edited.
 * **Offline** (`--offline`, and always in CI), a lookup not stored raises `FactsMissing`, naming
   it, instead of calling the network.
 
-Every stored file read is remembered in `used`, so the replay facts can be trimmed to exactly what
-the recorded answers need (evals/replay/).
+Every stored file read is remembered in `used`, and every place a name was read as in
+`places_seen`, so the replay facts can be trimmed to exactly what the recorded answers need
+(evals/replay/, built by replay_facts.py).
 """
 
 from __future__ import annotations
@@ -51,7 +52,7 @@ class Facts:
         self.offline = offline
         self.gtfs = Path(gtfs) if gtfs else None
         self.used: set[Path] = set()
-        self.places_graded: list[tuple[float, float]] = []
+        self.places_seen: list[tuple[float, float]] = []  # every candidate place, for trimming the stations
         self._searched: dict[str, list[dict]] | None = None
         self._gate1_tables = self._gate1_station_tables()
 
@@ -77,7 +78,7 @@ class Facts:
             self.used.add(path)
             return path
         if self.offline:
-            raise FactsMissing(f"offline, and no stored answer for {what} ({path.name} in {self.cache})")
+            raise FactsMissing(f"offline, and no stored answer for {what} ({path.name})")  # no folder: rows are committed
         return None
 
     def _overpass(self, fetch):
@@ -126,9 +127,12 @@ class Facts:
         searches = self._index().get(name)
         if searches:
             self.used.add(searches[0]["path"])
-            return [{"id": e["id"], "lat": e["lat"], "lon": e["lon"], "tags": e.get("tags", {})}
-                    for e in searches[0]["found"]]
-        return ct.find_places([name]).get(name, [])  # through the patched overpass: stored, or offline error
+            places = [{"id": e["id"], "lat": e["lat"], "lon": e["lon"], "tags": e.get("tags", {})}
+                      for e in searches[0]["found"]]
+        else:
+            places = ct.find_places([name]).get(name, [])  # through the patched overpass: stored, or offline error
+        self.places_seen += [(place["lat"], place["lon"]) for place in places]
+        return places
 
     # ---- station tables -----------------------------------------------------------------
 
@@ -150,7 +154,7 @@ class Facts:
         if not path.is_file():
             if self.offline or not (self.gtfs and self.gtfs.is_file()):
                 raise FactsMissing(f"no station table for {start} on {date} {window} ({path.name}), and "
-                                   + ("offline" if self.offline else f"no timetable at {self.gtfs}"))
+                                   + ("offline" if self.offline else "no timetable file (WAYMARK_DATA_DIR)"))
             feed = train_time.Feed(str(self.gtfs))
             rows = train_time.station_table(feed, date, feed.find_station(start), train_time.parse_window(window))
             path.parent.mkdir(parents=True, exist_ok=True)

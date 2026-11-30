@@ -35,6 +35,9 @@ MONTHS = ("January", "February", "March", "April", "May", "June", "July", "Augus
           "October", "November", "December")
 
 
+RESULTS_HELP = "the folder of run folders (default evals/results/)"
+
+
 class UsageError(Exception):
     """A problem with the command line or its inputs. Safe to print."""
 
@@ -237,7 +240,7 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--max-steps", type=int, default=20, help="step cap per answer (default 20)")
     run.add_argument("--deadline", type=float, default=300.0, help="seconds per answer (default 300)")
     run.add_argument("--seed", type=int, default=1, help="bootstrap seed, stored in run.json (default 1)")
-    run.add_argument("--results-dir", type=Path, default=paths.RESULTS_DIR, help=argparse.SUPPRESS)
+    run.add_argument("--results-dir", type=Path, default=paths.RESULTS_DIR, help=RESULTS_HELP)
     run.set_defaults(handler=cmd_run)
 
     grade = commands.add_parser("grade", help="grade a run's answers; writes grades.jsonl")
@@ -247,12 +250,15 @@ def build_parser() -> argparse.ArgumentParser:
     grade.add_argument("--data-root", type=Path, help="the split's folder (the private one for heldout)")
     grade.add_argument("--strict", action="store_true",
                        help="exit 1 when a replay of a gate 1 system differs from gate 1's check sheet")
-    grade.add_argument("--results-dir", type=Path, default=paths.RESULTS_DIR, help=argparse.SUPPRESS)
+    grade.add_argument("--results-dir", type=Path, default=paths.RESULTS_DIR, help=RESULTS_HELP)
     grade.set_defaults(handler=cmd_grade)
 
     report_parser = commands.add_parser("report", help="statistics per run and the results table")
     report_parser.add_argument("run_ids", nargs="*", help="graded runs to report (default: every graded run)")
-    report_parser.add_argument("--results-dir", type=Path, default=paths.RESULTS_DIR, help=argparse.SUPPRESS)
+    report_parser.add_argument("--expect", type=Path,
+                               help="exit 1 unless the summaries match this file (the replay check: "
+                                    "evals/replay/expected-summary.json)")
+    report_parser.add_argument("--results-dir", type=Path, default=paths.RESULTS_DIR, help=RESULTS_HELP)
     report_parser.set_defaults(handler=cmd_report)
     return parser
 
@@ -343,10 +349,22 @@ def cmd_report(args) -> int:
         folders = [folder for folder in results.list_runs(args.results_dir) if folder.has(GRADES)]
         if not folders:
             raise UsageError(f"no graded run under {args.results_dir}: run `grade <run_id>` first")
+    summaries = []
     for folder in folders:
-        summary = report.report_run(folder)
-        print(f"{folder.run_id}: {report.headline(summary)}")
+        summaries.append(report.report_run(folder))
+        print(f"{folder.run_id}: {report.headline(summaries[-1])}")
     print(f"table: {report.write_table(args.results_dir)}")
+    if args.expect:
+        try:
+            expected = json.loads(args.expect.read_text(encoding="utf-8"))["summaries"]
+        except (OSError, ValueError, KeyError) as error:
+            raise UsageError(f"cannot read the expected summaries {args.expect}: {error}") from None
+        found = report.check_expected(summaries, expected)
+        for line in found:
+            print(f"  {line}")
+        print(f"replay check: {'FAILED, ' + str(len(found)) + ' differences' if found else 'the summaries match'} "
+              f"({args.expect})")
+        return 1 if found else 0
     return 0
 
 

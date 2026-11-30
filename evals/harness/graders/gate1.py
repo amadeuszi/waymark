@@ -198,7 +198,6 @@ class Gate1Grader:
             return ungraded_cells(item, f"not graded: {error}"), None
         except NETWORK_TROUBLE as error:  # gate 1 leaves the row for a later run
             return ungraded_cells(item, f"not graded: lookup failed: {type(error).__name__}: {error}"), None
-        self.facts.places_graded.append((place["lat"], place["lon"]))
         cells = blank_cells(item, NOT_APPLICABLE)
         for kind, (verdict, value, source) in rail.items():
             cells.update({kind: verdict, f"{kind}_value": value, f"{kind}_source": source})
