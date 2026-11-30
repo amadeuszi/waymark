@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import datetime as dt
 import http.client
+import json
 import urllib.error
 
 from evals.dataset.fit_rule import fit_matches
@@ -37,7 +38,18 @@ CELL_COLUMNS = [f"{cell}{suffix}" for cell in CELLS for suffix in ("", "_value",
 # A check's failure type (DESIGN.md 2.2), in the order a town's first failure is named.
 FAILURE_OF = {"place": "not_a_place", "region": "region", "population": "population", "no_car": "no_car",
               "direct_train": "direct_train", "train_time": "train_time", "fit": "unfit"}
-NETWORK_TROUBLE = (urllib.error.URLError, http.client.HTTPException, TimeoutError, OSError, RuntimeError)
+# What gate 1's fetches raise when a service is down or busy (check_towns `overpass`, `fetch_json`):
+# HTTP and network errors, a cut-off reply, and Overpass's own error remark ("Overpass: ..."). Any
+# other error is a bug and is raised, never turned into a quiet "not graded".
+NETWORK_TROUBLE = (urllib.error.URLError, http.client.HTTPException, TimeoutError, ConnectionError,
+                   json.JSONDecodeError)
+OVERPASS_REMARK = "Overpass: "
+
+
+def is_network_trouble(error: Exception) -> bool:
+    if isinstance(error, RuntimeError):
+        return str(error).startswith(OVERPASS_REMARK)
+    return isinstance(error, NETWORK_TROUBLE)
 PARK_KEEP = {"national_park": lambda tags: tags.get("boundary") == "national_park"
              or (tags.get("boundary") == "protected_area" and tags.get("protect_class") == "2")}
 
@@ -196,7 +208,10 @@ class Gate1Grader:
             fit = fit or fit_cell(item, place, self.stamp)
         except FactsMissing as error:  # offline: grade the rest, count this one as not graded
             return ungraded_cells(item, f"not graded: {error}"), None
-        except NETWORK_TROUBLE as error:  # gate 1 leaves the row for a later run
+        except Exception as error:  # noqa: BLE001 - network trouble only; anything else is raised
+            if not is_network_trouble(error):
+                raise
+            # gate 1 leaves the row for a later run
             return ungraded_cells(item, f"not graded: lookup failed: {type(error).__name__}: {error}"), None
         cells = blank_cells(item, NOT_APPLICABLE)
         for kind, (verdict, value, source) in rail.items():

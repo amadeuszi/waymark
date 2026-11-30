@@ -5,10 +5,12 @@ from __future__ import annotations
 import contextlib
 import csv
 import datetime as dt
+import http.client
 import io
 import json
 import tempfile
 import unittest
+import urllib.error
 from pathlib import Path
 from unittest import mock
 
@@ -159,6 +161,28 @@ class FakeFacts(unittest.TestCase):
         self.assertTrue(cells["place_value"].startswith("not graded: offline"))
         self.assertEqual(failures(cells), [])
         self.assertIn("unknown: place, no_car, train_time, fit", note(cells, ITEM))
+
+    def test_network_trouble_leaves_a_town_ungraded_but_a_bug_is_raised(self):
+        def failing(error):
+            def overpass(query, *args, **kwargs):
+                raise error
+            return overpass
+
+        trouble = (urllib.error.URLError("no route"), TimeoutError("read timed out"),
+                   ConnectionResetError("reset"), http.client.IncompleteRead(b""),
+                   RuntimeError("Overpass: runtime error: Query timed out in \"query\" at line 1"))
+        bugs = (RuntimeError("no OSM node 7"), KeyError("lat"), TypeError("bad"), FileNotFoundError("cache"))
+        for error in trouble + bugs:
+            with self.subTest(repr(error)):
+                facts = Facts(self.folder / repr(error)[:20], offline=False)
+                with mock.patch.object(ct, "overpass", failing(error)), facts.use():
+                    grader = Gate1Grader(facts, DAY, stamp="2026-12-01")
+                    if error in trouble:
+                        cells, _ = grader.town(ITEM, "Zamkowo")
+                        self.assertTrue(cells["place_value"].startswith("not graded: lookup failed"))
+                    else:
+                        with self.assertRaises(type(error)):
+                            grader.town(ITEM, "Zamkowo")
 
     def test_gate1_globals_are_put_back(self):
         before = (ct.CHECK_DIR, ct.CACHE_DIR, ct.overpass, dict(ct.QUERIES))
