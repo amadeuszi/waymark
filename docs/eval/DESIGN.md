@@ -565,6 +565,13 @@ practice when two people build in parallel.
 | Steps | 11 | 16 |
 | Needs the other | nothing | from step 10: A's steps 2 to 5 |
 
+**Gate 1 is still moving.** This split was written against `origin/gate-1` as merged into `eval/design` on
+2026-11-30. Gate 1's town checks and scoring are still being finished: on that day `check-sheet.csv` had 191 rows,
+90 of them not yet decided (86 of the Gemini app's, added that day, and 4 of ChatGPT's), and `score.py` refuses to
+score while any row is undecided. Its rows may still change and grow. So every check below that uses gate 1's rows
+runs against the rows decided at the time the workstream last merged gate 1, and runs again once gate 1 is merged
+into `main`.
+
 **Rules for both:**
 
 - Branch from `eval/design`. End in a pull request into `main`, merged with a merge commit, never squashed.
@@ -576,6 +583,8 @@ practice when two people build in parallel.
 - One commit per step, with a short plain message. Push after every 2 commits. Before each push, check the outgoing
   diff for keys and personal data.
 - A change to a shared interface is its own commit, and the other workstream hears about it before it lands.
+- Newer gate 1 data comes in by merge only: merge `origin/gate-1` (or `main`, once gate 1 is merged into it) with
+  a merge commit when you need it. No rebase, no squash, no files copied across.
 
 **Merge order.** The pull requests go into `main` one at a time, each after the one before it:
 
@@ -669,7 +678,7 @@ Steps, one commit each, about 5 to 10 minutes:
 | 8 | `providers.py` and the `plain` system: model calls over standard-library HTTP as gate 1 does, `chat` spans, usage turned into cost | tests pass with a fake provider; no test calls a paid API |
 | 9 | The `command` system: one process per item, JSON on stdin, an answer on stdout | tests with a tiny script: a good answer, bad JSON, a timeout and a crash; the last three become `error` answers |
 | 10 | Merge `origin/eval/dataset-v1` (after A's step 5). `--split dev` loads items with A's `load_split`; every answer is checked with A's `validate`, and an invalid one becomes an `error` answer | `run --system replay:gate1/maps_loop --split dev` writes valid answers |
-| 11 | `graders/gate1.py`, the one adapter to gate 1's checks: it turns an item into the shapes gate 1's functions expect, grades the fit with the item's rule through A's `fit_matches`, and writes `grades.jsonl` rows with gate 1's check-sheet columns, the deciding layer and the failure type. For gate 1's items it builds the same Overpass query text as gate 1, so the stored facts are reused | the graded rows of the 4 gate 1 systems match every checked row of `check-sheet.csv` on the verdict columns (gate 1 writes today's date into the source text, so sources are not compared), and the shares `score.py` reports |
+| 11 | `graders/gate1.py`, the one adapter to gate 1's checks: it turns an item into the shapes gate 1's functions expect, grades the fit with the item's rule through A's `fit_matches`, and writes `grades.jsonl` rows with gate 1's check-sheet columns, the deciding layer and the failure type. For gate 1's items it builds the same Overpass query text as gate 1, so the stored facts are reused | the graded rows of gate 1's 4 systems match, on the verdict columns, every row of `check-sheet.csv` that was decided when B last merged gate 1 (gate 1 writes today's date into the source text, so sources are not compared); once `score.py` scores the sheet, the shares it reports match too. Checked again after gate 1 is merged into `main` |
 | 12 | Citation and trap grading: a claim's source is present and on an allowed list (one constant, reviewed in the pull request); a trap item answered with towns is a `missed_trap`. Checking that each source resolves is left for later | each failure type of [2.2](#22-graders) that code can give has a test |
 | 13 | `report.py`: `summary.json` (each metric with its value, 95% interval and counts) and `evals/results/README.md` | a report on the replay runs shows every code-graded metric of [1.3](#13-what-good-means-the-metrics) with an interval |
 | 14 | `evals/replay/`: the facts trimmed to what the recorded answers need, and `expected-summary.json`; the four replay runs committed as the first results | with the network blocked, `run`, `grade` and `report` reproduce `expected-summary.json` exactly |
@@ -681,8 +690,9 @@ Steps, one commit each, about 5 to 10 minutes:
 - `python3 -m unittest` passes with the standard library only, no network and no keys.
 - `run`, `grade` and `report` on `replay` of each gate 1 system work offline and write the run folder of
   [2.6](#26-results), `traces.jsonl` included.
-- The grades of the 4 gate 1 systems match every checked row of `check-sheet.csv` and the shares `score.py`
-  reports.
+- The grades of gate 1's 4 systems match every row of `check-sheet.csv` that was decided when B last merged
+  gate 1, and the shares `score.py` reports once it scores the sheet (it refuses while any row is undecided). The
+  check runs again once gate 1 is merged into `main`; a difference is fixed, or explained in B's pull request.
 - `nearest` runs, grades and reports on dev, on the maintainer's machine (free; it needs the local timetable file,
   and the network once for facts).
 - The `--max-usd` refusal is tested, and no test calls a paid API.
