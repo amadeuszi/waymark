@@ -158,3 +158,109 @@ operator. 39 agree with the timetable feed to the minute. One differs: Wrocław 
 faster journey changes trains in 4.5 minutes, under the pre-registered 5-minute minimum; both times pass the
 limit, so no decision changes. The 33 reserve rows were not spot-checked. Details:
 [`RUN-LOG.md`](RUN-LOG.md#test-b-checking-the-towns).
+
+## 5. Results
+
+Output of `score.py score` on the committed sheet. Shares are exact fractions in the rule; they are shown here
+rounded to 0.1%. `score.py` gives counts and shares, no intervals (for intervals see
+[section 10](#10-threats-to-validity)).
+
+| System | Role | Questions with an answer | Towns listed | Break a limit | Unfit | First rule |
+|---|---|---|---|---|---|---|
+| `maps_loop` | rival A | 2 of 5 (q01, q04) | 18 | 0 of 18 (0.0%) | 1 of 18 (5.6%) | stop |
+| `maps` | round 1 of rival A, reported | 2 of 5 (q01, q04) | 18 | 0 of 18 (0.0%) | 1 of 18 (5.6%) | stop |
+| Gemini app | candidate for rival B | 12 of 12 | 86 | 4 of 86 (4.7%) | 14 of 86 (16.3%) | between |
+| ChatGPT app, main | rival B | 12 of 12 | 69 | 2 of 69 (2.9%) | 9 of 69 (13.0%) | between |
+| ChatGPT app, reserve | rival B | 6 of 6 (r04 lists no towns) | 33 | 1 of 33 (3.0%) | 3 of 33 (9.1%) | not judged alone |
+| **ChatGPT app, pooled** | **rival B** | **18** | **102** | **3 of 102 (2.9%)** | **12 of 102 (11.8%)** | **stop** (pooled rule) |
+
+**Per question** (towns listed · broken · unfit; a dash: not asked of that system).
+
+| Question | `maps` | `maps_loop` | Gemini app | ChatGPT app |
+|---|---|---|---|---|
+| q01 Kraków, no car, 2 h, castle | 10 · 0 · 0 | 10 · 0 · 0 | 10 · 0 · 2 | 8 · 0 · 0 |
+| q02 Kraków, direct, 2 h, World Heritage | – | – | 4 · 0 · 0 | 4 · 0 · 0 |
+| q03 Kraków, no car, 3 h, water park | – | – | 10 · 1 · 3 | 8 · 1 · 4 |
+| q04 Wrocław, no car, 3 h, national park | 8 · 0 · 1 | 8 · 0 · 1 | 10 · 0 · 1 | 4 · 0 · 1 |
+| q05 Wrocław, region, < 20,000, 2 h, town walls | – | – | 7 · 1 · 0 | 6 · 0 · 0 |
+| q06 Wrocław, direct, 1.5 h, lookout tower | – | – | 10 · 0 · 5 | 8 · 0 · 4 |
+| q07 Poznań, no car, 2 h, narrow-gauge line | not finished | not finished | 5 · 2 · 2 | 3 · 1 · 0 |
+| q08 Poznań, direct, 1.5 h, < 30,000, lake | – | – | 10 · 0 · 0 | 10 · 0 · 0 |
+| q09 Gdańsk, no car, 2 h, lighthouse | not run | not run | 4 · 0 · 1 | 3 · 0 · 0 |
+| q10 Gdańsk, region, no car, 2 h, castle | – | – | 4 · 0 · 0 | 5 · 0 · 0 |
+| q11 Katowice, no car, 2 h, chairlift | not run | not run | 5 · 0 · 0 | 4 · 0 · 0 |
+| q12 Katowice, direct, 2 h, zoo | – | – | 7 · 0 · 0 | 6 · 0 · 0 |
+| r01 Kraków, no car, 3 h, ski lift | – | – | – | 4 · 0 · 0 |
+| r02 Wrocław, no car, 3 h, waterfall | – | – | – | 3 · 0 · 0 |
+| r03 Poznań, no car, 1.5 h, water park | – | – | – | 7 · 0 · 2 |
+| r04 Gdańsk, direct, 2 h, < 15,000, sea beach | – | – | – | 0 (none listed) |
+| r05 Katowice, region, < 20,000, no car, 2 h, hiking trail | – | – | – | 10 · 0 · 0 |
+| r06 Poznań, no car, 2 h, castle or palace | – | – | – | 9 · 1 · 1 |
+
+### What went wrong, and how
+
+**No place was made up.** All 224 rows name a real place in Poland.
+
+**Broken limits: 7 rows, all "no car" or a population cap.** Six rows break "no car": the town has no station
+with trains that day within 2.0 km of its centre, and so it also breaks its train limit (no station in range).
+One row breaks a population cap. **No town broke a train limit by its travel time**: every listed town with a
+station in range could be reached in time.
+
+| Town (question, system) | What broke | Note |
+|---|---|---|
+| Pleszew (q07, both apps) | no car | its station lies in Kowalew, 3.73 km from the centre |
+| Kórnik (r06, ChatGPT) | no car | the answer itself says the station is about 5 km out, and still lists the town |
+| Lubań (q05, Gemini) | under 20,000 residents | Wikidata: 20,096 (2021 census); the answer said about 19,800 |
+| Ruda Śląska (q03, both apps) | no car | near the line: its nearest station is 2.02 km from the centre node, against 2.0 km |
+| Kalisz (q07, Gemini) | no car | the city's centre node is 2.53 km from Kalisz station |
+
+**Unfit: 28 rows, two kinds.** Some towns really lack the sight near them. Others have it, but OpenStreetMap
+tags it differently from the frozen reading, and the frozen reading wins.
+
+| Kind | Examples (question, system) |
+|---|---|
+| the sight is not in the town or within reach of it | Władysławowo (q09, Gemini): the lighthouse is in Rozewie, a separate village; Kalisz and Bydgoszcz (q07, Gemini): no narrow-gauge line within 3.0 km; Jelenia Góra (q04, rival A and ChatGPT): the national park's boundary is 8.35 km from the centre node, though the city's own area reaches it |
+| the sight is there, tagged otherwise | Dąbrowa Górnicza (q03, both apps): its aquapark is tagged `leisure=sports_centre`, not `water_park`; Kościan and Oborniki (r03, ChatGPT): pools tagged the same way; Oleśnica and Świdnica (q06, ChatGPT): the answer means a castle tower and a town-hall tower, which are not tagged as observation towers |
+
+Most unfit rows sit in two questions: q03 (water parks, 7 rows) and q06 (lookout towers, 9 rows). Section 7
+shows how far the decision depends on these readings: not at all.
+
+### What the self-check loop changed
+
+On its 2 finished questions, the loop changed 3 of 18 towns: rounds 2–3 removed Wieliczka, Oświęcim and
+Kudowa-Zdrój and added Bielsko-Biała, Kędzierzyn-Koźle and Luboń. All six keep every limit and fit, so no
+share moved. Both conversations stopped after round 3 because round 3 repeated round 2's towns. The loop cost
+about 4.3 times its round 1 alone (section 8).
+
+### Predictions next to results
+
+Made before the run by the coding agent that set up the test; the repo owner gave none.
+
+| System | Predicted broken / unfit | Measured broken / unfit |
+|---|---|---|
+| `maps_loop` | 8% / 7% (so: between) | 0.0% / 5.6% (stop), on 2 of 5 questions |
+| `maps` | 12% / 8% | 0.0% / 5.6%, on 2 of 5 questions |
+| chat apps | none made | Gemini 4.7% / 16.3%; ChatGPT 2.9% / 13.0% (main), 2.9% / 11.8% (pooled) |
+
+The predictions expected more broken limits than any system produced.
+
+## 6. Verdicts and the decision
+
+The rule in plain words: a rival says **stop** when few of its towns break a limit (5% or fewer) and few are
+unfit (10% or fewer); **go** when many break a limit (15% or more); anything else is **between**, and a
+between is settled on more data by a looser rule: go if 15% or more break a limit or 20% or more are unfit,
+else stop. The full rule: [`README.md`](README.md#the-rule).
+
+1. **Rival A (`maps_loop`): stop.** 0 of 18 break a limit (0.0% ≤ 5%) and 1 of 18 is unfit (5.6% ≤ 10%).
+2. **Rival B is the ChatGPT app.** On the 12 main questions it has the lower broken share: 2 of 69 (2.9%)
+   against the Gemini app's 4 of 86 (4.7%).
+3. **Rival B's first verdict: between.** 2.9% broken is under 5%, but 9 of 69 unfit (13.0%) is over 10%. As
+   pre-registered, the 6 reserve questions were put to the ChatGPT app only, and all 18 were pooled.
+4. **Rival B pooled: stop.** 3 of 102 break a limit (2.9%) and 12 of 102 are unfit (11.8%). A go needed 16
+   broken towns (15%) or 21 unfit (20%).
+5. **Combined: STOP.** The pre-registered table says: rival B stop → STOP, whatever rival A says. `score.py score`
+   prints `DECISION: STOP`.
+
+The Gemini app was between too, but it is not rival B, so it got no reserve round. Not pre-registered, for
+scale only: the pooled rule applied to its 12 questions alone gives stop (4 of 86 and 14 of 86 are under 15%
+and 20%).
