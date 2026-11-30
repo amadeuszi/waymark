@@ -124,7 +124,7 @@ How items are stored:
   decisive run never changes; a fix makes `v2`.
 - **Items are date-free.** The question text holds `{date}`. The run fills it in ("Saturday 12 December 2026") and
   binds a frozen timetable snapshot that covers that date. Gate 1's questions named 2026-12-05: a date written into
-  an item goes stale with the timetable.
+  an item goes stale with the timetable. They all name a Saturday, so runs on them use a Saturday too.
 - **Timetable snapshot.** Gate 1's feed is reused: `polish_trains.zip` from mkuran.pl, version 2026-11-29T11:44:18,
   covering 2026-11-29 to 2026-12-29, sha256 starting `04488f41775c2adf`. It is recorded in
   `evals/data/v1/snapshot.json`. The runner refuses a date the snapshot does not cover.
@@ -147,7 +147,7 @@ An item, shortened (the full schema is in [section 6.3](#63-shared-interfaces)):
  "limits": [{"type": "train_time", "rule": "the fastest connection takes 120 minutes or less; up to 130 passes",
              "max_minutes": 120, "passes_up_to_minutes": 130, "direct_only": false,
              "station_within_km": 2.0, "source": "GTFS feed, computed by train_time.py"}],
- "fit": {"what": "a castle (ruins count; a manor house does not)",
+ "fit": {"what": "a castle (ruins count; a manor house does not)", "source": "OpenStreetMap (Overpass API)",
          "osm": {"filters": ["nwr{where}[\"historic\"=\"castle\"]"],
                  "match": {"historic": "castle", "castle_type": {"not": "manor"}}},
          "within_km": 3.0},
