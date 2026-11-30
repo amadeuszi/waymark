@@ -1,8 +1,5 @@
 # Gate 1 results: do AI assistants already keep your limits?
 
-> **Provisional.** An independent re-check of the check sheet is still running
-> ([section 11](#11-independent-re-check)). Until it reports, every score below is provisional.
-
 Written on 2026-11-30, after the run. The pre-registration ([`README.md`](README.md), [`METHOD.md`](METHOD.md),
 [`BASELINES.md`](BASELINES.md)) was frozen at commit `f52ec6e`; the dated log is [`RUN-LOG.md`](RUN-LOG.md).
 Every number here is computed from files in this folder: the check sheet as of `ccce104`, the answers files, and
@@ -31,6 +28,7 @@ Read with care:
 
 - **All checks were done by agents and code, none by a person.** Where the sheet or the log says "settled by
   hand", it means an agent looked a source up itself instead of through the check code; no person decided a row.
+  An independent re-check of 73 rows by other agents changed no cell ([section 11](#11-independent-re-check)).
 - **Rival A rests on 2 of its 5 questions** (the Google project's spend cap stopped the run). It cannot change the
   decision: when rival B says stop, the decision is STOP whatever A says ([section 10](#10-threats-to-validity)).
 - **One snapshot.** One answer per question, two apps on two days, one timetable and one copy of the map data.
@@ -157,8 +155,8 @@ travel time. The test leans toward "stop" on purpose: a "go" had to be clear.
 rows, 17 from the Gemini app's) were looked up on Koleo, a timetable and ticket site that covers every Polish rail
 operator. 39 agree with the timetable feed to the minute. One differs: Wrocław to Lubań Śląski, where Koleo's
 faster journey changes trains in 4.5 minutes, under the pre-registered 5-minute minimum; both times pass the
-limit, so no decision changes. The 33 reserve rows were not spot-checked. Details:
-[`RUN-LOG.md`](RUN-LOG.md#test-b-checking-the-towns).
+limit, so no decision changes. The 33 reserve rows were not spot-checked then; the independent re-check later
+compared every reserve journey (section 11). Details: [`RUN-LOG.md`](RUN-LOG.md#test-b-checking-the-towns).
 
 ## 5. Results
 
@@ -350,28 +348,40 @@ pre-registered; these intervals are context, not a second rule.
 |---|---|---|
 | **Rival A rests on 2 of 5 questions** (D1): 18 towns, two start cities (Kraków, Wrocław), two kinds of sight (castles, a national park) | it supports one narrow claim: on these two questions the loop listed no town that breaks a limit. It does not support "a self-checking agent keeps limits" in general: 0 of 18 is consistent with a broken rate up to about 18% | the decision does not depend on it: rival B says stop, so the decision is STOP whatever A says. A's verdict would matter only for THIN or GO |
 | **Check code written after the answers were seen**: `check_towns.py` (the fit tags, region, population and direct-train cells of q02–q12, and all of r01–r06) | code written with the answers on disk could lean toward them, even without intent; for example in how "the town's own boundary" is found | it reads only frozen fields from [`queries.json`](queries.json) and the readings of [`METHOD.md`](METHOD.md); it was unit-tested on made-up places, and no real row went through it before it was committed; the frozen files are unchanged (section 12); the independent re-check (section 11) |
-| **Agents and code checked everything; no person did** | an agent error is caught only by another agent or by code | the independent re-check; every cell names its source, so anyone can re-check any row |
+| **Agents and code checked everything; no person did** | an agent error is caught only by another agent or by code | the independent re-check (73 rows on an independent path, no cell changed); every cell names its source, so anyone can re-check any row |
 | **One snapshot of the open data**: OpenStreetMap and Wikidata as queried on 2026-11-29/30, the timetable feed of 2026-11-29 | a later re-check may disagree on single cells without anyone having erred; the publisher replaces the feed, so this exact version may not be downloadable later | the feed's version, size and hash, and each Overpass answer's date, are in the rows; the replay harness keeps the facts gate 1 used (section 12) |
 | **App versions not pinned**: neither app showed a model name; the ChatGPT plan was not recorded; the Gemini app ran on two days (D3); ChatGPT's reserve round ran about 21 hours after its main questions | the app results are a dated snapshot, not a repeatable benchmark; account, location and personalisation (D4) may have shaped answers | app, plan, mode and dates recorded in [`RUN-LOG.md`](RUN-LOG.md#test-b-chat-apps); temporary chats; one fixed procedure |
 | **"Unfit" is a tag test**: a real sight tagged otherwise counts as unfit (section 5), and the reading has no season (Gniezno's outdoor pools count in December) | the unfit shares lean high, that is toward "go"; this cannot have produced the STOP | sensitivity (section 7) |
-| **Train times spot-checked on Koleo**, a ticket site, not the infrastructure manager's own planner; the 33 reserve rows not spot-checked | a timetable error could pass or break a row | 39 of 40 lookups agree to the minute; no row breaks a train limit by its travel time |
+| **Train times checked against Koleo**, a ticket site, not the infrastructure manager's own planner | a timetable error could pass or break a row | the fill's spot-check: 39 of 40 journeys agree to the minute; the independent re-check: 91 of 92; no row breaks a train limit by its travel time |
 | **One run per question; one date, one country, English only; questions written by the agent that set up the test** | another run, date or wording could land elsewhere; nothing here speaks for other countries, models or languages | the questions were written blind, before any system was asked |
 | **The API system got a format request, the apps did not** | not the very same prompt | the question and the request are identical; the format request only asks for a list |
 
 ## 11. Independent re-check
 
-**Status: pending.** [`METHOD.md`](METHOD.md#6-scoring) requires an independent verifier agent, one that filled
-no row, to re-check rows against their sources (the timetable through `train_time.py`, OpenStreetMap,
-Wikidata) and record each re-check in the sheet's `recheck` column. It is running now.
+**Done: 73 rows re-checked, no cell changed.** As [`METHOD.md`](METHOD.md#6-scoring) requires, verifier agents
+that filled no row re-checked the sheet on 2026-11-30 (two agents: the second took over when the first reached
+its context limit). They took a path independent of the check code: their own Overpass queries on OpenStreetMap,
+Wikidata entity pages, and Koleo for train times. The full record, row by row: [`RECHECK.md`](RECHECK.md).
 
-| What is re-checked | Rows |
+| What was re-checked | Rows |
 |---|---|
+| every row whose position in the sheet is a multiple of 5 (rows 5, 10, …, 220) | 44 |
 | every row marked broken or unfit | 34 (`maps` 1, `maps_loop` 1, Gemini app 17, ChatGPT app 15) |
-| 1 row in 5 of the other 190 | about 38 |
+| in both | 5 |
+| **re-checked in all** | **73** (65 main, 8 reserve) |
+| also: the train time of every reserve row with a journey to compare | 32 |
 
-**Outcome: pending.** Until it reports, the scores, the verdicts and the decision above are **provisional**. A
-cell it changes is a dated entry in [`RUN-LOG.md`](RUN-LOG.md); the scores are then recomputed with
-`score.py score`, and this section says what changed and whether any verdict moved.
+- **No `pass` / `break` and no `yes` / `no` changed.** All 34 broken or unfit rows are confirmed, the close calls
+  among them too: Ruda Śląska (2.02 km), Kalisz (2.52 km), Pleszew, Kórnik, Władysławowo, Grodzisk Wielkopolski.
+- **91 of 92 train journeys agree with Koleo to the minute**, every reserve journey among them.
+- **One cell is not confirmed: Lubań's train time** (q05, Gemini app). Koleo does not list the feed's 130-minute
+  journey; it shows 103 minutes with a 4.5-minute change (under the 5-minute minimum) and 140-minute direct
+  trains. The row breaks its population cap anyway, so its status does not change. It does make the sensitivity
+  row "Lubań passes 'under 20,000'" (section 7) optimistic: without that journey, Lubań would break its train
+  limit instead.
+- **No verdict changes:** rival A stop, rival B stop, decision **STOP**. The scores above are final for gate 1.
+- The re-check is recorded in `RECHECK.md`, not in the sheet's `recheck` column: the sheet stays exactly as it
+  was scored, so `score.py` still prints "0 re-checked".
 
 ## 12. How to reproduce
 
@@ -427,6 +437,7 @@ record of gate 1.
 | [`answers/`](answers/) | the towns each system listed; for the API, tokens, tool calls, cost and time per round |
 | [`check-sheet.csv`](check-sheet.csv) | one row per (system, question, town): every decision, value and source |
 | [`check-sheet-unfinished.csv`](check-sheet-unfinished.csv) | rival A's unfinished q07 round 1, checked but not scored (D1) |
+| [`RECHECK.md`](RECHECK.md) | the independent re-check: selection, sources, and every re-checked row |
 | [`score.py`](score.py) | the rule, the shares, the decision, the cost table |
 | [`check_towns.py`](check_towns.py), [`train_time.py`](train_time.py) | the town checker and the train-time search |
 | [`run.py`](run.py) | runs the API system; prints the chat-app prompts |
