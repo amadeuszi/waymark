@@ -11,8 +11,9 @@ while any row is not). Rows are matched on (system, gate 1 question, the folded 
 Where gate 1's code could not decide, a person did, and gate 1 marks that cell's source "settled by
 hand" (a population with no Wikidata link, a place picked with `check_towns --place`). The harness
 decides by code alone, so such a cell can differ by design: it is printed apart, marked `by_hand`,
-and is not a difference for `grade --strict`. A place settled by hand covers its whole row, since
-every other check is about the place picked. A row this grade could not grade, or did not write,
+and is not a difference for `grade --strict`. Only where they really differ: a hand-settled cell only when the
+harness says `unknown` for it, a hand-settled place (which covers its whole row, since every other check is
+about the place picked) only when the harness picked another place (`place_value` names another node). A row this grade could not grade, or did not write,
 is always a difference.
 """
 
@@ -68,10 +69,20 @@ def decided(row: dict) -> bool:
     return all(row[column] != UNKNOWN for column in VERDICTS)
 
 
-def settled_by_hand(row: dict) -> set[str]:
-    """The columns of a sheet row a person decided: each whose source says so, or all when the place was."""
-    marked = {column for column in VERDICTS if BY_HAND in (row.get(f"{column}_source") or "")}
-    return set(COMPARED) if "place" in marked else marked
+def place_node(row: dict) -> str | None:
+    """The OSM object a row's `place_value` names (`node/123 place=town ...`), or None."""
+    found = re.match(r"(node|way|relation)/\d+", row.get("place_value") or "")
+    return found.group(0) if found else None
+
+
+def settled_by_hand(sheet_row: dict, graded: dict) -> set[str]:
+    """The columns of a sheet row a person decided and the harness decided otherwise by design: a cell whose
+    source says so and which the harness left `unknown`, or every cell when a person picked the place and the
+    harness picked another one. Anything else is compared normally."""
+    marked = {column for column in VERDICTS if BY_HAND in (sheet_row.get(f"{column}_source") or "")}
+    if "place" in marked and place_node(graded) != place_node(sheet_row):
+        return set(COMPARED)
+    return {column for column in marked if graded[column] == UNKNOWN}
 
 
 def differences(found: list[Mismatch]) -> list[Mismatch]:
@@ -104,8 +115,8 @@ def compare(rows: list[dict], items: dict[str, dict], reference: dict[tuple[str,
             found.append(Mismatch(row["item_id"], row["listed_as"], "row", "decided", "not graded"))
             continue
         graded = {**{column: row[column] for column in VERDICTS},
-                  "counted": COUNTED if row["counted"] else "duplicate"}
-        by_hand = settled_by_hand(sheet)
+                  "counted": COUNTED if row["counted"] else "duplicate", "place_value": row.get("place_value")}
+        by_hand = settled_by_hand(sheet, graded)
         for column in COMPARED:
             if graded[column] != sheet[column]:
                 found.append(Mismatch(row["item_id"], row["listed_as"], column, sheet[column], graded[column],

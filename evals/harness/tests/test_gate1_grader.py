@@ -392,6 +392,9 @@ class SheetCheck(unittest.TestCase):
                          [("population", "break", "unknown", True)])
         self.assertIn("settled by hand in gate 1's sheet", str(found[0]))
         self.assertEqual(sheet.differences(found), [])
+        # a hand-settled cell the harness decided (not unknown) is a difference
+        found = sheet.compare([self.graded("Zamkowo", population="pass")], self.ITEMS, reference)
+        self.assertEqual([(m.column, m.by_hand) for m in sheet.differences(found)], [("population", False)])
         # the same cell without gate 1's mark is a difference
         reference[("q01", "zamkowo")]["population_source"] = "Wikidata P1082 of Q1"
         found = sheet.compare([self.graded("Zamkowo", population="unknown")], self.ITEMS, reference)
@@ -401,11 +404,17 @@ class SheetCheck(unittest.TestCase):
     def test_a_place_gate1_settled_by_hand_covers_its_whole_row(self):
         # gate 1 picked another place of that name by hand (check_towns --place): every cell follows the place
         reference = {("q01", "zamkowo"): self.sheet_row(
-            "Zamkowo", no_car="break", train_time="break",
+            "Zamkowo", no_car="break", train_time="break", place_value="node/9 place=town name=Zamkowo 1,2",
             place_source="OpenStreetMap via Overpass, 2026-11-30: settled by hand: node/9 (see note)")}
-        found = sheet.compare([self.graded("Zamkowo")], self.ITEMS, reference)
+        other = self.graded("Zamkowo", place_value="node/5 place=village name=Zamkowo 3,4")
+        found = sheet.compare([other], self.ITEMS, reference)
         self.assertEqual(sorted((m.column, m.by_hand) for m in found), [("no_car", True), ("train_time", True)])
         self.assertEqual(sheet.differences(found), [])
+        # the harness picked the same place: the hand mark exempts nothing, so a flipped cell is a difference
+        same = self.graded("Zamkowo", place_value="node/9 place=town name=Zamkowo 1,2", no_car="pass")
+        found = sheet.compare([same], self.ITEMS, reference)
+        self.assertEqual(sorted((m.column, m.by_hand) for m in found), [("no_car", False), ("train_time", False)])
+        self.assertEqual(sheet.differences(found), found)
         # a row this grade could not grade is still a difference, settled by hand or not
         found = sheet.compare([self.graded("Zamkowo", graded=False)], self.ITEMS, reference)
         self.assertEqual([(m.column, m.by_hand) for m in sheet.differences(found)], [("row", False)])
