@@ -23,7 +23,7 @@ from evals.dataset.load import check_date, load_snapshot, load_split
 from evals.harness import paths, report, results, tracing
 from evals.harness.cost import Budget, Prices
 from evals.harness.graders import GradeError, grade_run, sheet
-from evals.harness.graders.facts import Facts
+from evals.harness.graders.facts import Facts, FactsCorrupt
 from evals.harness.graders.gate1 import CELLS
 from evals.harness.results import ANSWERS, GRADES, RUN, TRACES, ResultsError, RunFolder
 from evals.harness.systems import (RunContext, SkipItem, SystemSpecError, answer_problems, error_answer,
@@ -312,10 +312,20 @@ def run_items(record: dict, data_root: Path | None = None) -> dict[str, dict]:
 
 
 def run_facts(args) -> Facts:
-    """The facts folder the grade reads: --facts, else the snapshot's under WAYMARK_DATA_DIR."""
+    """The facts folder the grade reads: --facts, else the snapshot's under WAYMARK_DATA_DIR.
+
+    It must exist, and offline it must hold stored facts: a wrong path stops the grade, never
+    leaves every town ungraded as if the facts were simply not fetched yet."""
     snapshot = load_snapshot(paths.DATASET_DIR)
     gtfs = paths.data_dir() / snapshot["timetable"]["file"]
-    return Facts(args.facts or paths.data_dir() / snapshot["facts"]["folder"], offline=args.offline, gtfs=gtfs)
+    folder = Path(args.facts) if args.facts else paths.data_dir() / snapshot["facts"]["folder"]
+    where = ("--facts" if args.facts else "the snapshot's facts folder under WAYMARK_DATA_DIR: set it as DESIGN.md "
+             "section 6, step 0 says, or pass --facts")
+    if not folder.is_dir():
+        raise UsageError(f"no facts folder at {folder} ({where})")
+    if args.offline and not any((folder / "overpass").glob("*.json")):
+        raise UsageError(f"--offline needs stored facts, and {folder} holds none (no overpass/*.json; {where})")
+    return Facts(folder, offline=args.offline, gtfs=gtfs)
 
 
 def check_against_sheet(record: dict, rows: list[dict], items: dict[str, dict]) -> list[str]:
@@ -343,9 +353,12 @@ def cmd_grade(args) -> int:
     print(f"{folder.run_id}: {len(towns)} towns, {len(towns) - len(ungraded)} graded, "
           f"{sum(bool(r['failures']) for r in towns)} with a failure, {len(unknown)} with a cell left unknown")
     if ungraded:
-        print(f"warning: {len(ungraded)} towns not graded (their facts are not stored"
-              f"{'; offline' if args.offline else ''}); they are left out of the shares and counted",
-              file=sys.stderr)
+        failed = sum(row["place_value"].startswith("not graded: lookup failed") for row in ungraded)
+        causes = ([f"{len(ungraded) - failed} with facts not stored{' (offline)' if args.offline else ''}"]
+                  if failed < len(ungraded) else [])
+        causes += [f"{failed} whose lookup failed (network or service trouble)"] if failed else []
+        print(f"warning: {len(ungraded)} towns not graded ({'; '.join(causes)}); they are left out of the "
+              "shares and counted", file=sys.stderr)
     differences = check_against_sheet(record, rows, items)
     return 1 if differences and args.strict else 0
 
@@ -380,6 +393,6 @@ def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
         return args.handler(args)
-    except (UsageError, SystemSpecError, ResultsError, GradeError) as error:
+    except (UsageError, SystemSpecError, ResultsError, GradeError, FactsCorrupt) as error:
         print(f"error: {error}", file=sys.stderr)
         return 2

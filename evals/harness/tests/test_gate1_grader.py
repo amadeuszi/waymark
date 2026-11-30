@@ -18,7 +18,7 @@ from evals.dataset.load import load_split
 from evals.gate1 import check_towns as ct
 from evals.harness import cli, paths
 from evals.harness.graders import answer_row, sheet
-from evals.harness.graders.facts import PLACES_QUERY_START, Facts, FactsMissing, cache_name
+from evals.harness.graders.facts import PLACES_QUERY_START, Facts, FactsCorrupt, FactsMissing, cache_name
 from evals.harness.graders.gate1 import Gate1Grader, failures, fit_objects, note
 from evals.harness.results import GRADES, RunFolder, result_problems
 
@@ -202,6 +202,7 @@ class FakeFacts(unittest.TestCase):
 
         trouble = (urllib.error.URLError("no route"), TimeoutError("read timed out"),
                    ConnectionResetError("reset"), http.client.IncompleteRead(b""),
+                   json.JSONDecodeError("Expecting value", "<html>busy</html>", 0),  # a reply that is not JSON
                    RuntimeError("Overpass: runtime error: Query timed out in \"query\" at line 1"))
         bugs = (RuntimeError("no OSM node 7"), KeyError("lat"), TypeError("bad"), FileNotFoundError("cache"))
         for error in trouble + bugs:
@@ -215,6 +216,26 @@ class FakeFacts(unittest.TestCase):
                     else:
                         with self.assertRaises(type(error)):
                             grader.town(ITEM, "Zamkowo")
+
+    def test_a_corrupt_stored_fact_stops_the_grade_naming_the_file(self):
+        # A reply cut off on the network is network trouble (the town waits for a later grade); a
+        # stored file cut off on disk is not: the grade stops and names the file, online or offline.
+        self.grade(["Zamkowo"], offline=False)
+        fit_query = next(q for q in self.asked if not q.startswith(PLACES_QUERY_START))
+        cut = self.folder / "overpass" / cache_name(fit_query)
+        cut.write_text('{"at": "now", "query": "[out:json', encoding="utf-8")
+        sparql = self.folder / "overpass" / cache_name("a SPARQL query", "wd-")
+        sparql.write_text('{"answer": {"results": ', encoding="utf-8")
+        for offline in (True, False):
+            with self.subTest(offline=offline):
+                facts = Facts(self.folder, offline=offline)
+                with facts.use():
+                    with self.assertRaisesRegex(FactsCorrupt, cut.name):
+                        ct.overpass(fit_query)
+                    with self.assertRaisesRegex(FactsCorrupt, sparql.name):
+                        ct.fetch_json("https://query.wikidata.org/sparql?q", "a SPARQL query")
+                    with self.assertRaisesRegex(FactsCorrupt, cut.name):  # the name index reads every stored file
+                        Gate1Grader(facts, DAY, stamp="2026-12-01").town(ITEM, "Zamkowo")
 
     def test_a_lookup_that_failed_is_not_asked_again_in_the_same_grade(self):
         # A busy service (WDQS answering 429 for 1,000 s) must not be retried for every town that needs it.
@@ -324,6 +345,10 @@ class OfflineWithoutFacts(unittest.TestCase):
 
     def test_grade_counts_the_ungraded_towns_and_still_writes_valid_rows(self):
         with tempfile.TemporaryDirectory() as tmp, tempfile.TemporaryDirectory() as empty:
+            stored = Path(empty) / "overpass"  # stored facts, none of them about these towns
+            stored.mkdir()
+            (stored / cache_name("[out:json];node(1);out;")).write_text(
+                json.dumps({"query": "[out:json];node(1);out;", "answer": {"elements": []}}), encoding="utf-8")
             out, err = io.StringIO(), io.StringIO()
             with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
                 cli.main(["run", "--system", "replay:gate1/maps", "--split", "dev", "--results-dir", tmp])
@@ -331,7 +356,7 @@ class OfflineWithoutFacts(unittest.TestCase):
                 code = cli.main(["grade", run_id, "--offline", "--facts", empty, "--results-dir", tmp])
             self.assertEqual(code, 0, err.getvalue())
             self.assertIn(": 18 towns, 0 graded,", out.getvalue())
-            self.assertIn("warning: 18 towns not graded", err.getvalue())
+            self.assertIn("warning: 18 towns not graded (18 with facts not stored (offline))", err.getvalue())
             rows = RunFolder.open(Path(tmp), run_id).rows(GRADES)
             towns = [row for row in rows if row["kind"] == "town"]
             self.assertEqual((len(towns), sum(row["graded"] for row in towns)), (18, 0))

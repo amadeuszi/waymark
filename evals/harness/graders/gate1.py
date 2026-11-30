@@ -39,8 +39,10 @@ CELL_COLUMNS = [f"{cell}{suffix}" for cell in CELLS for suffix in ("", "_value",
 FAILURE_OF = {"place": "not_a_place", "region": "region", "population": "population", "no_car": "no_car",
               "direct_train": "direct_train", "train_time": "train_time", "fit": "unfit"}
 # What gate 1's fetches raise when a service is down or busy (check_towns `overpass`, `fetch_json`):
-# HTTP and network errors, a cut-off reply, and Overpass's own error remark ("Overpass: ..."). Any
-# other error is a bug and is raised, never turned into a quiet "not graded".
+# HTTP and network errors, a cut-off or non-JSON reply, and Overpass's own error remark
+# ("Overpass: ..."). A stored file that cannot be read is not one of them: it raises FactsCorrupt
+# (facts.py), which stops the grade. Any other error is a bug and is raised, never turned into a
+# quiet "not graded".
 NETWORK_TROUBLE = (urllib.error.URLError, http.client.HTTPException, TimeoutError, ConnectionError,
                    json.JSONDecodeError)
 OVERPASS_REMARK = "Overpass: "

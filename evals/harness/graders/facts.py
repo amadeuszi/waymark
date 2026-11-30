@@ -15,6 +15,11 @@ never edited.
 * **Offline** (`--offline`, and always in CI), a lookup not stored raises `FactsMissing`, naming
   it, instead of calling the network.
 
+A stored file that cannot be read (cut off, or edited by hand) raises `FactsCorrupt`, naming it,
+online and offline: the grade stops (exit 2) rather than leave towns ungraded for a broken folder.
+Only a fact that is not stored (offline), or a lookup that failed on the network, leaves a town
+ungraded.
+
 Every stored file read is remembered in `used`, and every place a name was read as in
 `places_seen`, so the replay facts can be trimmed to exactly what the recorded answers need
 (evals/replay/, built by replay_facts.py).
@@ -43,6 +48,22 @@ QUOTED_NAME = re.compile(r'\["name"=("(?:[^"\\]|\\.)*")\]')  # gate 1 writes ["n
 
 class FactsMissing(Exception):
     """Offline, and a fact the grade needs is not stored. Safe to print."""
+
+
+class FactsCorrupt(Exception):
+    """A stored fact cannot be read (cut off, or edited by hand). Safe to print; the grade stops."""
+
+
+def read_stored(path: Path) -> dict:
+    """A stored answer file ({"query", "answer", ...}); one that is not raises FactsCorrupt."""
+    try:
+        stored = json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(stored, dict) or "answer" not in stored:
+            raise ValueError('not a stored answer (no "answer")')
+        return stored
+    except ValueError as error:  # JSONDecodeError and UnicodeDecodeError too
+        raise FactsCorrupt(f"a stored fact cannot be read: {path} ({error}); restore it (git checkout, for "
+                           "evals/replay/facts) or delete it, and an online grade fetches it again") from None
 
 
 def cache_name(query: str, prefix: str = "") -> str:
@@ -103,7 +124,7 @@ class Facts:
         def overpass(query: str, *args, **kwargs) -> dict:
             path = self._stored(cache_name(query), f"the Overpass query {query[:80]!r}")
             if path:
-                return json.loads(path.read_text(encoding="utf-8"))["answer"]
+                return read_stored(path)["answer"]
             return self._fetch_once(cache_name(query), lambda: fetch(query, *args, **kwargs))
         return overpass
 
@@ -111,7 +132,7 @@ class Facts:
         def fetch_json(url: str, cache_key: str, *args, **kwargs) -> dict:
             path = self._stored(cache_name(cache_key, "wd-"), f"the Wikidata lookup {cache_key[:80]!r}")
             if path:
-                return json.loads(path.read_text(encoding="utf-8"))["answer"]
+                return read_stored(path)["answer"]
             return self._fetch_once(cache_name(cache_key, "wd-"), lambda: fetch(url, cache_key, *args, **kwargs))
         return fetch_json
 
@@ -124,7 +145,7 @@ class Facts:
             for path in sorted(self.cache.glob("*.json")) if self.cache.is_dir() else []:
                 if path.name.startswith("wd-"):
                     continue
-                stored = json.loads(path.read_text(encoding="utf-8"))
+                stored = read_stored(path)
                 query = stored.get("query", "")
                 if not query.startswith(PLACES_QUERY_START):
                     continue
