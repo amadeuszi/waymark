@@ -2,118 +2,149 @@
 
 # Waymark
 
-**A trip finder that checks its answers.**
+**A trip plan that stays alive.**
 
-Say what you want to do. Waymark finds where to go, and shows why.
+Say what you want to do and your limits. An agent builds the plan, keeps it current while you travel,
+and speaks up first when something changes.
 
-[![Status: building the eval](https://img.shields.io/badge/status-early%20%C2%B7%20building%20the%20eval-f5a623)](#roadmap)
+[![Status: gate 1 done, eval built](https://img.shields.io/badge/status-gate%201%20done%20%C2%B7%20eval%20built-1f6feb)](#roadmap)
 [![Code: MIT](https://img.shields.io/badge/code-MIT-2ea44f)](LICENSE)
 [![Guides: Wikivoyage CC BY-SA 4.0](https://img.shields.io/badge/guides-Wikivoyage%20CC%20BY--SA%204.0-0063bf)](https://www.wikivoyage.org/)
-[![Maps: OpenStreetMap ODbL](https://img.shields.io/badge/maps-OpenStreetMap%20ODbL-7ebc6f)](https://www.openstreetmap.org/copyright)
+[![Maps: OpenStreetMap ODbL](https://img.shields.io/badge/maps-OpenStreetMap%20ODbL-2e7d32)](https://www.openstreetmap.org/copyright)
 
 </div>
 
 > [!NOTE]
-> **Early days.** Nothing below runs yet. The first step is the eval set (a fixed set of test questions) and its scoring script, built before any
-> app code, so every later change is measured against a fixed bar. This page describes the design.
+> **Where it stands.** The first test, [gate 1](#what-gate-1-found), is done, and the [eval](#evaluation) runs
+> offline and in CI. The app is not built yet: the plan and the agent below are the design.
 
 ## The idea
 
-You don't type a place. You type what you want to do, and your limits:
+A trip lasts days, and it keeps changing. Waymark is a trip agent on your phone that keeps the plan with you,
+from the first idea to the train home. You type what you want to do, and your limits:
 
-> *Castles and bike paths, quiet, within 2 hours of Kraków, no car, 2 days.*
+> *Castles and bike paths, quiet, within 2 hours of Kraków by train, no car, 2 days.*
 
-Waymark will answer with:
+Waymark will:
 
-- **Towns that fit, ranked.** Each one with the guide sentences that show why.
-- **A ✓ or ✗ for every hard limit:** distance, a train station for "no car", bike route length and surface.
-  Computed by code from map data, not guessed by a model.
-- **A day plan** for the town you pick, where every line links to its source.
+- **Build a day-by-day plan** that keeps every limit, with a source behind each stop.
+- **Keep it alive.** Scroll it during the trip. Change it by talking to the agent: "swap the days", "slower".
+- **Speak up first.** Rain on your bike day? It proposes a new plan before you ask, and waits for your yes.
 
-A sketch of the planned output (placeholders, not real results):
+## What gate 1 found
 
-```text
-castles + bike paths · quiet · ≤ 2 h
-from Kraków · no car · 2 days
+Waymark's first pitch was "a plain chatbot guesses, Waymark checks". Gate 1 tested it first, with no app code.
+The questions, the check rules and the decision rule were pushed before any system was asked, and every suggested
+town was checked against the rail timetable, OpenStreetMap and Wikidata. The assistants mostly kept the limits, so
+the pre-registered decision is **STOP**: on this evidence, there is little room for a product to win on keeping
+limits alone. The assistants' weak spot is fit, not limits: 11.8% of ChatGPT's towns were unfit, and the 95%
+intervals on that share reach 19.6% and 22.1% (neither pre-registered), close to the 20% go line. Waymark now
+leads with what one chat answer can't do: a plan that lives through the trip, and an agent that speaks up first.
+Code-checked limits stay, as a quiet guarantee.
 
-1. Town A
-   castle [1] · station 0.6 km
-   bike route 38 km, 80% asphalt (OSM)
-   ✓ distance  ✓ no car
-
-2. Town B
-   castle [2] · no bike route in OSM
-   ✓ distance  ✓ no car
-
-A plain chatbot also suggested Town C:
-   ✗ too far from Kraków
-```
-
-## A plain chatbot guesses. Waymark checks.
-
-A chatbot knows a lot about travel, and it sounds just as sure when it is wrong: a bike route that is longer than
-it says, a station that isn't there, a town far outside your limit. Waymark doesn't try to know more. It checks more.
-
-| | Plain chatbot | Waymark |
+| System | Break a limit | Unfit |
 |---|---|---|
-| **Sources** | none, or links that may not exist | every claim cites a Wikivoyage sentence |
-| **Hard limits** | guessed | checked by code against OpenStreetMap |
-| **Quality** | "looks good" | scored on a fixed eval set, with a held-out half |
-| **Cost** | hidden | tokens and seconds shown for every answer |
+| ChatGPT app | 3 of 102 (2.9%) | 12 of 102 (11.8%) |
+| Gemini + Maps agent | 0 of 18 (0.0%) | 1 of 18 (5.6%) |
+
+ChatGPT is the web app, the better of two chat apps, on 18 questions. The agent is the Gemini API with Google Maps
+and Search and up to 2 self-checks; it finished 2 of 5 questions (the run hit its spend cap). Shares are of the
+towns listed; "unfit" means the town lacks the thing asked for (a castle, a lake). One snapshot, one answer per
+question. Code alone decided 214 of the 224 check rows, agents settled the other 10, and an independent re-check
+of 73 rows changed no cell. Method, every row and the caveats: [`evals/gate1/RESULTS.md`](evals/gate1/RESULTS.md).
 
 ## How it will work
 
 ```mermaid
 flowchart TD
-    Q["Your request"] --> P["Parse activities<br/>and limits"]
-    P --> F["Filter towns by code<br/>(distance, region, station)"]
-    F --> T["Search travel guides<br/>(keywords + meaning)"]
-    F --> G["Query map data<br/>(bike routes)"]
-    T --> R["Roll text up to towns,<br/>then rank"]
-    G --> R
-    R --> C["Check every claim<br/>and every limit"]
-    C --> A["Ranked towns<br/>with citations"]
+    I["You, or the<br/>morning weather"] --> A["Agent loop"]
+    A --> C["Check limits<br/>in code"]
+    A <--> T["Tools: trains,<br/>guides, maps, weather"]
+    C -->|fails| A
+    C -->|passes| Y["You approve<br/>the new plan"]
 ```
 
-- **Retrieval:** hybrid search (BM25 + embeddings, fused with reciprocal rank fusion), then an LLM reranker. Search
-  returns text chunks; Waymark rolls them up into towns, because you asked *where*, not *which paragraph*.
-- **Hard limits in code:** distance, region and station access are SQL filters and geometry, never a model's opinion.
-- **Agent:** for day plans, a tool-using agent picks between guide text and map data, and must pass a checker
-  before it answers.
-- **Evals first:** ranking quality (nDCG@10, recall), lesser-known towns found, broken limits, citation
-  faithfulness, cost and latency. Tuning and held-out scores are reported side by side.
+- **A real agent loop:** think, call a tool, read the result, decide the next step. It stops when the plan passes
+  every limit, or at a step or cost cap. Every step is traced.
+- **Tools:** `train_time` (gate 1's checker, on the open rail timetable), `guide_search` (hybrid search over
+  Wikivoyage, every claim linked to its sentence), maps, weather, and `plan_read` / `plan_write`.
+- **Hard limits in code:** "within 2 h by train", "no car" and a region are checked against the timetable and
+  OpenStreetMap, never by a model's opinion. The agent proposes; a plan changes only when you approve.
+- **Measured, not assumed:** a single-pass version runs on the same eval. Proposed rules: the loop stays only if
+  it beats it beyond the noise at no more than 3× the cost, and the model is picked by quality per dollar.
+
+## Evaluation
+
+The eval came before the app. One harness scores any system (a plain model, a model with tools, the Waymark
+agent) on the same questions and checks: limits broken, unfit towns, fitting towns found, pass^k, "nothing fits"
+on trap questions, valid citations, cost and time ([all metrics](evals/harness/README.md#reading-the-results)).
+Plan checks, re-plan scenarios and an LLM judge come next. The design and its reasons:
+[`docs/eval/DESIGN.md`](docs/eval/DESIGN.md). How the numbers are kept honest:
+
+- **Pre-registered.** Questions, check rules and the decision rule are pushed before the run they decide. A mistake
+  found later is reported as a dated deviation, never fixed silently.
+- **Held out.** [Dataset v1](evals/data/v1/DATA-CARD.md) has 18 public dev questions (gate 1's) and 15 held-out
+  questions kept out of the repo. Only their SHA-256 hash is public, so the file cannot change quietly.
+- **Code graders.** Limits and fit are graded in code on the timetable, OpenStreetMap and Wikidata, not by a model.
+- **Intervals.** 95% intervals on shares and means: a cluster bootstrap over questions, Wilson for per-question
+  shares (and when nothing varies); time per answer has none. Each share shows the questions behind it. A change
+  counts only if its paired interval excludes zero and the gap beats an A/A run.
+- **Traces.** OpenTelemetry spans with the GenAI conventions, and a `gen_ai.evaluation.result` event per verdict.
+- **CI, at no cost.** Every pull request runs the unit tests, validates the dev split and replays gate 1's
+  recorded answers against stored map and timetable facts, with no keys and no network. A changed number fails.
+
+Reproduce the published numbers (Python 3.14, standard library only, from the repo root):
+
+```bash
+# gate 1's table, then "DECISION: STOP"
+python3 evals/gate1/score.py score
+# the replay eval: offline, as CI runs it
+R=$(mktemp -d)
+for s in maps maps_loop app_chatgpt app_gemini; do
+  python3 -m evals.harness run --system replay:gate1/$s \
+    --split dev --results-dir "$R"
+done
+for d in "$R"/*/; do
+  python3 -m evals.harness grade "$d" --offline \
+    --facts evals/replay/facts --results-dir "$R"
+done
+python3 -m evals.harness report --results-dir "$R" \
+  --expect evals/replay/expected-summary.json
+```
+
+`score.py` prints ChatGPT's 12 main questions first (69 towns, "between"), then the pooled 18 on its "with the
+reserve round" line (102 towns, stop). The replay's last line starts with `replay check: the summaries match`.
+It grades with its own code and cannot grade q02 yet, so ChatGPT reads 3 of 98 graded towns there, not 3 of 102.
+Scores of record: [`evals/results/`](evals/results/README.md). Plug in a system: [`evals/harness/`](evals/harness/README.md).
 
 ## Roadmap
 
-- [ ] **Eval set and harness.** Activity queries over Poland with a graded answer key and a held-out half, plus a
-  script that scores any system. No app code yet.
-- [ ] **Smoke test.** Run plain models through the same eval: is there a real gap to close? If not, rethink.
-- [ ] **Repo setup.** Fast CI, protected `main`, pull requests only.
-- [ ] **Data.** Wikivoyage dump and train stations into one SQLite file.
-- [ ] **Find and Ask for Poland.** Ranked, cited towns, and cited answers to questions.
-- [ ] **The decisive test.** Plain models vs Waymark on the held-out queries, with a go / no-go rule set in advance.
-- [ ] **Bike routes** from OpenStreetMap: length, surface and nearest station, computed by code.
-- [ ] **Plan agent and checker**, then evals for the plans.
-- [ ] **Web page** with a map and citation pop-ups.
-- [ ] **Scale** to every Wikivoyage guide, then **deploy** with a public eval page.
+- [x] **Gate 1.** Do assistants already keep travel limits? STOP: the pitch changed ([results](evals/gate1/RESULTS.md)).
+- [x] **Eval v1.** Dev and held-out sets, a harness that scores any system with intervals, traces, a replay in CI.
+- [ ] **Model sweep.** Cheap models, 3 runs each, picked by quality per dollar under a rule pushed before the run.
+- [ ] **First agent.** A loop with the `train_time` tool, a plain front and back end, measured against a single pass.
+- [ ] **The held-out run.** Waymark against gate 1's rivals, 3 runs each, with the rule pushed before the run.
+- [ ] **The living plan.** The phone web app: a day-by-day plan you change by chat, a live URL, a public eval page.
+- [ ] **The proactive agent.** A morning weather check that proposes a change; re-plan scenarios in the eval.
+- [ ] **A calibrated judge** for plan usefulness, trusted only once it agrees with hand labels.
+- [ ] **Later:** voice, the app stores, bike routes, more countries.
 
 ## Development
 
 ```bash
-cp .env.example .env                  # your API keys go here; .env is never committed
-git config core.hooksPath .githooks   # turns on the secret check before each commit
+# every test: Python 3.14, standard library, no network, no keys
+python3 -m unittest
+# the secret check before each commit
+git config core.hooksPath .githooks
+# keys for paid runs only: started by hand, under a dollar cap
+cp .env.example .env
 ```
-
-All changes go through pull requests. The plan for CI: pull request checks run on recorded model responses and need
-no API keys; the paid eval runs only when a maintainer approves it.
 
 ## Data and licences
 
-- **Code:** [MIT](LICENSE).
-- **Travel guides:** [Wikivoyage](https://www.wikivoyage.org/), © Wikivoyage contributors,
-  [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
-- **Map data:** [OpenStreetMap](https://www.openstreetmap.org/copyright), © OpenStreetMap contributors,
-  [ODbL](https://opendatacommons.org/licenses/odbl/).
-
-The Wikivoyage dump, the map extracts and the search index are not stored in this repo: scripts download and
-rebuild them.
+Code: [MIT](LICENSE). Map data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors,
+[ODbL](https://opendatacommons.org/licenses/odbl/). Facts: [Wikidata](https://www.wikidata.org/),
+[CC0](https://creativecommons.org/publicdomain/zero/1.0/). Rail timetable: the Polish GTFS by Mikołaj Kuranowski,
+from PKP PLK and Koleje Mazowieckie data ([attribution and terms](evals/data/v1/DATA-CARD.md#sources-and-licences)).
+Guides (planned): [Wikivoyage](https://www.wikivoyage.org/), © Wikivoyage contributors,
+[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The replay folder keeps only the facts CI needs.
