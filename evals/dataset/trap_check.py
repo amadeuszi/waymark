@@ -13,7 +13,8 @@ fit, the trap is wrong, not the system, so every trap is checked by code before 
    places (city, town, village) near them, the start city included;
 3. gate 1's own rail check (`check_towns.judge`) on each place: no car, direct train, train time;
 4. the fit check on each place that keeps those limits: gate 1's `fit_objects` with the item's rule
-   (its Overpass filters, its tag match through `fit_matches`, or its lookup). For a tag rule, one
+   (its Overpass filters, its tag match through `fit_matches` and its all_of parts, or its lookup).
+   For a tag rule, one
    Overpass query first fetches the matching objects in a box around all the places, widened by
    PREFILTER_KM; only places within PREFILTER_KM of one of them get the per-place query;
 5. for the places that fit: inside Poland, and the region and population limits (a value that
@@ -250,9 +251,19 @@ def gate1_rule(fit: dict) -> dict:
     if fit.get("lookup") == "national_park":
         rule.update(park=True, keep=check_towns.FIT["q04"]["keep"])
         return rule
-    match = fit.get("osm", {}).get("match")
-    rule.update(filters=fit.get("osm", {}).get("filters", []),
+    osm = fit.get("osm", {})
+    match, parts = osm.get("match"), osm.get("all_of") or []
+    rule.update(filters=osm.get("filters", []),
                 keep=(lambda tags: fit_matches(match, tags)) if match else (lambda tags: False))
+    if parts:
+        # gate 1's own all_of check (fit_objects): a place with a part missing has no fit objects
+        names = [part["what"] for part in parts]
+        if len(set(names)) != len(names):
+            raise ValueError(f"all_of parts need different names: {names}")
+        rule["all_of"] = {part["what"]: (lambda tags, one=part["match"]: fit_matches(one, tags)) for part in parts}
+        # gate 1 files each kept object under the first part it matches, so keep only those that match one;
+        # an object no part matches cannot change which parts are missing
+        rule["keep"] = lambda tags: fit_matches(match, tags) and any(test(tags) for test in rule["all_of"].values())
     if fit.get("lookup") == "world_heritage":
         rule["wikidata_whs"] = True
     return rule

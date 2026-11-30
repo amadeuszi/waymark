@@ -151,6 +151,38 @@ class RuleShapeTest(unittest.TestCase):
         self.assertTrue(whs["wikidata_whs"])
 
 
+    def test_all_of_parts_become_gate1s_all_of_check(self):
+        fit = [item for item in map(json.loads, (DEFAULT_ROOT / "dev.jsonl").read_text(encoding="utf-8").splitlines())
+               if item["id"] == "d16"][0]["fit"]
+        rule = trap_check.gate1_rule(fit)
+        self.assertEqual(list(rule["all_of"]), ["natural=beach area", "natural=coastline way"])
+        self.assertTrue(rule["all_of"]["natural=beach area"]({"natural": "beach"}))
+        self.assertFalse(rule["all_of"]["natural=beach area"]({"natural": "coastline"}))
+        self.assertTrue(rule["keep"]({"natural": "coastline"}))
+        self.assertFalse(rule["keep"]({"natural": "sand"}))
+
+        def found(*kinds: str) -> dict:
+            answer = {"elements": [{"type": "way", "id": n, "center": {"lat": 54.5, "lon": 18.55},
+                                    "tags": {"natural": kind}} for n, kind in enumerate(kinds, start=1)]}
+            trap_check.check_towns.FIT[trap_check.TRAP_RULE_ID] = rule
+            try:
+                with mock.patch.object(trap_check.check_towns, "overpass", lambda q: answer):
+                    return trap_check.check_towns.fit_objects(trap_check.TRAP_RULE_ID, place(9, "Morze", 54.5, 18.55))
+            finally:
+                del trap_check.check_towns.FIT[trap_check.TRAP_RULE_ID]
+
+        self.assertEqual(found("coastline")["objects"], [], "a coastline alone does not fit")
+        self.assertEqual(found("coastline")["missing"], ["natural=beach area"])
+        self.assertEqual(found("beach")["objects"], [], "a lake beach alone does not fit")
+        self.assertEqual(len(found("beach", "coastline")["objects"]), 2)
+
+    def test_all_of_parts_need_different_names(self):
+        part = {"what": "a beach", "match": {"natural": "beach"}}
+        fit = {"what": "x", "osm": {"filters": ["way{where}"], "match": {"natural": "beach"}, "all_of": [part, part]}}
+        with self.assertRaisesRegex(ValueError, "different names"):
+            trap_check.gate1_rule(fit)
+
+
 class PrefilterTest(unittest.TestCase):
     def test_the_box_is_wide_enough_on_every_side(self):
         south, west, north, east = trap_check.widened_box(PLACES, 30.0)
