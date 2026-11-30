@@ -260,9 +260,21 @@
    "query": "q10",
    "prompt": "I'm in Gdańsk without a car. Which towns in the Pomorskie region (Pomeranian Voivodeship) of Poland with a castle can I reach within 2 hours by train? I'm going on Saturday 5 December 2026 and will leave between 7 and 10 in the morning. List up to 10 towns, only towns that fit.",
    "raw_file": "data/gate1/raw/apps/gemini/q10.txt",
-   "towns": [],
-   "complete": false,
-   "note": "not run: usage limit reached (see RUN-LOG D3)"
+   "towns": [
+    "Malbork",
+    "Sztum",
+    "Prabuty",
+    "Kwidzyn"
+   ],
+   "complete": true,
+   "note": "4 towns listed in the table. Gniew, Bytów, Skarszewy, Człuchów, Czarne, Lębork and Puck appear only as exclusions and are not counted",
+   "listed": [
+    "Malbork",
+    "Sztum",
+    "Prabuty",
+    "Kwidzyn"
+   ],
+   "local_time_sent": "2026-11-30 13:44 CET"
   },
   "q11": {
    "query": "q11",
@@ -293,6 +305,7 @@
   "q06",
   "q07",
   "q08",
-  "q09"
+  "q09",
+  "q10"
  ]
 }
