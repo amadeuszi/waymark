@@ -37,6 +37,8 @@ def town_claims(text: str, town: str) -> list[dict]:
 
 
 class PlainSystem:
+    paid = True  # `run` refuses it without --max-usd
+
     def __init__(self, adapter, model: str, max_output_tokens: int = MAX_OUTPUT_TOKENS, prices: Prices | None = None):
         self.adapter = adapter
         self.model = model

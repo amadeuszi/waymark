@@ -276,6 +276,8 @@ def cmd_run(args) -> int:
         raise UsageError("--k must be 1 or more")
     system = make_system(args.system, {"model": args.model, "provider": args.provider,
                                        "max_output_tokens": args.max_output_tokens, "command": args.command})
+    if getattr(system, "paid", False) and args.max_usd is None:
+        raise UsageError(f"{system.name} makes paid model calls: give the run a budget with --max-usd")
     items, dataset = load_items(args)
     folder = execute_run(system, items, dataset=dataset, root=args.results_dir,
                          date=travel_date(system, args.date), k=args.k, seed=args.seed, max_usd=args.max_usd,

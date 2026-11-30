@@ -10,7 +10,9 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import urllib.request
 from pathlib import Path
+from unittest import mock
 
 from evals.harness import cli, paths
 from evals.harness.systems import RunContext, SkipItem, System, make_answer
@@ -112,6 +114,22 @@ class AnswerAll(unittest.TestCase):
         self.assertEqual((first["status"], second["status"]), ("error", "error"))
         self.assertIn("invalid answer: $.towns[0]", first["error"])
         self.assertIn("answers d05 repeat 1, not d04", second["error"])
+
+    def run_main(self, argv: list[str]) -> tuple[int, str]:
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()):
+            code = cli.main(argv)
+        return code, err.getvalue()
+
+    def test_a_paid_system_without_max_usd_is_refused_up_front(self):
+        with tempfile.TemporaryDirectory() as tmp, \
+                mock.patch.dict("os.environ", {"GEMINI_API_KEY": "test-key"}), \
+                mock.patch.object(urllib.request, "urlopen", side_effect=AssertionError("network used")):
+            code, err = self.run_main(["run", "--system", "plain", "--model", "gemini-4-neon",
+                                       "--items", str(FIXTURE), "--results-dir", tmp])
+            self.assertEqual(list(Path(tmp).iterdir()), [])  # no run folder, no answer
+        self.assertEqual(code, 2)
+        self.assertIn("--max-usd", err)
 
     def test_unknown_system_exits_2(self):
         err = io.StringIO()

@@ -71,7 +71,8 @@ The harness never looks inside a system: it hands over one item (with `{date}` f
   becomes an `error` answer, never a crashed run. Example: `tests/fixtures/command_agent.py`.
 - **In Python:** add a module under `systems/` with a class that has `name` and
   `answer(item, ctx) -> dict` (build the dict with `make_answer`), and register a factory with
-  `@register("<name>")`. Raise `SkipItem` when the system has nothing for an item.
+  `@register("<name>")`. Raise `SkipItem` when the system has nothing for an item. A system
+  that calls paid models sets `paid = True`: `run` then refuses it without `--max-usd`.
 
 Fill in `seconds`, `cost_usd`, `usage` and `trace_id` when the system measures them; `null` means
 not measured, never zero. Every answer is checked against the schema; an invalid one becomes an
