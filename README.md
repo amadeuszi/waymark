@@ -56,11 +56,12 @@ castle museum [3]?
 ## What gate 1 found
 
 Waymark's first pitch was "a plain chatbot guesses, Waymark checks". Gate 1 tested it first, with no app code.
-The questions, the checks and the decision rule were pushed before any system was asked, and every suggested town
-was checked against the rail timetable, OpenStreetMap and Wikidata. The assistants mostly kept the limits, so the
-pre-registered decision is **STOP**: "more correct than ChatGPT" is not a product. Waymark now leads with what a
-single answer is not, a plan that lives through the trip and an agent that acts first. Code-checked limits stay,
-as a quiet guarantee.
+The questions, the check rules and the decision rule were pushed before any system was asked, and every suggested
+town was checked against the rail timetable, OpenStreetMap and Wikidata. The assistants mostly kept the limits, so
+the pre-registered decision is **STOP**: on this evidence, "more correct than ChatGPT" is not a product. The margin
+on fit is narrow: ChatGPT's 11.8% unfit has a 95% interval that reaches 19.6%, near the 20% go line. Waymark now
+leads with what a single answer is not, a plan that lives through the trip and an agent that acts first.
+Code-checked limits stay, as a quiet guarantee.
 
 | System | Towns listed | Break a limit | Unfit |
 |---|---|---|---|
@@ -93,16 +94,16 @@ flowchart TD
 - **Hard limits in code:** "within 2 h by train", "no car", a region. Checked against the timetable and
   OpenStreetMap, never by a model's opinion.
 - **You stay in charge:** the agent proposes; a plan changes only when you approve.
-- **Measured, not assumed:** a single-pass version runs on the same eval, and the loop stays only if it beats it
-  beyond the noise, at no more than 3× the cost. The eval picks the model by quality per dollar; it sits behind
-  one interface, so it can be swapped.
+- **Measured, not assumed:** a single-pass version runs on the same eval. Proposed rules: the loop stays only if
+  it beats it beyond the noise at no more than 3× the cost, and the model is picked by quality per dollar. The
+  model sits behind one interface, so it can be swapped.
 - **On your phone:** a web app you add to the home screen first, then the app stores.
 
 ## Evaluation
 
 The eval came before the app. One harness scores any system (a plain model, a model with tools, the Waymark
-agent) on the same questions with the same checks, and reports quality, cost and time, each with how sure the
-number is. The design and its reasons: [`docs/eval/DESIGN.md`](docs/eval/DESIGN.md).
+agent) on the same questions with the same checks, and reports quality, cost and time, with a 95% interval
+on each share and mean. The design and its reasons: [`docs/eval/DESIGN.md`](docs/eval/DESIGN.md).
 
 | Metric | Means |
 |---|---|
@@ -119,15 +120,15 @@ usefulness by an LLM judge, trusted only once it agrees with hand labels.
 
 How the numbers are kept honest:
 
-- **Pre-registered.** Questions, checks and the decision rule are pushed before the run they decide. A mistake
+- **Pre-registered.** Questions, check rules and the decision rule are pushed before the run they decide. A mistake
   found later is reported as a dated deviation, never fixed silently.
 - **Held out.** [Dataset v1](evals/data/v1/DATA-CARD.md) has 18 public dev questions (gate 1's) and 15 held-out
   questions kept out of the repo. Only their SHA-256 hash is public, so the file cannot change quietly.
 - **Code graders first.** Limits and fit are checked against the open rail timetable, OpenStreetMap and
   Wikidata. A model never grades a hard limit.
-- **Intervals on every number.** 95% intervals that resample whole questions (a cluster bootstrap), with the
-  number of questions behind each share. A change counts only if its paired interval excludes zero and the gap
-  beats an A/A run.
+- **Intervals.** 95% intervals on shares and means: a cluster bootstrap over questions, Wilson for per-question
+  shares (and when nothing varies); time per answer has none. Each share shows the questions behind it. A change
+  counts only if its paired interval excludes zero and the gap beats an A/A run.
 - **Traces.** Every run writes OpenTelemetry spans with the GenAI conventions, and one
   `gen_ai.evaluation.result` event per verdict, so a trace viewer shows each grade next to the calls.
 - **CI, at no cost.** Every pull request runs the unit tests, validates the dev split and replays gate 1's
@@ -136,7 +137,7 @@ How the numbers are kept honest:
 Reproduce the published numbers (Python 3.14, standard library only, from the repo root):
 
 ```bash
-python3 evals/gate1/score.py score     # gate 1's table, ending in "DECISION: STOP"
+python3 evals/gate1/score.py score     # prints gate 1's table and "DECISION: STOP"
 
 R=$(mktemp -d)                         # the replay eval, offline, as CI runs it
 for s in maps maps_loop app_chatgpt app_gemini; do
@@ -148,7 +149,7 @@ done
 python3 -m evals.harness report --results-dir "$R" --expect evals/replay/expected-summary.json
 ```
 
-The last line ends with `replay check: the summaries match`. The replay grades with its own code and cannot
+The last line starts with `replay check: the summaries match`. The replay grades with its own code and cannot
 grade q02 yet, so ChatGPT reads 3 of 98 graded towns there, not 3 of 102. Scores of record:
 [`evals/results/`](evals/results/README.md). How to plug in a system: [`evals/harness/`](evals/harness/README.md).
 
