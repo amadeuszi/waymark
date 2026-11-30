@@ -343,6 +343,27 @@ class CommandTest(unittest.TestCase):
         self.assertIn("held-out items need --facts", self.err.getvalue())
         self.assertNotIn("h01", out, "nothing is checked, so nothing is looked up")
 
+    def test_a_date_must_be_a_saturday_inside_the_snapshot(self):
+        for day, why in (("2026-12-06", "Sunday"), ("2027-01-02", "outside the timetable snapshot"),
+                         ("2026-11-21", "outside the timetable snapshot")):
+            with self.subTest(day=day):
+                code, out = self.run_main([trap_item()], {3: [castle(30)]}, "--date", day)
+                self.assertEqual(code, 2)
+                self.assertIn(f"--date {day}: ", self.err.getvalue())
+                self.assertIn(why, self.err.getvalue())
+                self.assertEqual(out, "")
+        self.assertEqual(self.run_main([trap_item()], {3: [castle(30)]}, "--date", "2026-12-12")[0], 0)
+
+    def test_held_out_items_may_not_use_the_public_facts_folder(self):
+        with tempfile.TemporaryDirectory() as data, mock.patch.dict("os.environ", {"WAYMARK_DATA_DIR": data}):
+            public = trap_check.facts_dir(trap_check.load_snapshot())
+            for facts in (public, Path(data) / "x" / ".." / public.relative_to(data)):
+                with self.subTest(facts=str(facts)):
+                    code, out = self.run_main([trap_item()], {3: [castle(30)]}, "--facts", str(facts))
+                    self.assertEqual(code, 2)
+                    self.assertIn("must not use the snapshot's facts folder", self.err.getvalue())
+                    self.assertEqual(out, "")
+
     def test_dev_items_may_use_the_snapshots_facts_folder(self):
         dev = trap_item(id="d01", split="dev")
         with tempfile.TemporaryDirectory() as folder:

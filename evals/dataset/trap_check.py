@@ -53,7 +53,7 @@ from typing import Callable, Iterator
 from evals.gate1 import check_towns, train_time
 
 from .fit_rule import fit_matches
-from .load import data_dir, load_snapshot, timetable_path
+from .load import check_date, facts_dir, load_snapshot, timetable_path
 from .validate import check_file, gate1_radius_km
 
 __all__ = ["Sources", "TrapReport", "check_item", "kept_by_rail", "polite_overpass", "reachable_stations",
@@ -441,7 +441,8 @@ def main(argv: list[str] | None = None, sources: Sources | None = None) -> int:
     parser.add_argument("file", type=Path, help="a split file (JSONL)")
     parser.add_argument("--ids", help="comma-separated item ids to check (default: every trap item)")
     parser.add_argument("--date", action="append", type=dt.date.fromisoformat,
-                        help="a travel day, YYYY-MM-DD (repeatable; default: every Saturday of the snapshot)")
+                        help="a travel day, YYYY-MM-DD: a Saturday inside the snapshot's timetable "
+                             "(repeatable; default: every Saturday of the snapshot)")
     parser.add_argument("--facts", type=Path,
                         help="the facts folder for Overpass and Wikidata answers (default: the snapshot's)")
     parser.add_argument("--overpass", default=check_towns.OVERPASS_URL,
@@ -457,6 +458,16 @@ def main(argv: list[str] | None = None, sources: Sources | None = None) -> int:
         return 2
     snapshot = load_snapshot()
     days = args.date or [dt.date.fromisoformat(day) for day in snapshot["timetable"]["saturdays"]]
+    for day in args.date or []:
+        try:
+            check_date(snapshot, day)
+        except ValueError as error:
+            print(f"--date {day.isoformat()}: {error}", file=sys.stderr)
+            return 2
+        if day.weekday() != 5:
+            print(f"--date {day.isoformat()}: a {day.strftime('%A')}; the method needs a Saturday "
+                  f"(the question says so)", file=sys.stderr)
+            return 2
     wanted = set(args.ids.split(",")) if args.ids else None
     chosen = [i for i in items if (i["id"] in wanted if wanted else i.get("trap"))]
     if wanted and len(chosen) != len(wanted):
@@ -473,8 +484,15 @@ def main(argv: list[str] | None = None, sources: Sources | None = None) -> int:
         print("held-out items need --facts with a private folder: their lookups would land in the snapshot's "
               "facts folder, which the public replay is built from", file=sys.stderr)
         return 2
+    public = facts_dir(snapshot)
+    if args.facts is not None and any(item["split"] == "heldout" for item in chosen) \
+            and args.facts.expanduser().resolve() == public.resolve():
+        print(f"held-out items must not use the snapshot's facts folder {public}: the public replay is built "
+              f"from it; give --facts a private folder", file=sys.stderr)
+        return 2
+    facts = args.facts or public
     if sources is None:
-        point_gate1_at(args.facts or data_dir() / snapshot["facts"]["folder"])
+        point_gate1_at(facts)
         use_overpass(args.overpass)
         if not check_towns.GTFS_PATH.is_file():
             print(f"no timetable at {check_towns.GTFS_PATH}; set WAYMARK_DATA_DIR", file=sys.stderr)
