@@ -54,7 +54,7 @@ from evals.gate1 import check_towns, train_time
 
 from .fit_rule import fit_matches
 from .load import data_dir, load_snapshot, timetable_path
-from .validate import check_file
+from .validate import check_file, gate1_radius_km
 
 __all__ = ["Sources", "TrapReport", "check_item", "kept_by_rail", "polite_overpass", "reachable_stations",
            "use_overpass"]
@@ -244,12 +244,6 @@ def overpass_fits(item: dict, places: list[dict]) -> dict[int, list[dict]]:
     finally:
         del check_towns.FIT[TRAP_RULE_ID]
     return found
-
-
-def gate1_radius_km(fit: dict) -> float:
-    """The radius gate 1's fit_objects looks in: 5 km for a national park, 3 km for everything else
-    (its Overpass `around:3000` and whs_near's default). It is fixed in gate 1's code."""
-    return 5.0 if fit.get("lookup") == "national_park" else 3.0
 
 
 def radius_problem(fit: dict) -> str | None:

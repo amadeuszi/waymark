@@ -309,7 +309,7 @@ class CommandTest(unittest.TestCase):
         item["fit"]["within_km"] = 5.0
         code, out = self.run_main([item], {3: [castle(30)]})
         self.assertEqual(code, 2)
-        self.assertIn("h01: fit.within_km is 5.0", self.err.getvalue())
+        self.assertIn("heldout.jsonl:1: fit.within_km: 5.0, but gate 1's check looks 3 km", self.err.getvalue())
         self.assertEqual(out, "")
 
     def test_held_out_items_without_a_facts_folder_exit_2(self):

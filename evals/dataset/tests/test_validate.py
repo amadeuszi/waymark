@@ -186,6 +186,23 @@ class CheckTest(unittest.TestCase):
             "({'natural': 'coastline'})"])
         self.assertEqual(self.problems(item(16)), [])
 
+    def test_within_km_must_match_the_where_text_and_gate1s_radius(self):
+        bad = item(1)
+        bad["fit"]["within_km"] = 10.0
+        self.assertEqual(self.problems(bad), [
+            "1: fit.within_km: 10.0, but fit.where says 3 km",
+            "1: fit.within_km: 10.0, but gate 1's check looks 3 km around a town for this kind of rule"])
+        text = item(1)
+        text["fit"]["where"] = "inside the town's own boundary or within 10.0 km of its centre"
+        self.assertEqual(self.problems(text), ["1: fit.within_km: 3.0, but fit.where says 10 km"])
+        both = item(1)
+        both["fit"]["within_km"] = 10.0
+        both["fit"]["where"] = text["fit"]["where"]
+        self.assertEqual(self.problems(both), [
+            "1: fit.within_km: 10.0, but gate 1's check looks 3 km around a town for this kind of rule"])
+        park = next(i for i in map(item, range(1, 19)) if i["fit"].get("lookup") == "national_park")
+        self.assertEqual(self.problems(park), [])
+
     def test_schema_problems_come_first_and_name_the_field(self):
         bad = item(1)
         bad["trap"] = "no"

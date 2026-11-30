@@ -22,6 +22,8 @@ Beyond the schema (evals/schema/item.schema.json):
   the fields its type needs and no field of another type, and a direct-train question asks
   train_time for direct trains only;
 * each Overpass filter holds `{where}` exactly once;
+* `fit.within_km` is the radius the `where` text names and the radius gate 1's fit check looks in
+  (5 km for a national-park lookup, 3 km otherwise), so the text a model reads and the grader agree;
 * each `all_of` part can be fetched by a filter and kept by the item's `match` (a part no object can
   satisfy would make every place a non-fit, or hide a typo).
 """
@@ -39,7 +41,7 @@ from pathlib import Path
 from .fit_rule import fit_matches
 from .jsonschema_lite import validate as schema_problems
 
-__all__ = ["HELDOUT_HASH_PATH", "SPLITS", "check_file", "check_items", "heldout_hash_problem", "read_jsonl"]
+__all__ = ["HELDOUT_HASH_PATH", "SPLITS", "check_file", "gate1_radius_km", "check_items", "heldout_hash_problem", "read_jsonl"]
 
 REPO = Path(__file__).resolve().parents[2]
 ITEM_SCHEMA_PATH = REPO / "evals" / "schema" / "item.schema.json"
@@ -200,10 +202,33 @@ def _limit_problems(limits: object) -> list[str]:
     return out
 
 
-def _fit_problems(fit: object) -> list[str]:
-    if not isinstance(fit, dict) or not isinstance(fit.get("osm"), dict):
-        return []
+def gate1_radius_km(fit: dict) -> float:
+    """The radius gate 1's fit_objects looks in: 5 km for a national park, 3 km for everything else
+    (its Overpass `around:3000` and whs_near's default). It is fixed in gate 1's code."""
+    return 5.0 if fit.get("lookup") == "national_park" else 3.0
+
+
+def _radius_problems(fit: dict) -> list[str]:
+    within = fit.get("within_km")
+    if not _number(within) or within <= 0:
+        return []  # the schema reports it
     out = []
+    named = {float(km) for km in re.findall(r"(\d+(?:\.\d+)?)\s*km\b", fit.get("where") or "")}
+    if named and named != {float(within)}:
+        out.append(f"fit.within_km: {within!r}, but fit.where says "
+                   f"{' and '.join(f'{km:g} km' for km in sorted(named))}")
+    if float(within) != gate1_radius_km(fit):
+        out.append(f"fit.within_km: {within!r}, but gate 1's check looks {gate1_radius_km(fit):g} km "
+                   f"around a town for this kind of rule")
+    return out
+
+
+def _fit_problems(fit: object) -> list[str]:
+    if not isinstance(fit, dict):
+        return []
+    out = _radius_problems(fit)
+    if not isinstance(fit.get("osm"), dict):
+        return out
     for index, text in enumerate(fit["osm"].get("filters") or []):
         if isinstance(text, str) and text.count(WHERE_SLOT) > 1:
             out.append(f"fit.osm.filters[{index}]: {WHERE_SLOT} appears {text.count(WHERE_SLOT)} times, "
