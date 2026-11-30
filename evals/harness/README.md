@@ -104,7 +104,7 @@ The metrics ([DESIGN.md 1.3](../../docs/eval/DESIGN.md#13-what-good-means-the-me
 |---|---|---|
 | `limits_broken` | of the towns listed, the share that break at least one hard limit | cluster bootstrap |
 | `unfit` | of the towns listed, the share without the thing asked for | cluster bootstrap |
-| `fitting_towns` | towns that keep every limit and fit, per answer (at most 10 count) | cluster bootstrap |
+| `fitting_towns` | towns that keep every limit and fit, per answer (at most 10 count); an answer with a town not decided that could still fit is left out, as for pass^k | cluster bootstrap |
 | `pass_k` | the share of questions where every one of the k repeats keeps every limit | Wilson |
 | `nothing_fits_said` | on trap questions, the share answered "nothing fits" with no towns | Wilson |
 | `citations_valid` | of the claims made, the share citing an allowed source | cluster bootstrap |

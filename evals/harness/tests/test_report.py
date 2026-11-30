@@ -115,6 +115,22 @@ class Summary(unittest.TestCase):
                              resamples=100)["metrics"]["fitting_towns"]
         self.assertEqual((m["value"], m["numerator"], m["denominator"]), (7.0, 14, 2))
 
+    def test_fitting_towns_leave_out_an_answer_whose_count_is_not_known(self):
+        # A town not graded, or with a cell unknown, might still fit: its answer's count would only be
+        # a lower bound, so the answer is left out (as pass^k leaves out an undecided question).
+        answers = [answer("d01", towns=3), answer("d02", towns=4), answer("d03", towns=3),
+                   answer("d04", towns=0, nothing_fits=True), answer("d05", status="error", towns=0),
+                   answer("d06", towns=3), answer("d07", towns=11)]
+        grades = [town("d01"), town("d01"), town("d01", fit="no"),  # 2, known
+                  *[town("d02", graded=False) for _ in range(4)],  # nothing graded: left out
+                  town("d03"), town("d03", graded=False), town("d03", unknown="region"),  # 1 or more: left out
+                  town("d06"), town("d06", broken=True, unknown="region"),  # broken or unfit whatever the
+                  town("d06", fit="no", unknown="region"),  # unknown cell says: 1, known
+                  *[town("d07") for _ in range(10)], town("d07", graded=False)]  # 10 already: the cap, known
+        m = report.summarize(RECORD, answers, grades, resamples=100)["metrics"]["fitting_towns"]
+        self.assertEqual((m["numerator"], m["denominator"], m["n_answered"]), (13, 5, 5))  # d01 d04 d05 d06 d07
+        self.assertEqual(m["value"], 2.6)
+
     def test_cost_time_and_rounds(self):
         answers = [answer("d01", cost=1.0, seconds=10, rounds=3, tools=4), answer("d02", cost=3.0, seconds=30),
                    answer("d03", cost=None, seconds=None)]

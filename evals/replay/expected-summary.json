@@ -35,14 +35,14 @@
      "value": null
     },
     "fitting_towns": {
-     "denominator": 12,
-     "high": 6.0,
-     "low": 3.083333,
+     "denominator": 11,
+     "high": 6.363636,
+     "low": 3.636364,
      "method": "cluster_bootstrap",
-     "n_answered": 12,
+     "n_answered": 11,
      "numerator": 54,
      "unit": "question",
-     "value": 4.5
+     "value": 4.909091
     },
     "limits_broken": {
      "denominator": 65,
@@ -174,14 +174,14 @@
      "value": null
     },
     "fitting_towns": {
-     "denominator": 12,
-     "high": 6.166667,
-     "low": 3.416667,
+     "denominator": 5,
+     "high": 8.0,
+     "low": 3.0,
      "method": "cluster_bootstrap",
-     "n_answered": 12,
-     "numerator": 58,
+     "n_answered": 5,
+     "numerator": 28,
      "unit": "question",
-     "value": 4.833333
+     "value": 5.6
     },
     "limits_broken": {
      "denominator": 73,

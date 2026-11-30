@@ -12,6 +12,10 @@ decided, except that a `place` break makes the other cells n/a. So a town with a
 an `unknown` cell is left out of the shares, as gate 1 would not score it; its answer still fails
 pass^k, since one definite break is enough for that.
 
+Fitting towns per answer is a count, so a town that is not decided and could still fit makes the
+count unknown: that answer is left out of the mean (its n shows how many were known), as pass^k
+leaves out a question that is undecided. A count is never a lower bound read as a value.
+
 Only a complete folder is reported: the run finished (run.json has its totals, and answers.jsonl
 holds what they count) and every answer has its answer row and one row per listed town in
 grades.jsonl. Anything less is refused, so a stopped run or grade never reads as a smaller result.
@@ -87,6 +91,17 @@ def answer_outcome(answer: dict, towns: list[dict]) -> str:
     return UNDECIDED if any(not decided(row) for row in counted) else PASS
 
 
+def fitting_count(towns: list[dict]) -> int | None:
+    """How many of an answer's towns keep every limit and fit (at most MAX_FITTING), or None when
+    that is not known: a counted town that could still fit is not decided (not graded, or a cell
+    unknown), so the count would only be a lower bound. As pass^k leaves out an undecided question,
+    fitting_towns leaves that answer out; a town that breaks a limit or does not fit settles itself."""
+    counted = [row for row in towns if row["counted"]]
+    found = sum(decided(row) and town_state(row) == "kept" and row["fit"] == "yes" for row in counted)
+    could_fit = any(not decided(row) and town_state(row) != "broken" and row["fit"] != "no" for row in counted)
+    return None if could_fit and found < MAX_FITTING else min(MAX_FITTING, found)
+
+
 def add(clusters: dict, q: str, numerator: float, denominator: float) -> None:
     clusters[q] = (clusters[q][0] + numerator, clusters[q][1] + denominator)
 
@@ -113,10 +128,11 @@ def summarize(record: dict, answers: list[dict], grades: list[dict], resamples: 
         q = answer["item_id"]
         towns = by_answer[(q, answer["repeat"])]
         counted = [row for row in towns if decided(row)]
-        n_fitting = sum(town_state(row) == "kept" and row["fit"] == "yes" for row in counted)
         add(broken, q, sum(town_state(row) == "broken" for row in counted), len(counted))
         add(unfit, q, sum(row["fit"] == "no" for row in counted), len(counted))
-        add(fitting, q, min(MAX_FITTING, n_fitting), 1)  # a mean per answer
+        found = fitting_count(towns)
+        if found is not None:  # a mean per answer, over the answers whose count is known
+            add(fitting, q, found, 1)
         add(citations, q, sum(row["claims_valid"] for row in towns), sum(row["claims"] for row in towns))
         add(rounds, q, answer["rounds"], 1)
         add(tools, q, sum(answer["usage"]["tool_calls"].values()), 1)
