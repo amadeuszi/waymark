@@ -571,8 +571,8 @@ practice when two people build in parallel.
 - Change only the files you own (the tables below). `evals/gate1/` is read-only: import it, never edit it.
   `.gitignore` stays as it is (`data/` is already ignored).
 - Python 3.14, standard library only. Tracing (OpenTelemetry) is the one optional dependency, and only B has it.
-- Tests run with `python3 -m unittest` from the repo root, with no network and no keys. Each step lands with its
-  tests.
+- Tests run with `python3 -m unittest` from the repo root, with no network and no keys (each test folder has an
+  `__init__.py`, so discovery finds it). Each step lands with its tests.
 - One commit per step, with a short plain message. Push after every 2 commits. Before each push, check the outgoing
   diff for keys and personal data.
 - A change to a shared interface is its own commit, and the other workstream hears about it before it lands.
@@ -670,7 +670,7 @@ Steps, one commit each, about 5 to 10 minutes:
 | 9 | The `command` system: one process per item, JSON on stdin, an answer on stdout | tests with a tiny script: a good answer, bad JSON, a timeout and a crash; the last three become `error` answers |
 | 10 | Merge `origin/eval/dataset-v1` (after A's step 5). `--split dev` loads items with A's `load_split`; every answer is checked with A's `validate`, and an invalid one becomes an `error` answer | `run --system replay:gate1/maps_loop --split dev` writes valid answers |
 | 11 | `graders/gate1.py`, the one adapter to gate 1's checks: it turns an item into the shapes gate 1's functions expect, grades the fit with the item's rule through A's `fit_matches`, and writes `grades.jsonl` rows with gate 1's check-sheet columns, the deciding layer and the failure type. For gate 1's items it builds the same Overpass query text as gate 1, so the stored facts are reused | the graded rows of the 4 gate 1 systems match every checked row of `check-sheet.csv` on the verdict columns (gate 1 writes today's date into the source text, so sources are not compared), and the shares `score.py` reports |
-| 12 | Citation and trap grading: a claim's source is present and on an allowed list (one constant, reviewed in the pull request); a trap item answered with towns is a `missed_trap` | each failure type of [2.2](#22-graders) that code can give has a test |
+| 12 | Citation and trap grading: a claim's source is present and on an allowed list (one constant, reviewed in the pull request); a trap item answered with towns is a `missed_trap`. Checking that each source resolves is left for later | each failure type of [2.2](#22-graders) that code can give has a test |
 | 13 | `report.py`: `summary.json` (each metric with its value, 95% interval and counts) and `evals/results/README.md` | a report on the replay runs shows every code-graded metric of [1.3](#13-what-good-means-the-metrics) with an interval |
 | 14 | `evals/replay/`: the facts trimmed to what the recorded answers need, and `expected-summary.json`; the four replay runs committed as the first results | with the network blocked, `run`, `grade` and `report` reproduce `expected-summary.json` exactly |
 | 15 | `ci.yml`: on `pull_request` only, a read-only token, actions pinned to a commit sha. Job 1: unit tests, `validate.py` on dev, the replay eval against the expected summary. Job 2: installs `requirements-tracing.txt` (pinned versions, each released at least 2 weeks earlier and checked on OSV.dev) and runs the tracing tests | CI is green with no secrets; the replay check fails when one number in `expected-summary.json` is changed (tried locally, not pushed) |
@@ -688,7 +688,8 @@ Steps, one commit each, about 5 to 10 minutes:
 - The `--max-usd` refusal is tested, and no test calls a paid API.
 - The statistics tests reproduce [2.3](#23-statistics-for-small-samples).
 - CI is green with no secrets, fails when the replay summary changes, and its tracing job shows `gen_ai.*`
-  attributes on the spans of a fake provider call.
+  attributes on the spans of a fake provider call. Making the replay check required (E3) is a repository setting
+  the maintainer turns on once B is merged.
 
 **Depends on:** nothing for steps 1 to 9. Steps 10 to 16 need A's steps 2 to 5 pushed (`validate`,
 `fit_matches`, `load_split`, `load_snapshot`, `dev.jsonl`). If B gets there first, it says so and waits.
