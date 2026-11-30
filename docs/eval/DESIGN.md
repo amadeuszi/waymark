@@ -73,8 +73,13 @@ reported against it, whatever it shows.
 | **Time per answer** | seconds from question to final answer | wall clock | answer | median and the slowest 5% reported |
 | **Rounds and tool calls** | model calls and tool calls per answer | trace | answer | reported; a step cap stops runaway loops |
 
-Two notes:
+Three notes:
 
+- **Every share says how many items it covers.** A replayed system is graded only on the items it answered.
+  Gate 1's `maps` answered q01 and q04, `maps_loop` q01, q04 and q07, the two apps q01 to q12, and none of them
+  the reserve questions (d13 to d18). An item with no recorded answer is skipped, never counted as a failure, and
+  n answered is reported next to every share (for `maps`, 2 of 18). A paired comparison uses only the items both
+  systems answered.
 - **Broken % alone can be gamed.** A system that lists one safe town scores 0% broken. That is why
   fitting towns found is always reported next to it.
 - **Thresholds are product bars, not truths.** 5% and 10% come from gate 1's "stop" line: at that level a careful
@@ -292,7 +297,7 @@ class System(Protocol):
 | System | What it is | Cost |
 |---|---|---|
 | `nearest` | no model: the 10 places with a station that are quickest to reach by train from the start, whatever was asked for. The floor every model must beat | none |
-| `replay` | recorded answers, such as gate 1's `maps`, `maps_loop`, `app_chatgpt` and `app_gemini` from `evals/gate1/answers/` | none |
+| `replay` | recorded answers, such as gate 1's `maps`, `maps_loop`, `app_chatgpt` and `app_gemini` from `evals/gate1/answers/`; an item with no recorded answer is skipped | none |
 | `plain` | one model call, no tools | tokens |
 | `waymark` | the agent, from E5 | tokens and tools |
 | `command` | any program: it reads one JSON object on stdin and prints one answer on stdout. This is how Waymark plugs in, in any language | what it reports |
@@ -309,6 +314,13 @@ One process per item. A timeout or output that is not a valid answer becomes an 
 Answer statuses: `ok` (towns listed; zero towns with `"nothing_fits": true` means the system says nothing fits),
 `no_answer` (nothing usable: a refusal, an empty reply) and `error` (a crash, a timeout, the budget). None of them
 is dropped: they are reported as their own share, and they count as failures for pass^3 and as zero fitting towns.
+
+**Replay skips what was never recorded.** Gate 1's recorded systems did not all answer every question (`maps` has
+q01 and q04, `maps_loop` q01, q04 and q07, the apps q01 to q12, and nothing answered d13 to d18). Replay writes no
+answer for an item it has no recording of, so the item is skipped: it is not a `no_answer` and never counts as a
+failure. A recorded refusal is different: it was an answer, so it stays a `no_answer`. Every share is reported
+with n answered next to it ([1.3](#13-what-good-means-the-metrics)). Replay calls no model, so it writes `eval.run`
+and `eval.item` spans but no `chat` spans, and its answers keep `trace_id` null.
 
 An answer, shortened (the full schema is in [section 6.3](#63-shared-interfaces)):
 
@@ -543,7 +555,7 @@ Each milestone ends in something that runs. Today's build ([section 6](#6-todays
 | Milestone | What runs at the end | What it shows a reviewer | Needs |
 |---|---|---|---|
 | **E1** Dataset v1 | validation passes on dev (18 items) and held-out (about 15, kept private); every trap item verified by code | a versioned dataset with a held-out split, provenance and a data card | nothing |
-| **E2** Harness end to end | `run`, `grade` and `report` on `nearest` and on `replay` of gate 1's four systems, offline; spans in `traces.jsonl`, and in Phoenix once it can be installed | one command scores any system, with an interval on every number | E1 dev split |
+| **E2** Harness end to end | `run`, `grade` and `report` on `nearest` and on `replay` of gate 1's four systems, offline; spans in `traces.jsonl` (a replay has no `chat` spans: it calls no model), and in Phoenix once it can be installed | one command scores any system, with an interval on every number | E1 dev split |
 | **E3** Replay eval in CI | the replay check is required on every pull request | regression tests for an LLM product, with no keys and no cost | E2 |
 | **E4** Model sweep | several models through `plain` on dev, k = 3; the cost-against-quality chart; the pick rule of [1.2](#12-decisions-the-eval-drives) pushed before the run; one held-out confirmation | the model chosen by quality per dollar, with a rule written before the data | E2, a budget |
 | **E5** Waymark v0 agent | a simple loop with a `train_time` tool, through `command`; loop against single pass on dev; trace checks on | an agent measured against its own single-pass version, with traces showing where each train time came from | E4 |
@@ -702,13 +714,13 @@ Step 0 is setup and makes no commit; steps 1 onward are one commit each, about 5
 | 4 | `cost.py` and `prices.json`: tokens times dated prices, plus tool fees; gate 1's `Ledger` reused (imported, or wrapped if its prices are tied to one model) | a test: a call that could pass `--max-usd` is refused before it is made |
 | 5 | `tracing.py`: one small API (a span as a context manager, an event) and two back ends ([3.2](#32-the-genai-conventions)) | tests pass on the JSONL back end; the OpenTelemetry tests are skipped when the package is missing |
 | 6 | `stats.py`: Wilson, the cluster bootstrap, the paired bootstrap difference | tests reproduce [2.3](#23-statistics-for-small-samples): Wilson to 0.1 point, the bootstraps within 1 point (seed 1, 10,000 resamples) |
-| 7 | The systems `replay` (gate 1's recorded answers in `evals/gate1/answers/`, mapped `q01` to `d01` and so on) and `nearest` (gate 1's `station_table`, the 10 quickest places) | `replay` turns every recorded answer of the 4 gate 1 systems into a valid answer; `nearest` lists the reachable places quickest first, at most 10, on gate 1's small test feed |
+| 7 | The systems `replay` (gate 1's recorded answers in `evals/gate1/answers/`, mapped `q01` to `d01` and so on) and `nearest` (gate 1's `station_table`, the 10 quickest places) | `replay` turns every recorded answer of the 4 gate 1 systems (as of B's last gate 1 merge) into a valid answer with `trace_id` null, and skips the items with no recorded answer: on dev, `maps` gives 2 answers and 16 skipped, none of them a failure; `nearest` lists the reachable places quickest first, at most 10, on gate 1's small test feed |
 | 8 | `providers.py` and the `plain` system: model calls over standard-library HTTP as gate 1 does, `chat` spans, usage turned into cost | tests pass with a fake provider; no test calls a paid API |
 | 9 | The `command` system: one process per item, JSON on stdin, an answer on stdout | tests with a tiny script: a good answer, bad JSON, a timeout and a crash; the last three become `error` answers |
 | 10 | Merge `origin/eval/dataset-v1` (after A's step 6). `--split dev` loads items with A's `load_split`; every answer is checked with A's `validate`, and an invalid one becomes an `error` answer | `run --system replay:gate1/maps_loop --split dev` writes valid answers |
 | 11 | `graders/gate1.py`, the one adapter to gate 1's checks: it turns an item into the shapes gate 1's functions expect, grades the fit with the item's rule through A's `fit_matches`, and writes `grades.jsonl` rows with gate 1's check-sheet columns, the deciding layer and the failure type. For gate 1's items it builds the same Overpass query text as gate 1, so the stored facts in `$WAYMARK_DATA_DIR/gate1/check/` (step 0) are reused | the graded rows of gate 1's 4 systems match, on the verdict columns, every row of `check-sheet.csv` that was decided when B last merged gate 1 (gate 1 writes today's date into the source text, so sources are not compared); once `score.py` scores the sheet, the shares it reports match too. Checked again after gate 1 is merged into `main` |
 | 12 | Citation and trap grading: a claim's source is present and on an allowed list (one constant, reviewed in the pull request); a trap item answered with towns is a `missed_trap`. Checking that each source resolves is left for later | each failure type of [2.2](#22-graders) that code can give has a test |
-| 13 | `report.py`: `summary.json` (each metric with its value, 95% interval and counts) and `evals/results/README.md` | a report on the replay runs shows every code-graded metric of [1.3](#13-what-good-means-the-metrics) with an interval |
+| 13 | `report.py`: `summary.json` (each metric with its value, 95% interval and counts, n answered among them) and `evals/results/README.md` | a report on the replay runs shows every code-graded metric of [1.3](#13-what-good-means-the-metrics) with an interval |
 | 14 | `evals/replay/`: the facts trimmed to what the recorded answers need (copied from `$WAYMARK_DATA_DIR/gate1/check/`), and `expected-summary.json`; the four replay runs committed as the first results | with the network blocked, `run`, `grade` and `report` reproduce `expected-summary.json` exactly |
 | 15 | `ci.yml`: on `pull_request` only, a read-only token, actions pinned to a commit sha. Job 1: unit tests, `validate.py` on dev, the replay eval against the expected summary. Job 2: installs `requirements-tracing.txt` (pinned versions, each released at least 2 weeks earlier and checked on OSV.dev) and runs the tracing tests | CI is green with no secrets; the replay check fails when one number in `expected-summary.json` is changed (tried locally, not pushed) |
 | 16 | `evals/harness/README.md`: how to run, how to add a system, how to read the results | a reader can run the replay eval from it alone |
@@ -717,7 +729,10 @@ Step 0 is setup and makes no commit; steps 1 onward are one commit each, about 5
 
 - `python3 -m unittest` passes with the standard library only, no network and no keys.
 - `run`, `grade` and `report` on `replay` of each gate 1 system work offline and write the run folder of
-  [2.6](#26-results), `traces.jsonl` included.
+  [2.6](#26-results), `traces.jsonl` included (`eval.run` and `eval.item` spans, no `chat` spans).
+- Replay grades only the items a system answered: an item with no recorded answer is skipped, never a failure,
+  and `summary.json` and the results table show n answered next to every share (on dev today: `maps` 2,
+  `maps_loop` 3, each app 12, of 18 items).
 - The grades of gate 1's 4 systems match every row of `check-sheet.csv` that was decided when B last merged
   gate 1, and the shares `score.py` reports once it scores the sheet (it refuses while any row is undecided). The
   check runs again once gate 1 is merged into `main`; a difference is fixed, or explained in B's pull request.
@@ -758,7 +773,9 @@ What the schemas cannot say on their own:
   around the town or the town's own area, as gate 1 does.
 - **`nothing_fits`** is true only with status `ok` and zero towns.
 - **`seconds`, `cost_usd` and `trace_id`** may be `null` when nothing measured them: replayed chat-app answers
-  recorded no cost, a replay makes no trace, a crashed command reports nothing. A system that runs fills them in.
+  recorded no cost; a replayed answer keeps `trace_id` null because the recorded system left no trace (the
+  harness still writes `eval.run` and `eval.item` spans around it, with no `chat` spans); a crashed command
+  reports nothing. A system that runs fills them in.
 - **`repeat`** counts from 1.
 
 An answer that failed, in full:
