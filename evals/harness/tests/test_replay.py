@@ -96,6 +96,11 @@ class Recordings(unittest.TestCase):
                                                         RunContext(date=RECORDED_DATE))
         self.assertEqual((answer["status"], answer["towns"]), ("error", []))
         self.assertIn("did not finish", answer["error"])
+        self.assertEqual(shape_problems(answer), [])
+        # The round it did run was paid for: its cost and tokens stay on the error answer.
+        self.assertEqual((answer["cost_usd"], answer["seconds"], answer["rounds"]), (0.289665, 194.9, 1))
+        self.assertEqual(answer["usage"]["calls"][0]["reasoning_tokens"], 18460)
+        self.assertEqual(answer["usage"]["tool_calls"], {"google_maps": 20})
 
     def test_apps_measured_nothing(self):
         answer = ReplaySystem("gate1/app_gemini").answer({"id": "d02", "origin": "gate1:q02"},

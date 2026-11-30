@@ -10,7 +10,9 @@ An item maps to gate 1's question through its `origin` (`gate1:q01`). An item fr
 another question. Only an item with no `origin` at all falls back to its id (`d01` to `d12` are
 `q01` to `q12`, `d13` to `d18` are `r01` to `r06`). An item with no recording is skipped
 (`SkipItem`), never counted as a failure. A recording that did not finish (`complete: false`) was
-an attempt, so it becomes an `error` answer; a recorded reply with no usable list is `no_answer`.
+an attempt, so it becomes an `error` answer that keeps the cost, tokens and time of the rounds it
+recorded (money spent on a failure still counts); a recorded reply with no usable list is
+`no_answer`.
 
 Replay calls no model: its answers keep `trace_id` null, and the run has no `chat` spans.
 """
@@ -87,14 +89,6 @@ class ReplaySystem:
         entry = self.answers.get(question) if question else None
         if entry is None:
             raise SkipItem
-        base = dict(item_id=item["id"], system=self.name, repeat=ctx.repeat)
-        if not entry.get("complete"):
-            return make_answer(**base, status="error",
-                               error="the recorded run did not finish (complete: false); gate 1 does not score it")
-        if entry.get("failed"):
-            return make_answer(**base, status="error", error=f"recorded failure: {entry.get('stop_reason')}")
-        towns = unique_towns(entry.get("towns") or [])
-        text = "\n".join(entry.get("listed") or towns)
         rounds = entry.get("rounds") if isinstance(entry.get("rounds"), list) else [entry]
         calls = [call for call in (round_call(self.model, r) for r in rounds) if call] if self.api else []
         tool_calls: dict[str, int] = {}
@@ -102,12 +96,25 @@ class ReplaySystem:
             for tool, count in (r.get("tool_calls") or {}).items():
                 tool_calls[tool] = tool_calls.get(tool, 0) + int(count)
         measured = bool(calls)
+        recorded_cost = entry.get("cost_usd")
+        if recorded_cost is None and measured:  # an unfinished run: what its recorded rounds cost
+            recorded_cost = sum(c["cost_usd"] for c in calls)
+        spent = dict(calls=calls, tool_calls=tool_calls,
+                     seconds=round(sum(c["seconds"] for c in calls), 3) if measured else None,
+                     cost_usd=round(float(recorded_cost), 6) if measured and recorded_cost is not None else None)
+        base = dict(item_id=item["id"], system=self.name, repeat=ctx.repeat, **spent)
+        if not entry.get("complete"):  # an attempt that was paid for: its rounds' cost stays on the answer
+            return make_answer(**base, status="error", rounds=len(calls),
+                               error="the recorded run did not finish (complete: false); gate 1 does not score it")
+        if entry.get("failed"):
+            return make_answer(**base, status="error", rounds=len(calls),
+                               error=f"recorded failure: {entry.get('stop_reason')}")
+        towns = unique_towns(entry.get("towns") or [])
+        text = "\n".join(entry.get("listed") or towns)
         status = "no_answer" if entry.get("parse") == "no_block" else "ok"  # no TOWNS block: nothing usable
         return make_answer(
             **base, status=status, towns=[{"name": town, "claims": []} for town in towns],
-            nothing_fits=status == "ok" and not towns, text=text, calls=calls, tool_calls=tool_calls,
-            seconds=round(sum(c["seconds"] for c in calls), 3) if measured else None,
-            cost_usd=round(float(entry["cost_usd"]), 6) if measured and entry.get("cost_usd") is not None else None,
+            nothing_fits=status == "ok" and not towns, text=text,
             rounds=int(entry.get("rounds_used") or len(calls)) if self.api else 1)
 
 
