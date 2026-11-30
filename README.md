@@ -57,13 +57,11 @@ changed no cell. Method, every row and the caveats: [`evals/gate1/RESULTS.md`](e
 
 ```mermaid
 flowchart TD
-    R["You: what to do,<br/>and your limits"] --> A
-    E["You: change my plan"] --> A
-    M["Each morning:<br/>weather check"] --> A
-    A["Agent loop<br/>think · call a tool · read"] <--> T["Tools: train times,<br/>guides, maps, weather"]
-    A --> C["Check every limit<br/>in code"]
+    I["You, or the<br/>morning weather"] --> A["Agent loop"]
+    A <--> T["Tools: trains,<br/>guides, maps, weather"]
+    A --> C["Check limits<br/>in code"]
     C -->|fails| A
-    C -->|passes| P["Proposed plan"] --> Y["You approve"] --> S["Your plan,<br/>day by day"]
+    C -->|passes| Y["You approve<br/>the new plan"]
 ```
 
 - **A real agent loop:** think, call a tool, read the result, decide the next step. It stops when the plan passes
@@ -74,7 +72,6 @@ flowchart TD
   OpenStreetMap, never by a model's opinion. The agent proposes; a plan changes only when you approve.
 - **Measured, not assumed:** a single-pass version runs on the same eval. Proposed rules: the loop stays only if
   it beats it beyond the noise at no more than 3× the cost, and the model is picked by quality per dollar.
-- **On your phone:** a web app you add to the home screen first, then the app stores.
 
 ## Evaluation
 
@@ -99,20 +96,26 @@ Plan checks, re-plan scenarios and an LLM judge come next. The design and its re
 Reproduce the published numbers (Python 3.14, standard library only, from the repo root):
 
 ```bash
-python3 evals/gate1/score.py score     # prints gate 1's table and "DECISION: STOP"
-R=$(mktemp -d)                         # the replay eval, offline, as CI runs it
+# gate 1's table, then "DECISION: STOP"
+python3 evals/gate1/score.py score
+# the replay eval: offline, as CI runs it
+R=$(mktemp -d)
 for s in maps maps_loop app_chatgpt app_gemini; do
-  python3 -m evals.harness run --system replay:gate1/$s --split dev --results-dir "$R"
+  python3 -m evals.harness run --system replay:gate1/$s \
+    --split dev --results-dir "$R"
 done
 for d in "$R"/*/; do
-  python3 -m evals.harness grade "$d" --offline --facts evals/replay/facts --results-dir "$R"
+  python3 -m evals.harness grade "$d" --offline \
+    --facts evals/replay/facts --results-dir "$R"
 done
-python3 -m evals.harness report --results-dir "$R" --expect evals/replay/expected-summary.json
+python3 -m evals.harness report --results-dir "$R" \
+  --expect evals/replay/expected-summary.json
 ```
 
-The last line starts with `replay check: the summaries match`. The replay grades with its own code and cannot
-grade q02 yet, so ChatGPT reads 3 of 98 graded towns there, not 3 of 102. Scores of record:
-[`evals/results/`](evals/results/README.md). How to plug in a system: [`evals/harness/`](evals/harness/README.md).
+`score.py` prints ChatGPT's 12 main questions first (69 towns, "between"), then the pooled 18 on its "with the
+reserve round" line (102 towns, stop). The replay's last line starts with `replay check: the summaries match`.
+It grades with its own code and cannot grade q02 yet, so ChatGPT reads 3 of 98 graded towns there, not 3 of 102.
+Scores of record: [`evals/results/`](evals/results/README.md). Plug in a system: [`evals/harness/`](evals/harness/README.md).
 
 ## Roadmap
 
@@ -129,9 +132,12 @@ grade q02 yet, so ChatGPT reads 3 of 98 graded towns there, not 3 of 102. Scores
 ## Development
 
 ```bash
-python3 -m unittest                   # every test: Python 3.14, standard library, no network, no keys
-git config core.hooksPath .githooks   # the secret check before each commit
-cp .env.example .env                  # keys for paid runs only: started by hand, under a dollar cap
+# every test: Python 3.14, standard library, no network, no keys
+python3 -m unittest
+# the secret check before each commit
+git config core.hooksPath .githooks
+# keys for paid runs only: started by hand, under a dollar cap
+cp .env.example .env
 ```
 
 ## Data and licences
