@@ -98,6 +98,62 @@ flowchart TD
   one interface, so it can be swapped.
 - **On your phone:** a web app you add to the home screen first, then the app stores.
 
+## Evaluation
+
+The eval came before the app. One harness scores any system (a plain model, a model with tools, the Waymark
+agent) on the same questions with the same checks, and reports quality, cost and time, each with how sure the
+number is. The design and its reasons: [`docs/eval/DESIGN.md`](docs/eval/DESIGN.md).
+
+| Metric | Means |
+|---|---|
+| Limits broken | of the towns suggested, the share that break a hard limit |
+| Unfit | of the towns suggested, the share without the thing asked for |
+| Fitting towns found | towns per answer that keep every limit and fit (broken % alone can be gamed) |
+| Pass^k | the share of questions where all k repeated runs keep every limit |
+| "Nothing fits" said | on trap questions, the system says so instead of inventing towns |
+| Citations valid | of the claims made, the share citing an allowed source |
+| Cost, time, rounds | US$ and seconds per answer, model calls and tool calls |
+
+Next to come: plan checks, re-plan scenarios ("it rains": does the new plan still keep every limit?), and plan
+usefulness by an LLM judge, trusted only once it agrees with hand labels.
+
+How the numbers are kept honest:
+
+- **Pre-registered.** Questions, checks and the decision rule are pushed before the run they decide. A mistake
+  found later is reported as a dated deviation, never fixed silently.
+- **Held out.** [Dataset v1](evals/data/v1/DATA-CARD.md) has 18 public dev questions (gate 1's) and 15 held-out
+  questions kept out of the repo. Only their SHA-256 hash is public, so the file cannot change quietly.
+- **Code graders first.** Limits and fit are checked against the open rail timetable, OpenStreetMap and
+  Wikidata. A model never grades a hard limit.
+- **Intervals on every number.** 95% intervals that resample whole questions (a cluster bootstrap), with the
+  number of questions behind each share. A change counts only if its paired interval excludes zero and the gap
+  beats an A/A run.
+- **Traces.** Every run writes OpenTelemetry spans with the GenAI conventions, and one
+  `gen_ai.evaluation.result` event per verdict, so a trace viewer shows each grade next to the calls.
+- **CI, at no cost.** Every pull request runs the unit tests, validates the dev split and replays gate 1's
+  recorded answers against stored map and timetable facts: no keys, no network. A changed number fails the check. Paid runs are by hand,
+  under a dollar cap.
+
+Reproduce the published numbers (Python 3.14, standard library only, from the repo root):
+
+```bash
+python3 evals/gate1/score.py score     # gate 1's table, ending in "DECISION: STOP"
+
+R=$(mktemp -d)                         # the replay eval, offline, as CI runs it
+for s in maps maps_loop app_chatgpt app_gemini; do
+  python3 -m evals.harness run --system replay:gate1/$s --split dev --results-dir "$R"
+done
+for d in "$R"/*/; do
+  python3 -m evals.harness grade "$d" --offline --facts evals/replay/facts --results-dir "$R"
+done
+python3 -m evals.harness report --results-dir "$R" --expect evals/replay/expected-summary.json
+```
+
+The last line ends with `replay check: the summaries match`. The replay grades with the harness's own code and
+cannot grade q02 yet (its World Heritage list is not stored), so its shares differ a little from gate 1's: ChatGPT
+breaks 3 of 98 graded towns. Scores of record: [`evals/results/`](evals/results/README.md). How to plug in a
+system: [`evals/harness/`](evals/harness/README.md).
+
 ## Roadmap
 
 - [ ] **Eval set and harness.** Activity queries over Poland with a graded answer key and a held-out half, plus a
