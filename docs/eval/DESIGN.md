@@ -105,3 +105,256 @@ niche is sold as "what production does".
 | A public eval page with cost per answer | nice-to-have | milestone E6 |
 | Online evals on live traffic, user feedback | standard at scale; not before there are users | milestone E8 |
 | A prompt-injection set for a tool-using agent | standard for agents that read web or guide text | milestone E8 |
+
+## 2. Technical side
+
+### 2.1 Datasets
+
+A **dataset** is a list of questions ("items"). Each item carries its hard limits and what "fits" means, as data,
+so code can grade any answer to it.
+
+| Split | What it holds | Where it lives | Items |
+|---|---|---|---|
+| **dev** | gate 1's 18 questions (12 main, 6 reserve). They are public already, so they are for working on, never for confirming | `evals/data/v1/dev.jsonl` | 18 |
+| **held-out** | new questions written blind (by someone who has seen no system's answers to them), including 2 or 3 **trap** questions where no town fits | outside the public repo until its one use; the repo holds only `evals/data/v1/heldout.sha256` | about 15 |
+
+How items are stored:
+
+- **One item per line** (JSONL), one file per split. The folder name is the version (`v1`). An item used in a
+  decisive run never changes; a fix makes `v2`.
+- **Items are date-free.** The question text holds `{date}`. The run fills it in ("Saturday 12 December 2026") and
+  binds a frozen timetable snapshot that covers that date. Gate 1's questions named 2026-12-05: a date written into
+  an item goes stale with the timetable.
+- **Timetable snapshot.** Gate 1's feed is reused: `polish_trains.zip` from mkuran.pl, version 2026-11-29T11:44:18,
+  covering 2026-11-29 to 2026-12-29, sha256 starting `04488f41775c2adf`. It is recorded in
+  `evals/data/v1/snapshot.json`. The runner refuses a date the snapshot does not cover.
+- **Limits keep gate 1's exact shape** (`type`, `rule`, `source`, plus `max_minutes`, `passes_up_to_minutes`,
+  `direct_only`, `station_within_km`, `name`, `under` where they apply), so gate 1's checks run on them unchanged.
+- **Fit rules become data.** In gate 1 they are Python code per question id (the `FIT` dict in `check_towns.py`).
+  In v1 each item states its own rule: Overpass filters, a small tag match and a radius.
+- **Provenance on every item:** `origin` (`gate1:q01`, or `new`) and `written` (`on`, `by`, `blind`).
+- **Trap items** (`"trap": true`) are checked by code before use: list every place that keeps the limits, and none
+  may fit. If one fits, the trap is wrong, not the system.
+
+An item, shortened (the full schema is in [section 6.3](#63-shared-interfaces)):
+
+```json
+{"id": "d01", "split": "dev", "origin": "gate1:q01",
+ "written": {"on": "2026-11-29", "by": "gate 1", "blind": true},
+ "question": "I'm in Kraków and I don't have a car. Which towns in Poland with a castle can I reach within 2 hours by train? I'm going on {date} and will leave between 7 and 10 in the morning.",
+ "start": {"city": "Kraków", "station": "Kraków Główny"},
+ "depart_window": "07:00-10:00",
+ "limits": [{"type": "train_time", "rule": "the fastest connection takes 120 minutes or less; up to 130 passes",
+             "max_minutes": 120, "passes_up_to_minutes": 130, "direct_only": false,
+             "station_within_km": 2.0, "source": "GTFS feed, computed by train_time.py"}],
+ "fit": {"what": "a castle (ruins count; a manor house does not)",
+         "osm": {"filters": ["nwr{where}[\"historic\"=\"castle\"]"],
+                 "match": {"historic": "castle", "castle_type": {"not": "manor"}}},
+         "within_km": 3.0},
+ "trap": false}
+```
+
+The tag match is small on purpose:
+
+| In `match` | Means | Example from gate 1 |
+|---|---|---|
+| `"key": "value"` | the tag equals the value | `"historic": "castle"` |
+| `"key": {"not": "v"}` | the tag is missing or is not v | `"castle_type": {"not": "manor"}` |
+| `"key": {"in": [...]}` | the tag is one of the values | `"aerialway": {"in": ["chair_lift", "gondola", "cable_car", "mixed_lift"]}` |
+| `"key": {"has": "v"}` | the tag is a `;` list that contains v | `"heritage:operator": {"has": "whc"}` |
+| `"key": {"below": n}` | the tag is a number below n | `"gauge": {"below": 1435}` |
+| a list of match objects | any one of them matches | narrow gauge, **or** preserved with a gauge below 1435 mm |
+
+Two gate 1 checks need more than tags: the World Heritage list from Wikidata (q02) and the national park boundary
+(q04). An item names them (`"lookup": "world_heritage"`, `"lookup": "national_park"`) and the grader keeps one
+function per name. New names are rare and need code review.
+
+**Facts cache.** Grading looks things up: OpenStreetMap through Overpass, Wikidata, and train times from the
+timetable. Every lookup is stored with its date and source under a snapshot id; gate 1's `check_towns.fetch_json`
+already caches this way under `data/gate1/check/` (about 5 MB). A refresh is an explicit command that makes a new
+snapshot id, and each run records the id it used. A trimmed copy covering the recorded answers goes into
+`evals/replay/`, so CI grades with no network ([2.7](#27-continuous-integration)).
+
+**Data card.** `evals/data/v1/DATA-CARD.md` says what the questions cover and what they do not (Poland, trains,
+one kind of day), who wrote them and how, the splits, the snapshot, the source licences (OpenStreetMap is ODbL and
+needs attribution; Wikidata is CC0; the feed has its own terms), and how to refresh.
+
+### 2.2 Graders
+
+Three layers, cheapest and most trusted first. A later layer grades only what the earlier ones cannot.
+
+| Layer | Grades | How | From |
+|---|---|---|---|
+| **1 Code** | each town against each limit (place, region, population, no car, train time, direct train) and the fit; a citation is present and from an allowed source; "nothing fits" said on traps; later, plan checks (connections exist, places open that day, slack between steps) | gate 1's `train_time.py`, `check_towns.py` and `score.py`, wrapped in one adapter and never edited | E2 |
+| **2 Trace** | every train time the answer states came from a `train_time` tool call in this run; the step cap was kept; no tool error was hidden | reads the run's trace file | E5, systems with tools |
+| **3 LLM judge** | plan usefulness; "the cited text supports the claim" | the rules below | E7 |
+
+Every grade row names the layer that decided it and, when it fails, one failure type from a fixed list
+(`not_a_place`, `region`, `population`, `no_car`, `train_time`, `direct_train`, `unfit`, `missed_trap`,
+`bad_citation`, `parse`). Counting failures by type is how the next fix is chosen.
+
+Rules for the LLM judge (proposed):
+
+| Rule | Why |
+|---|---|
+| One pass/fail per criterion, plus "unknown" | pass/fail is easier to agree on and to calibrate than a 1-to-10 score; "unknown" stops forced guesses |
+| The judge model comes from a different family than the system it grades | judges tend to favour answers written the way they write |
+| Calibrated first: the maintainer hand-labels 50 to 100 answers, one part to tune the judge prompt, the other to measure it | a judge is a model too; its errors are measured, not assumed |
+| Trusted only if, on the measuring part, **TPR ≥ 0.85 and TNR ≥ 0.85** | TPR: of the answers the maintainer passed, the share the judge passed. TNR: the same for fails. Plain accuracy hides a judge that passes almost everything |
+| Calibrated again when the judge model or its prompt changes | the numbers belong to one model and one prompt |
+
+### 2.3 Statistics for small samples
+
+**In one sentence:** with 15 to 30 questions every score is a rough number, and the interval says how rough.
+
+Three ideas carry all of it:
+
+| Idea | In plain words |
+|---|---|
+| **Group by question** | The 8 towns of one question share its difficulty (a far-off start, a rare thing asked for). They are not 8 separate tries. So the interval resamples whole questions, not towns: a **cluster bootstrap**. |
+| **Compare in pairs** | Both systems answer the same questions, so compare them question by question. A hard question is hard for both, and that part of the noise cancels. |
+| **Beat the noise floor** | Run the same system twice (an **A/A run**). The gap between the two runs is pure noise. A real change must be bigger. |
+
+The bootstrap in plain words: draw 15 questions at random from the 15, with replacement (some come twice, some not
+at all), compute the score again, and do that 10,000 times. The middle 95% of those scores is the interval.
+
+**Worked example.** System A answers 15 questions with 8 towns each: 120 towns, 24 of them break a limit (20%).
+Broken towns per question: `0 0 1 0 3 0 1 5 0 2 0 0 4 1 7`.
+
+| How the 95% interval is computed | Interval | Why |
+|---|---|---|
+| Towns treated as 120 independent tries (Wilson) | 13.8% to 28.0% | too narrow: it pretends each town is a separate try |
+| Questions resampled (cluster bootstrap) | **7.5% to 34.2%** | about twice as wide: most broken towns sit in 4 questions |
+
+System B answers the same questions: `0 0 0 0 1 0 1 2 0 1 0 0 2 0 3`, so 10 of 120 broken (8.3%). A minus B is 11.7
+points. The paired bootstrap (the same resampled questions for both systems) gives a 95% interval of **4.2 to 20.0
+points**. It excludes 0, so B really is better, provided the gap also beats an A/A run.
+
+Small counts read differently than they look (Wilson intervals, for one value per question):
+
+| Result | 95% interval | Reads as |
+|---|---|---|
+| 12 of 100 | 7.0% to 19.8% | even 100 tries leave a wide range |
+| 0 of 15 | 0% to 20.4% | no failure on 15 questions does not prove 0%: the truth could be 1 in 5 |
+| 14 of 15 | 70.2% to 98.8% | "93%" could be 70% |
+
+Rules (proposed):
+
+| Rule | Value |
+|---|---|
+| Unit of resampling | the question; the repeats of a question stay with it |
+| Pooled shares (limits broken %, unfit %) | total broken over total towns, computed again in each resample (not an average of per-question shares) |
+| Interval | 95%, percentile bootstrap, 10,000 resamples, the seed stored in `run.json` |
+| One value per question (pass^3, "nothing fits" said) | Wilson interval |
+| A change counts if | the paired 95% interval of the difference excludes 0, **and** the gap is larger than an A/A run's gap |
+| Repeats | k = 3 on decisive runs. **Pass^3** = the share of questions where all 3 runs keep every limit: a traveller needs it to work every time, not once in three (that would be pass@3) |
+| Held-out | used once per decision. With about 15 questions, expect intervals of ±10 to 15 points: a gap under about 10 points is noise |
+
+Standard or not: intervals and paired comparisons are what the published guidance recommends (Miller 2024, which
+also covers clustered questions), but many industry teams skip them. Pass^k comes from the tau-bench agent
+benchmark. The harness tests reproduce every number above ([section 6](#6-todays-build-split)).
+
+### 2.4 Cost and latency
+
+| What | How |
+|---|---|
+| Tokens per model call | input, output, reasoning (thinking) and cached input, as the provider reports them |
+| Prices | `evals/prices.json`: per model, US$ per million tokens of each kind, plus tool fees (such as grounding, per 1,000 queries). Each entry has its source URL and the date it was checked. A run stores the file's sha256 |
+| Cost per answer | its model calls plus its paid tool calls; cost per question adds up its k repeats |
+| **Cost per answer that keeps every limit** | total cost divided by the number of answers with no broken town: quality per dollar in one number. Read it next to fitting towns found, since a one-town answer is cheap and safe |
+| Model choice | a chart of cost per answer against limits broken %, one point per model. The models that no other model beats on both are the frontier (Pareto); the rule in [1.2](#12-decisions-the-eval-drives) picks among them |
+| Time | wall clock per answer: the median and the slowest 5%. With 45 answers the slowest 5% is about the third slowest, so treat it as rough |
+
+The budget guard has two parts:
+
+- **Gate 1's `Ledger`, reused.** Before each call it adds the most that call could cost, and refuses the call if
+  the total could pass `--max-usd`.
+- **A spend cap at the provider as well.** Gate 1 showed why (deviation D2): Google's cap fired with the ledger at
+  $3.14, below the script's own $4.50 stop. The ledger can count less than the bill.
+
+What gate 1 cost: the `maps_loop` system took about $1.12 to $1.14 per question, in 3 rounds of 150 to 270 seconds
+per call. At that price one model on the dev split with 3 repeats (18 × 3 answers) costs about $61. That is why
+replay exists and why the monthly budget is an open question ([section 7](#7-open-questions)).
+
+### 2.5 System interface
+
+A **system** is anything that answers an item. The harness never looks inside it.
+
+```python
+class System(Protocol):
+    name: str
+    def answer(self, item: dict, ctx: RunContext) -> dict: ...  # an answer, schema in section 6.3
+```
+
+`RunContext` carries the travel date, the repeat number, the budget ledger, the tracer, a step cap and a deadline.
+
+| System | What it is | Cost |
+|---|---|---|
+| `nearest` | no model: the 10 places with a station that are quickest to reach by train from the start, whatever was asked for. The floor every model must beat | none |
+| `replay` | recorded answers, such as gate 1's `maps`, `maps_loop`, `app_chatgpt` and `app_gemini` from `evals/gate1/answers/` | none |
+| `plain` | one model call, no tools | tokens |
+| `waymark` | the agent, from E5 | tokens and tools |
+| `command` | any program: it reads one JSON object on stdin and prints one answer on stdout. This is how Waymark plugs in, in any language | what it reports |
+
+What a `command` system gets on stdin:
+
+```json
+{"item": {"id": "d01", "question": "…", "start": {"city": "Kraków", "station": "Kraków Główny"}, "…": "…"},
+ "run": {"date": "2026-12-12", "repeat": 1, "max_steps": 20, "deadline_seconds": 300}}
+```
+
+One process per item. A timeout or output that is not a valid answer becomes an `error` answer, not a crash.
+
+Answer statuses: `ok` (towns listed; zero towns with `"nothing_fits": true` means the system says nothing fits),
+`no_answer` (nothing usable: a refusal, an empty reply) and `error` (a crash, a timeout, the budget). None of them
+is dropped: they are reported as their own share, and they count as failures for pass^3 and as zero fitting towns.
+
+An answer, shortened (the full schema is in [section 6.3](#63-shared-interfaces)):
+
+```json
+{"item_id": "d01", "system": "plain", "repeat": 1, "status": "ok", "nothing_fits": false,
+ "towns": [{"name": "Wieliczka",
+            "claims": [{"text": "a castle in the town centre", "source": "https://www.openstreetmap.org/way/148464920"}]}],
+ "text": "…the full answer as the system wrote it…",
+ "usage": {"calls": [{"provider": "google", "model": "<model id>", "input_tokens": 829, "output_tokens": 1057,
+                      "reasoning_tokens": 900, "cached_tokens": 0, "seconds": 41.2, "cost_usd": 0.0312}],
+           "tool_calls": {}},
+ "seconds": 41.5, "cost_usd": 0.0312, "rounds": 1, "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736", "error": null}
+```
+
+### 2.6 Results
+
+Every run writes one folder, `evals/results/<run_id>/`, where `run_id` is the UTC time, the system and the short
+git sha (for example `20261212T0930Z-plain-1a2b3c4`).
+
+| File | Holds |
+|---|---|
+| `run.json` | all that is needed to repeat the run: git sha, dataset version and sha256 per split, system config, model ids, prompt sha256, travel date, timetable sha256, facts snapshot id, prices sha256, k, budget, seed, the commit of the pre-registered rule (decisive runs), and the totals |
+| `answers.jsonl` | one answer per item and repeat |
+| `grades.jsonl` | one row per town, with gate 1's check-sheet columns (a value and a source per limit), the deciding layer and the failure type |
+| `traces.jsonl` | the run's spans ([section 3](#3-observability-and-tools)) |
+| `summary.json` | each metric with its value, its 95% interval and the counts behind it |
+
+`evals/results/README.md` is a table generated from every `summary.json`, newest first. Raw provider responses stay
+in `data/`, which git ignores: they are large, and the answer file already holds what grading needs. The scores of
+record are these files in git, not a tool's database.
+
+### 2.7 Continuous integration
+
+| When | What runs | Needs |
+|---|---|---|
+| Every pull request (GitHub Actions) | unit tests (`python -m unittest`); dataset validation; the **replay eval**: grade the recorded answers with the stored facts and compare `summary.json` with the committed `evals/replay/expected-summary.json` | no keys, no network, no cost |
+| Every pull request, a second job | the tracing tests, with the OpenTelemetry SDK installed at pinned versions | pip, in CI only |
+| By hand, from the maintainer's machine | paid runs: model sweeps, held-out runs | API keys, `--max-usd`, a provider spend cap |
+
+Rules:
+
+- A changed replay score fails the check. The pull request must update the expected file and say why (the merge
+  rule in [1.2](#12-decisions-the-eval-drives)).
+- No secrets in CI. Workflows run on `pull_request`, never `pull_request_target`, so pull requests from forks
+  never see a secret. The token is read-only, and third-party actions are pinned to a commit sha.
+- `main` is protected: the check must pass, and pull requests are merged with merge commits, never squashed.
+- **Nice-to-have, later: call-level replay** (the "VCR" pattern, named after a library that records HTTP
+  calls). Today's replay stores final answers, which is the standard regression check. For the agent (E5), each
+  model and tool call can be recorded, keyed by a hash of the request. A prompt change then misses the recording,
+  and the replay fails with "re-record by hand" instead of quietly calling a paid API.
