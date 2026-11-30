@@ -15,10 +15,13 @@ import argparse
 import datetime as dt
 import json
 import sys
+import time
 from pathlib import Path
 from typing import Iterator
 
-from evals.harness.systems import RunContext, SkipItem, SystemSpecError, make_system
+from evals.harness import paths, results
+from evals.harness.results import ANSWERS, RUN, ResultsError, RunFolder
+from evals.harness.systems import RunContext, SkipItem, SystemSpecError, error_answer, make_system
 
 DEFAULT_DATE = dt.date(2026, 12, 5)  # gate 1's Saturday: its recorded answers name this day
 DAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
@@ -63,15 +66,82 @@ def read_items(path: Path) -> list[dict]:
 
 def answer_all(system, items: list[dict], date: dt.date, k: int = 1,
                **context) -> Iterator[tuple[dict, int, dict | None]]:
-    """(item, repeat, answer) for every item and repeat; the answer is None when skipped."""
+    """(item, repeat, answer) for every item and repeat; the answer is None when skipped.
+
+    A system that raises becomes an `error` answer, never a crashed run (DESIGN.md 2.5).
+    """
     for item in items:
         filled = fill_date(item, date)
         for repeat in range(1, k + 1):
             ctx = RunContext(date=date, repeat=repeat, **context)
+            started = time.monotonic()
             try:
-                yield item, repeat, system.answer(filled, ctx)
+                answer = system.answer(filled, ctx)
             except SkipItem:
-                yield item, repeat, None
+                answer = None
+            except Exception as error:  # noqa: BLE001 - any failure of a system is its answer
+                answer = error_answer(item["id"], system.name, repeat, f"{type(error).__name__}: {error}",
+                                      seconds=round(time.monotonic() - started, 3))
+            yield item, repeat, answer
+
+
+def dataset_record(path: Path, version: str = "file", split: str | None = None) -> dict:
+    """Which items a run used: their version, split, file and sha256."""
+    path = Path(path).resolve()
+    try:
+        shown = str(path.relative_to(paths.REPO))
+    except ValueError:
+        shown = path.name  # outside the repo (a private held-out folder): no absolute path is stored
+    return {"version": version, "split": split or path.stem, "file": shown,
+            "sha256": results.sha256_file(path)}
+
+
+def run_record(run_id: str, system, *, dataset: dict, date: dt.date, k: int, seed: int,
+               max_usd: float | None, created: dt.datetime) -> dict:
+    """run.json: all that is needed to repeat the run (DESIGN.md 2.6). Totals come at the end."""
+    return {
+        "run_id": run_id,
+        "created": results.iso(created),
+        "git_sha": results.git_sha(),
+        "git_dirty": results.git_dirty(),
+        "system": {"name": system.name, "config": dict(getattr(system, "config", {}) or {})},
+        "models": list(getattr(system, "models", []) or []),
+        "prompt_sha256": getattr(system, "prompt_sha256", None),
+        "dataset": dataset,
+        "travel_date": date.isoformat(),
+        "timetable_sha256": None,
+        "facts_snapshot": None,
+        "prices_sha256": None,
+        "semconv": None,
+        "k": k,
+        "max_usd": max_usd,
+        "seed": seed,
+        "preregistered_commit": None,
+        "totals": None,
+    }
+
+
+def execute_run(system, items: list[dict], *, dataset: dict, root: Path = paths.RESULTS_DIR,
+                date: dt.date = DEFAULT_DATE, k: int = 1, seed: int = 1,
+                max_usd: float | None = None, run_id: str | None = None) -> RunFolder:
+    """Answer every item k times; write run.json, then one answers.jsonl row per answer."""
+    created = results.utc_now()
+    record = run_record("", system, dataset=dataset, date=date, k=k, seed=seed, max_usd=max_usd,
+                        created=created)
+    record["run_id"] = run_id or results.make_run_id(system.name, created, record["git_sha"])
+    folder = RunFolder.create(root, record["run_id"])
+    folder.write_json(RUN, record)
+    started = time.monotonic()
+    answers, skipped = [], 0
+    for item, repeat, answer in answer_all(system, items, date, k):
+        if answer is None:
+            skipped += 1
+            continue
+        folder.append(ANSWERS, answer)
+        answers.append(answer)
+    record["totals"] = results.totals(answers, len(items), skipped, time.monotonic() - started)
+    folder.write_json(RUN, record)
+    return folder
 
 
 def parse_date(text: str) -> dt.date:
@@ -92,29 +162,33 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--items", type=Path, required=True, help="items to answer, one JSON object per line")
     run.add_argument("--date", type=parse_date, help=f"travel date (default {DEFAULT_DATE})")
     run.add_argument("--k", type=int, default=1, help="repeats per item (default 1)")
+    run.add_argument("--seed", type=int, default=1, help="bootstrap seed, stored in run.json (default 1)")
+    run.add_argument("--results-dir", type=Path, default=paths.RESULTS_DIR, help=argparse.SUPPRESS)
     run.set_defaults(handler=cmd_run)
 
     grade = commands.add_parser("grade", help="grade a run's answers; writes grades.jsonl")
     grade.add_argument("run_id")
+    grade.add_argument("--results-dir", type=Path, default=paths.RESULTS_DIR, help=argparse.SUPPRESS)
     grade.set_defaults(handler=cmd_grade)
 
     report = commands.add_parser("report", help="statistics per run and the results table")
     report.add_argument("run_ids", nargs="*", help="runs to report (default: every run)")
+    report.add_argument("--results-dir", type=Path, default=paths.RESULTS_DIR, help=argparse.SUPPRESS)
     report.set_defaults(handler=cmd_report)
     return parser
 
 
 def cmd_run(args) -> int:
+    if args.k < 1:
+        raise UsageError("--k must be 1 or more")
     system = make_system(args.system, {})
     items = read_items(args.items)
-    date = args.date or DEFAULT_DATE
-    answered = skipped = 0
-    for item, repeat, answer in answer_all(system, items, date, args.k):
-        if answer is None:
-            skipped += 1
-        else:
-            answered += 1
-    print(f"{system.name}: {answered} answers, {skipped} skipped, {len(items)} items")
+    folder = execute_run(system, items, dataset=dataset_record(args.items), root=args.results_dir,
+                         date=args.date or DEFAULT_DATE, k=args.k, seed=args.seed)
+    total = folder.read_json(RUN)["totals"]
+    print(f"{folder.run_id}: {total['answers']} answers ({total['ok']} ok, {total['no_answer']} no answer, "
+          f"{total['error']} error), {total['skipped']} skipped, of {total['items']} items x {args.k}")
+    print(f"  {folder.path}")
     return 0
 
 
@@ -130,6 +204,6 @@ def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
         return args.handler(args)
-    except (UsageError, SystemSpecError) as error:
+    except (UsageError, SystemSpecError, ResultsError) as error:
         print(f"error: {error}", file=sys.stderr)
         return 2
