@@ -1,4 +1,4 @@
-"""report.py: summary.json with an interval and n answered on every metric, and the results table."""
+"""report.py: summary.json with an interval and its questions (n_questions) on every metric, and the table."""
 
 from __future__ import annotations
 
@@ -70,12 +70,12 @@ class Summary(unittest.TestCase):
         m = summary["metrics"]
         self.assertEqual((m["limits_broken"]["numerator"], m["limits_broken"]["denominator"]), (2, 5))
         self.assertEqual((m["unfit"]["numerator"], m["unfit"]["denominator"]), (2, 5))
-        self.assertEqual(m["limits_broken"]["n_answered"], 2)
+        self.assertEqual(m["limits_broken"]["n_questions"], 2)
         self.assertEqual(summary["towns"], {"listed": 8, "counted": 7, "decided": 5, "unknown": 1, "ungraded": 1})
         self.assertEqual((summary["n_items"], summary["n_answered"], summary["n_skipped"]), (18, 2, 16))
         self.assertEqual(result_problems("summary", summary), [])
 
-    def test_every_code_graded_metric_has_an_interval_and_n_answered(self):
+    def test_every_code_graded_metric_has_an_interval_and_n_questions(self):
         answers = [answer(f"d{n:02d}", towns=3) for n in range(1, 6)] + [answer("d13", towns=0, nothing_fits=True)]
         grades = [answer_grade(f"d{n:02d}") for n in range(1, 6)] + [answer_grade("d13", trap=True)]
         grades += [town(f"d{n:02d}", broken=n == 2, fit="no" if n == 3 else "yes", claims=(1, 2))
@@ -86,7 +86,7 @@ class Summary(unittest.TestCase):
                 self.assertIsNotNone(m[name]["value"])
                 self.assertLessEqual(m[name]["low"], m[name]["value"])
                 self.assertGreaterEqual(m[name]["high"], m[name]["value"])
-                self.assertGreater(m[name]["n_answered"], 0)
+                self.assertGreater(m[name]["n_questions"], 0)
         self.assertEqual(m["nothing_fits_said"]["value"], 1.0)
         self.assertEqual(m["citations_valid"]["value"], 0.5)
         self.assertEqual(m["pass_k"]["numerator"], 5)  # d02 broke a limit; the trap listed nothing
@@ -128,7 +128,7 @@ class Summary(unittest.TestCase):
                   town("d06", fit="no", unknown="region"),  # unknown cell says: 1, known
                   *[town("d07") for _ in range(10)], town("d07", graded=False)]  # 10 already: the cap, known
         m = report.summarize(RECORD, answers, grades, resamples=100)["metrics"]["fitting_towns"]
-        self.assertEqual((m["numerator"], m["denominator"], m["n_answered"]), (13, 5, 5))  # d01 d04 d05 d06 d07
+        self.assertEqual((m["numerator"], m["denominator"], m["n_questions"]), (13, 5, 5))  # d01 d04 d05 d06 d07
         self.assertEqual(m["value"], 2.6)
 
     def test_cost_time_and_rounds(self):
@@ -136,7 +136,7 @@ class Summary(unittest.TestCase):
                    answer("d03", cost=None, seconds=None)]
         grades = [town("d01"), town("d02", broken=True), town("d03")]
         m = report.summarize(RECORD, answers, grades, resamples=100)["metrics"]
-        self.assertEqual((m["cost_per_answer"]["value"], m["cost_per_answer"]["n_answered"]), (2.0, 2))
+        self.assertEqual((m["cost_per_answer"]["value"], m["cost_per_answer"]["n_questions"]), (2.0, 2))
         self.assertEqual(m["cost_per_answer_keeping_limits"]["value"], 4.0)  # $4 spent, 1 answer kept every limit
         self.assertEqual((m["seconds_median"]["value"], m["seconds_median"]["method"]), (20.0, "none"))
         self.assertEqual((m["rounds_per_answer"]["value"], m["tool_calls_per_answer"]["value"]),
@@ -197,6 +197,23 @@ class Command(unittest.TestCase):
         self.assertNotIn("20261203T0000Z", table)
         self.assertIn("50.0% [", table)
         self.assertIn("(1/2 towns, 1 q)", table)
+
+    def test_the_table_says_what_q_is_and_summary_json_names_it_n_questions(self):
+        # Without it, Gemini's fitting towns over 5 q read as comparable with ChatGPT's over 11 q.
+        folder = self.make_run("20261201T0000Z-fake-0000000")
+        self.assertEqual(self.call()[0], 0)
+        table = (self.root / "README.md").read_text(encoding="utf-8")
+        self.assertIn("**q = the questions behind that share.** Town shares count the questions with a town "
+                      "decided; fitting towns and pass^k leave out a question with a town not yet decided. "
+                      "Compare systems only on the questions they share.", table)
+        self.assertNotIn("n answered", table)
+        summary = folder.read_json(SUMMARY)
+        self.assertEqual(result_problems("summary", summary), [])
+        for name, m in summary["metrics"].items():
+            with self.subTest(name):
+                self.assertIn("n_questions", m)
+                self.assertNotIn("n_answered", m)  # answered stays the top-level count of questions answered
+        self.assertEqual(summary["n_answered"], 1)
 
     def test_an_ungraded_run_named_is_refused(self):
         self.make_run("20261201T0000Z-fake-0000000", graded=False)

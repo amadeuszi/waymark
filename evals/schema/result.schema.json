@@ -161,7 +161,7 @@
     },
     "metric": {
       "type": "object",
-      "required": ["value", "low", "high", "method", "numerator", "denominator", "n_answered", "unit"],
+      "required": ["value", "low", "high", "method", "numerator", "denominator", "n_questions", "unit"],
       "additionalProperties": false,
       "properties": {
         "value": {"type": ["number", "null"]},
@@ -170,7 +170,7 @@
         "method": {"enum": ["cluster_bootstrap", "wilson", "bootstrap", "none"]},
         "numerator": {"type": ["number", "null"]},
         "denominator": {"type": "integer", "minimum": 0},
-        "n_answered": {"type": "integer", "minimum": 0},
+        "n_questions": {"type": "integer", "minimum": 0},
         "unit": {"enum": ["town", "question", "claim", "answer", "usd", "seconds", "calls"]}
       }
     }

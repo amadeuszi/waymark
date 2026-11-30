@@ -96,7 +96,7 @@ local path: every row is written through `paths.public`, which names `$WAYMARK_D
 | `answers.jsonl` | one answer per item and repeat |
 | `grades.jsonl` | one row per town with gate 1's check-sheet columns (a verdict, value and source per limit, then the fit), the citation check, the deciding layer and the failure types; one row per answer for the answer-level checks |
 | `traces.jsonl` | the spans: `eval.run`, `eval.item`, `chat` for model calls, `eval.grade` with one `gen_ai.evaluation.result` event per verdict |
-| `summary.json` | each metric with its value, 95% interval, method, counts and n answered |
+| `summary.json` | each metric with its value, 95% interval, method, counts and `n_questions` (the questions behind it); `n_answered` of `n_items` |
 
 The metrics ([DESIGN.md 1.3](../../docs/eval/DESIGN.md#13-what-good-means-the-metrics)):
 
@@ -115,7 +115,12 @@ The metrics ([DESIGN.md 1.3](../../docs/eval/DESIGN.md#13-what-good-means-the-me
 How to read them:
 
 - **n answered first.** A replayed system is graded only on the questions it answered: gate 1's
-  `maps` answered 2 of 18. Every share in the table shows its counts and its n (`q`).
+  `maps` answered 2 of 18.
+- **Then q, the questions behind each share** (`n_questions` in `summary.json`). It differs by
+  column: a town share counts the questions with a town decided, and fitting towns and pass^k
+  leave out a question with a town not yet decided. Compare systems only on the questions they
+  share: gate 1's Gemini app finds 5.6 fitting towns over 5 q and ChatGPT 4.9 over 11 q, but on
+  Gemini's 5, ChatGPT finds 4.4.
 - **The interval is the honest number.** With a handful of questions, "0.0% [0.0–12.5]" means
   "somewhere between none and one in eight". Two systems differ only when the paired interval of
   the difference excludes 0 and the gap beats an A/A run (DESIGN.md 2.3).

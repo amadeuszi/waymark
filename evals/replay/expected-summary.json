@@ -9,7 +9,7 @@
      "high": null,
      "low": null,
      "method": "none",
-     "n_answered": 0,
+     "n_questions": 0,
      "numerator": 0,
      "unit": "claim",
      "value": null
@@ -19,7 +19,7 @@
      "high": null,
      "low": null,
      "method": "none",
-     "n_answered": 0,
+     "n_questions": 0,
      "numerator": 0.0,
      "unit": "usd",
      "value": null
@@ -29,7 +29,7 @@
      "high": null,
      "low": null,
      "method": "none",
-     "n_answered": 0,
+     "n_questions": 0,
      "numerator": 0.0,
      "unit": "usd",
      "value": null
@@ -39,7 +39,7 @@
      "high": 6.363636,
      "low": 3.636364,
      "method": "cluster_bootstrap",
-     "n_answered": 11,
+     "n_questions": 11,
      "numerator": 54,
      "unit": "question",
      "value": 4.909091
@@ -49,7 +49,7 @@
      "high": 0.08,
      "low": 0.0,
      "method": "cluster_bootstrap",
-     "n_answered": 11,
+     "n_questions": 11,
      "numerator": 2,
      "unit": "town",
      "value": 0.030769
@@ -59,7 +59,7 @@
      "high": null,
      "low": null,
      "method": "none",
-     "n_answered": 0,
+     "n_questions": 0,
      "numerator": 0,
      "unit": "question",
      "value": null
@@ -69,7 +69,7 @@
      "high": 0.948632,
      "low": 0.523019,
      "method": "wilson",
-     "n_answered": 11,
+     "n_questions": 11,
      "numerator": 9,
      "unit": "question",
      "value": 0.818182
@@ -79,7 +79,7 @@
      "high": 1.0,
      "low": 1.0,
      "method": "cluster_bootstrap",
-     "n_answered": 12,
+     "n_questions": 12,
      "numerator": 12.0,
      "unit": "calls",
      "value": 1.0
@@ -89,7 +89,7 @@
      "high": null,
      "low": null,
      "method": "none",
-     "n_answered": 0,
+     "n_questions": 0,
      "numerator": null,
      "unit": "seconds",
      "value": null
@@ -99,7 +99,7 @@
      "high": null,
      "low": null,
      "method": "none",
-     "n_answered": 0,
+     "n_questions": 0,
      "numerator": null,
      "unit": "seconds",
      "value": null
@@ -109,7 +109,7 @@
      "high": 0.0,
      "low": 0.0,
      "method": "cluster_bootstrap",
-     "n_answered": 12,
+     "n_questions": 12,
      "numerator": 0.0,
      "unit": "calls",
      "value": 0.0
@@ -119,7 +119,7 @@
      "high": 0.288136,
      "low": 0.0,
      "method": "cluster_bootstrap",
-     "n_answered": 11,
+     "n_questions": 11,
      "numerator": 9,
      "unit": "town",
      "value": 0.138462
@@ -148,7 +148,7 @@
      "high": null,
      "low": null,
      "method": "none",
-     "n_answered": 0,
+     "n_questions": 0,
      "numerator": 0,
      "unit": "claim",
      "value": null
@@ -158,7 +158,7 @@
      "high": null,
      "low": null,
      "method": "none",
-     "n_answered": 0,
+     "n_questions": 0,
      "numerator": 0.0,
      "unit": "usd",
      "value": null
@@ -168,7 +168,7 @@
      "high": null,
      "low": null,
      "method": "none",
-     "n_answered": 0,
+     "n_questions": 0,
      "numerator": 0.0,
      "unit": "usd",
      "value": null
@@ -178,7 +178,7 @@
      "high": 8.0,
      "low": 3.0,
      "method": "cluster_bootstrap",
-     "n_answered": 5,
+     "n_questions": 5,
      "numerator": 28,
      "unit": "question",
      "value": 5.6
@@ -188,7 +188,7 @@
      "high": 0.112903,
      "low": 0.0,
      "method": "cluster_bootstrap",
-     "n_answered": 11,
+     "n_questions": 11,
      "numerator": 3,
      "unit": "town",
      "value": 0.041096
@@ -198,7 +198,7 @@
      "high": null,
      "low": null,
      "method": "none",
-     "n_answered": 0,
+     "n_questions": 0,
      "numerator": 0,
      "unit": "question",
      "value": null
@@ -208,7 +208,7 @@
      "high": 0.903229,
      "low": 0.299993,
      "method": "wilson",
-     "n_answered": 6,
+     "n_questions": 6,
      "numerator": 4,
      "unit": "question",
      "value": 0.666667
@@ -218,7 +218,7 @@
      "high": 1.0,
      "low": 1.0,
      "method": "cluster_bootstrap",
-     "n_answered": 12,
+     "n_questions": 12,
      "numerator": 12.0,
      "unit": "calls",
      "value": 1.0
@@ -228,7 +228,7 @@
      "high": null,
      "low": null,
      "method": "none",
-     "n_answered": 0,
+     "n_questions": 0,
      "numerator": null,
      "unit": "seconds",
      "value": null
@@ -238,7 +238,7 @@
      "high": null,
      "low": null,
      "method": "none",
-     "n_answered": 0,
+     "n_questions": 0,
      "numerator": null,
      "unit": "seconds",
      "value": null
@@ -248,7 +248,7 @@
      "high": 0.0,
      "low": 0.0,
      "method": "cluster_bootstrap",
-     "n_answered": 12,
+     "n_questions": 12,
      "numerator": 0.0,
      "unit": "calls",
      "value": 0.0
@@ -258,7 +258,7 @@
      "high": 0.295091,
      "low": 0.059701,
      "method": "cluster_bootstrap",
-     "n_answered": 11,
+     "n_questions": 11,
      "numerator": 13,
      "unit": "town",
      "value": 0.178082
@@ -287,7 +287,7 @@
      "high": null,
      "low": null,
      "method": "none",
-     "n_answered": 0,
+     "n_questions": 0,
      "numerator": 0,
      "unit": "claim",
      "value": null
@@ -297,7 +297,7 @@
      "high": 0.270318,
      "low": 0.260877,
      "method": "cluster_bootstrap",
-     "n_answered": 2,
+     "n_questions": 2,
      "numerator": 0.531195,
      "unit": "usd",
      "value": 0.265598
@@ -307,7 +307,7 @@
      "high": 0.270318,
      "low": 0.260877,
      "method": "cluster_bootstrap",
-     "n_answered": 2,
+     "n_questions": 2,
      "numerator": 0.531195,
      "unit": "usd",
      "value": 0.265598
@@ -317,7 +317,7 @@
      "high": 10.0,
      "low": 7.0,
      "method": "cluster_bootstrap",
-     "n_answered": 2,
+     "n_questions": 2,
      "numerator": 17,
      "unit": "question",
      "value": 8.5
@@ -327,7 +327,7 @@
      "high": 0.0,
      "low": 0.0,
      "method": "cluster_bootstrap",
-     "n_answered": 2,
+     "n_questions": 2,
      "numerator": 0,
      "unit": "town",
      "value": 0.0
@@ -337,7 +337,7 @@
      "high": null,
      "low": null,
      "method": "none",
-     "n_answered": 0,
+     "n_questions": 0,
      "numerator": 0,
      "unit": "question",
      "value": null
@@ -347,7 +347,7 @@
      "high": 1.0,
      "low": 0.34238,
      "method": "wilson",
-     "n_answered": 2,
+     "n_questions": 2,
      "numerator": 2,
      "unit": "question",
      "value": 1.0
@@ -357,7 +357,7 @@
      "high": 1.0,
      "low": 1.0,
      "method": "cluster_bootstrap",
-     "n_answered": 2,
+     "n_questions": 2,
      "numerator": 2.0,
      "unit": "calls",
      "value": 1.0
@@ -367,7 +367,7 @@
      "high": null,
      "low": null,
      "method": "none",
-     "n_answered": 2,
+     "n_questions": 2,
      "numerator": null,
      "unit": "seconds",
      "value": 180.15
@@ -377,7 +377,7 @@
      "high": null,
      "low": null,
      "method": "none",
-     "n_answered": 2,
+     "n_questions": 2,
      "numerator": null,
      "unit": "seconds",
      "value": 192.435
@@ -387,7 +387,7 @@
      "high": 24.0,
      "low": 18.0,
      "method": "cluster_bootstrap",
-     "n_answered": 2,
+     "n_questions": 2,
      "numerator": 42.0,
      "unit": "calls",
      "value": 21.0
@@ -397,7 +397,7 @@
      "high": 0.125,
      "low": 0.0,
      "method": "cluster_bootstrap",
-     "n_answered": 2,
+     "n_questions": 2,
      "numerator": 1,
      "unit": "town",
      "value": 0.055556
@@ -426,7 +426,7 @@
      "high": null,
      "low": null,
      "method": "none",
-     "n_answered": 0,
+     "n_questions": 0,
      "numerator": 0,
      "unit": "claim",
      "value": null
@@ -436,7 +436,7 @@
      "high": 1.143102,
      "low": 0.289665,
      "method": "cluster_bootstrap",
-     "n_answered": 3,
+     "n_questions": 3,
      "numerator": 2.557128,
      "unit": "usd",
      "value": 0.852376
@@ -446,7 +446,7 @@
      "high": 1.722432,
      "low": 1.124361,
      "method": "cluster_bootstrap",
-     "n_answered": 2,
+     "n_questions": 2,
      "numerator": 2.557128,
      "unit": "usd",
      "value": 1.278564
@@ -456,7 +456,7 @@
      "high": 10.0,
      "low": 0.0,
      "method": "cluster_bootstrap",
-     "n_answered": 3,
+     "n_questions": 3,
      "numerator": 17,
      "unit": "question",
      "value": 5.666667
@@ -466,7 +466,7 @@
      "high": 0.0,
      "low": 0.0,
      "method": "cluster_bootstrap",
-     "n_answered": 2,
+     "n_questions": 2,
      "numerator": 0,
      "unit": "town",
      "value": 0.0
@@ -476,7 +476,7 @@
      "high": null,
      "low": null,
      "method": "none",
-     "n_answered": 0,
+     "n_questions": 0,
      "numerator": 0,
      "unit": "question",
      "value": null
@@ -486,7 +486,7 @@
      "high": 0.938508,
      "low": 0.20766,
      "method": "wilson",
-     "n_answered": 3,
+     "n_questions": 3,
      "numerator": 2,
      "unit": "question",
      "value": 0.666667
@@ -496,7 +496,7 @@
      "high": 3.0,
      "low": 1.0,
      "method": "cluster_bootstrap",
-     "n_answered": 3,
+     "n_questions": 3,
      "numerator": 7.0,
      "unit": "calls",
      "value": 2.333333
@@ -506,7 +506,7 @@
      "high": null,
      "low": null,
      "method": "none",
-     "n_answered": 3,
+     "n_questions": 3,
      "numerator": null,
      "unit": "seconds",
      "value": 597.7
@@ -516,7 +516,7 @@
      "high": null,
      "low": null,
      "method": "none",
-     "n_answered": 3,
+     "n_questions": 3,
      "numerator": null,
      "unit": "seconds",
      "value": 597.97
@@ -526,7 +526,7 @@
      "high": 45.0,
      "low": 20.0,
      "method": "cluster_bootstrap",
-     "n_answered": 3,
+     "n_questions": 3,
      "numerator": 106.0,
      "unit": "calls",
      "value": 35.333333
@@ -536,7 +536,7 @@
      "high": 0.125,
      "low": 0.0,
      "method": "cluster_bootstrap",
-     "n_answered": 2,
+     "n_questions": 2,
      "numerator": 1,
      "unit": "town",
      "value": 0.055556

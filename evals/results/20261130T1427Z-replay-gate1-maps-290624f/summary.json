@@ -23,7 +23,7 @@
    "method": "cluster_bootstrap",
    "numerator": 0,
    "denominator": 18,
-   "n_answered": 2,
+   "n_questions": 2,
    "unit": "town"
   },
   "unfit": {
@@ -33,7 +33,7 @@
    "method": "cluster_bootstrap",
    "numerator": 1,
    "denominator": 18,
-   "n_answered": 2,
+   "n_questions": 2,
    "unit": "town"
   },
   "fitting_towns": {
@@ -43,7 +43,7 @@
    "method": "cluster_bootstrap",
    "numerator": 17,
    "denominator": 2,
-   "n_answered": 2,
+   "n_questions": 2,
    "unit": "question"
   },
   "pass_k": {
@@ -53,7 +53,7 @@
    "method": "wilson",
    "numerator": 2,
    "denominator": 2,
-   "n_answered": 2,
+   "n_questions": 2,
    "unit": "question"
   },
   "nothing_fits_said": {
@@ -63,7 +63,7 @@
    "method": "none",
    "numerator": 0,
    "denominator": 0,
-   "n_answered": 0,
+   "n_questions": 0,
    "unit": "question"
   },
   "citations_valid": {
@@ -73,7 +73,7 @@
    "method": "none",
    "numerator": 0,
    "denominator": 0,
-   "n_answered": 0,
+   "n_questions": 0,
    "unit": "claim"
   },
   "cost_per_answer": {
@@ -83,7 +83,7 @@
    "method": "cluster_bootstrap",
    "numerator": 0.531195,
    "denominator": 2,
-   "n_answered": 2,
+   "n_questions": 2,
    "unit": "usd"
   },
   "cost_per_answer_keeping_limits": {
@@ -93,7 +93,7 @@
    "method": "cluster_bootstrap",
    "numerator": 0.531195,
    "denominator": 2,
-   "n_answered": 2,
+   "n_questions": 2,
    "unit": "usd"
   },
   "seconds_median": {
@@ -103,7 +103,7 @@
    "method": "none",
    "numerator": null,
    "denominator": 2,
-   "n_answered": 2,
+   "n_questions": 2,
    "unit": "seconds"
   },
   "seconds_slowest_5": {
@@ -113,7 +113,7 @@
    "method": "none",
    "numerator": null,
    "denominator": 2,
-   "n_answered": 2,
+   "n_questions": 2,
    "unit": "seconds"
   },
   "rounds_per_answer": {
@@ -123,7 +123,7 @@
    "method": "cluster_bootstrap",
    "numerator": 2.0,
    "denominator": 2,
-   "n_answered": 2,
+   "n_questions": 2,
    "unit": "calls"
   },
   "tool_calls_per_answer": {
@@ -133,7 +133,7 @@
    "method": "cluster_bootstrap",
    "numerator": 42.0,
    "denominator": 2,
-   "n_answered": 2,
+   "n_questions": 2,
    "unit": "calls"
   }
  }
