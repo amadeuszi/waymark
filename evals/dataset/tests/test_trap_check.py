@@ -231,6 +231,23 @@ class CommandTest(unittest.TestCase):
         self.assertEqual(code, 0, "a normal item may fit")
         self.assertIn("h02 (not a trap)", out)
 
+    def test_real_runs_point_gate1_at_the_local_data_and_the_chosen_overpass(self):
+        from evals.gate1 import check_towns
+        saved = {name: getattr(check_towns, name) for name in ("GTFS_PATH", "CHECK_DIR", "CACHE_DIR", "OVERPASS_URL")}
+        with tempfile.TemporaryDirectory() as folder, mock.patch.multiple(check_towns, **saved), \
+                mock.patch.dict("os.environ", {"WAYMARK_DATA_DIR": folder}):
+            path = Path(folder) / "heldout.jsonl"
+            path.write_text(json.dumps(trap_item(), ensure_ascii=False) + "\n", encoding="utf-8")
+            err = io.StringIO()
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
+                code = trap_check.main([str(path), "--facts", f"{folder}/facts", "--overpass", "https://example.org/api"])
+            self.assertEqual(code, 2, "no timetable in the data folder")
+            self.assertIn("set WAYMARK_DATA_DIR", err.getvalue())
+            self.assertEqual(check_towns.GTFS_PATH, Path(folder) / "gtfs" / "polish_trains.zip")
+            self.assertEqual(check_towns.CACHE_DIR, Path(folder) / "facts" / "overpass")
+            self.assertEqual(check_towns.OVERPASS_URL, "https://example.org/api")
+        self.assertEqual(check_towns.OVERPASS_URL, saved["OVERPASS_URL"])
+
     def test_an_invalid_file_or_unknown_id_exits_2(self):
         self.assertEqual(self.run_main([trap_item(id="d01")], {})[0], 2)
         self.assertEqual(self.run_main([trap_item()], {}, "--ids", "h09")[0], 2)

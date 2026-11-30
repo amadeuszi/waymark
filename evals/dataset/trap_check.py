@@ -21,8 +21,9 @@ fit, the trap is wrong, not the system, so every trap is checked by code before 
 
 Exit 0 when every trap checked has no fitting place, 1 when one has, 2 on a setup error. The
 timetable is read from $WAYMARK_DATA_DIR (DESIGN.md 6, step 0); every Overpass and Wikidata answer
-is stored under --facts (default: the snapshot's facts folder), so a re-run sends nothing new. Check
-held-out traps with their own --facts folder, so their lookups never mix with gate 1's facts.
+is stored under --facts (default: the snapshot's facts folder), keyed by the query text, so a re-run
+sends nothing new whichever Overpass instance (--overpass) answered first. Check held-out traps with
+their own --facts folder, so their lookups never mix with gate 1's facts.
 """
 
 from __future__ import annotations
@@ -308,6 +309,9 @@ def main(argv: list[str] | None = None, sources: Sources | None = None) -> int:
                         help="a travel day, YYYY-MM-DD (repeatable; default: every Saturday of the snapshot)")
     parser.add_argument("--facts", type=Path,
                         help="the facts folder for Overpass and Wikidata answers (default: the snapshot's)")
+    parser.add_argument("--overpass", default=check_towns.OVERPASS_URL,
+                        help="the Overpass API to ask for answers not yet stored (default: gate 1's, "
+                             "%(default)s; another public instance when that one is full)")
     args = parser.parse_args(argv)
 
     items, problems = check_file(args.file)
@@ -327,6 +331,7 @@ def main(argv: list[str] | None = None, sources: Sources | None = None) -> int:
         return 0
     if sources is None:
         point_gate1_at(args.facts or data_dir() / snapshot["facts"]["folder"])
+        check_towns.OVERPASS_URL = args.overpass
         if not check_towns.GTFS_PATH.is_file():
             print(f"no timetable at {check_towns.GTFS_PATH}; set WAYMARK_DATA_DIR", file=sys.stderr)
             return 2
