@@ -2,13 +2,15 @@
 
 from __future__ import annotations
 
+import contextlib
 import datetime as dt
+import io
 import json
 import tempfile
 import unittest
 from pathlib import Path
 
-from evals.harness import cli, results
+from evals.harness import cli, paths, results
 from evals.harness.results import ANSWERS, RUN, TRACES, ResultsError, RunFolder
 from evals.harness.tracing import read_spans
 from evals.harness.tests.test_cli import FIXTURE, EchoSystem
@@ -135,6 +137,49 @@ class ExecuteRun(unittest.TestCase):
                                      dataset=cli.dataset_record(FIXTURE), root=Path(tmp))
             json.loads(folder.file(RUN).read_text(encoding="utf-8"))
             self.assertFalse(folder.file(RUN + ".tmp").exists())
+
+
+class NoLocalPaths(unittest.TestCase):
+    """The results are committed to a public repo: no absolute local path may land in a run folder."""
+
+    def test_paths_in_text_become_repo_relative_or_generic(self):
+        home = str(Path.home())
+        text = (f"no timetable at {paths.data_dir()}/gtfs/x.zip; '{paths.REPO}/evals/a.py'; {home}/agent.py; "
+                "cwd=/home/someone/w and /Users/someone/w; https://example.com/home/page stays")
+        self.assertEqual(paths.public_text(text),
+                         "no timetable at $WAYMARK_DATA_DIR/gtfs/x.zip; './evals/a.py'; ~/agent.py; "
+                         "cwd=~/w and ~/w; https://example.com/home/page stays")
+        self.assertEqual(paths.public({"a": [text], "n": 1}), {"a": [paths.public_text(text)], "n": 1})
+
+    def test_a_run_folder_holds_no_local_path(self):
+        local = (f"no timetable at {paths.data_dir()}/gtfs/polish_trains.zip (repo {paths.REPO}, "
+                 f"home {Path.home()}, other /home/someone/x)")
+
+        class Leaky(EchoSystem):
+            config = {"command": f"python3 {Path.home()}/my_agent.py"}
+
+            def answer(self, item, ctx):
+                if item["id"] == "d04":
+                    raise FileNotFoundError(local)
+                return super().answer(item, ctx)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = cli.execute_run(Leaky(), cli.read_items(FIXTURE), dataset=cli.dataset_record(FIXTURE),
+                                     root=Path(tmp))
+            error = [a["error"] for a in folder.rows(ANSWERS) if a["status"] == "error"]
+            self.assertEqual(error, ["FileNotFoundError: no timetable at $WAYMARK_DATA_DIR/gtfs/polish_trains.zip "
+                                     "(repo ., home ~, other ~/x)"])
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                self.assertEqual(cli.main(["grade", folder.run_id, "--offline", "--facts",
+                                           str(paths.REPLAY_DIR / "facts"), "--results-dir", tmp]), 0)
+                self.assertEqual(cli.main(["report", "--results-dir", tmp]), 0)
+            written = {str(path.relative_to(tmp)): path.read_text(encoding="utf-8")
+                       for path in Path(tmp).rglob("*") if path.is_file()}
+        self.assertEqual(sorted(name.split("/")[-1] for name in written),
+                         ["README.md", ANSWERS, "grades.jsonl", RUN, "summary.json", TRACES])
+        for name, text in written.items():
+            for local_path in ("/home/", "/Users/", str(Path.home()), str(paths.REPO)):
+                self.assertNotIn(local_path, text, name)
 
 
 if __name__ == "__main__":

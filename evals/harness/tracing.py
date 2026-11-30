@@ -34,6 +34,8 @@ import time
 from pathlib import Path
 from typing import Any, Iterator
 
+from evals.harness.paths import public
+
 SEMCONV = {"name": "OpenTelemetry GenAI semantic conventions (open-telemetry/semantic-conventions-genai)",
            "version": "after semconv v1.42.0, status Development", "read_on": "2026-11-30"}
 CAPTURE_ENV = "OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT"
@@ -94,7 +96,7 @@ class _JsonlFile:
     def write(self, record: dict) -> None:
         if self.path is None:
             return
-        line = json.dumps(record, ensure_ascii=False) + "\n"
+        line = json.dumps(public(record), ensure_ascii=False) + "\n"  # no local path (a stack trace has many)
         with self.lock, self.path.open("a", encoding="utf-8") as handle:
             handle.write(line)
 

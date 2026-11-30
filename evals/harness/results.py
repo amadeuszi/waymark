@@ -10,6 +10,8 @@ JSONL rows are appended one at a time and flushed to disk, so a run that crashes
 row written before the crash. A torn last line (the crash hit mid-write) is dropped on reading.
 A file derived whole from others (grades.jsonl) is written to `<name>.partial` and renamed only
 when it is complete, so a grade that is stopped leaves the previous file, or none, never part of one.
+Every row and file goes through `paths.public` first: no absolute local path is ever written (the
+results are committed to a public repo).
 """
 
 from __future__ import annotations
@@ -133,7 +135,7 @@ class RunFolder:
         """Write the whole file at once: a crash leaves the old file or the new one, never half."""
         target = self.file(name)
         temporary = target.with_name(target.name + ".tmp")
-        temporary.write_text(json.dumps(data, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+        temporary.write_text(json.dumps(paths.public(data), ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
         os.replace(temporary, target)
 
     def read_json(self, name: str) -> dict:
@@ -145,7 +147,7 @@ class RunFolder:
     def append(self, name: str, row: dict) -> None:
         """Append one JSONL row and flush it to disk."""
         with self.file(name).open("a", encoding="utf-8") as handle:
-            handle.write(json.dumps(row, ensure_ascii=False) + "\n")
+            handle.write(json.dumps(paths.public(row), ensure_ascii=False) + "\n")
             handle.flush()
             os.fsync(handle.fileno())
 

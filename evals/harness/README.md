@@ -86,7 +86,9 @@ not measured, never zero. Every answer is checked against the schema; an invalid
 
 ## Reading the results
 
-Each run is one folder, `evals/results/<run_id>/` (UTC time, system, git sha):
+Each run is one folder, `evals/results/<run_id>/` (UTC time, system, git sha). It holds no absolute
+local path: every row is written through `paths.public`, which names `$WAYMARK_DATA_DIR`, the repo
+(`.`) and the home folder (`~`) instead, since the folders are committed to a public repo.
 
 | File | Holds |
 |---|---|
