@@ -55,21 +55,21 @@ castle museum [3]?
 
 ## What gate 1 found
 
-Waymark's first pitch was "a plain chatbot guesses, Waymark checks". Gate 1 tested that before any app code: the
-questions, the checks and the decision rule were pushed before any system was asked, and every suggested town was
-checked by code against the rail timetable, OpenStreetMap and Wikidata. The assistants mostly kept the limits, so
-the pre-registered decision is **STOP**: "more correct than ChatGPT" is not a product. Waymark now leads with what
-a single answer is not, a plan that lives through the trip and an agent that acts first. Code-checked limits stay,
+Waymark's first pitch was "a plain chatbot guesses, Waymark checks". Gate 1 tested it first, with no app code.
+The questions, the checks and the decision rule were pushed before any system was asked, and every suggested town
+was checked against the rail timetable, OpenStreetMap and Wikidata. The assistants mostly kept the limits, so the
+pre-registered decision is **STOP**: "more correct than ChatGPT" is not a product. Waymark now leads with what a
+single answer is not, a plan that lives through the trip and an agent that acts first. Code-checked limits stay,
 as a quiet guarantee.
 
 | System | Towns listed | Break a limit | Unfit |
 |---|---|---|---|
-| ChatGPT web app, 18 questions | 102 | 3 of 102 (2.9%) | 12 of 102 (11.8%) |
-| Gemini API with Google Maps and Search, 2 of 5 questions finished | 18 | 0 of 18 (0.0%) | 1 of 18 (5.6%) |
+| ChatGPT web app (the better of two chat apps), 18 questions | 102 | 3 of 102 (2.9%) | 12 of 102 (11.8%) |
+| Gemini API agent with Google Maps and Search, 2 of 5 questions finished | 18 | 0 of 18 (0.0%) | 1 of 18 (5.6%) |
 
-"Unfit" means the town lacks the thing asked for (a castle, a lake). One snapshot, one run per question; agents
-and code checked every town, and an independent re-check of 73 rows changed no cell. Method, every row and the
-caveats: [`evals/gate1/RESULTS.md`](evals/gate1/RESULTS.md).
+"Unfit" means the town lacks the thing asked for (a castle, a lake). One snapshot, one run per question. Code
+alone decided 214 of the 224 check rows, agents settled the other 10, and an independent re-check of 73 rows
+changed no cell. Method, every row and the caveats: [`evals/gate1/RESULTS.md`](evals/gate1/RESULTS.md).
 
 ## How it will work
 
@@ -114,7 +114,7 @@ number is. The design and its reasons: [`docs/eval/DESIGN.md`](docs/eval/DESIGN.
 | Citations valid | of the claims made, the share citing an allowed source |
 | Cost, time, rounds | US$ and seconds per answer, model calls and tool calls |
 
-Next to come: plan checks, re-plan scenarios ("it rains": does the new plan still keep every limit?), and plan
+Coming next: plan checks, re-plan scenarios ("it rains": does the new plan still keep every limit?), and plan
 usefulness by an LLM judge, trusted only once it agrees with hand labels.
 
 How the numbers are kept honest:
@@ -131,8 +131,7 @@ How the numbers are kept honest:
 - **Traces.** Every run writes OpenTelemetry spans with the GenAI conventions, and one
   `gen_ai.evaluation.result` event per verdict, so a trace viewer shows each grade next to the calls.
 - **CI, at no cost.** Every pull request runs the unit tests, validates the dev split and replays gate 1's
-  recorded answers against stored map and timetable facts: no keys, no network. A changed number fails the check. Paid runs are by hand,
-  under a dollar cap.
+  recorded answers against stored map and timetable facts, with no keys and no network. A changed number fails.
 
 Reproduce the published numbers (Python 3.14, standard library only, from the repo root):
 
@@ -149,10 +148,9 @@ done
 python3 -m evals.harness report --results-dir "$R" --expect evals/replay/expected-summary.json
 ```
 
-The last line ends with `replay check: the summaries match`. The replay grades with the harness's own code and
-cannot grade q02 yet (its World Heritage list is not stored), so its shares differ a little from gate 1's: ChatGPT
-breaks 3 of 98 graded towns. Scores of record: [`evals/results/`](evals/results/README.md). How to plug in a
-system: [`evals/harness/`](evals/harness/README.md).
+The last line ends with `replay check: the summaries match`. The replay grades with its own code and cannot
+grade q02 yet, so ChatGPT reads 3 of 98 graded towns there, not 3 of 102. Scores of record:
+[`evals/results/`](evals/results/README.md). How to plug in a system: [`evals/harness/`](evals/harness/README.md).
 
 ## Roadmap
 
@@ -164,14 +162,12 @@ system: [`evals/harness/`](evals/harness/README.md).
   the model is chosen by quality per dollar.
 - [ ] **First agent.** A simple loop with the `train_time` tool, a plain front end and back end, measured against
   its own single-pass version.
-- [ ] **The held-out run.** Waymark against gate 1's rivals on the held-out set, 3 runs each, with the rule pushed
-  before the run.
+- [ ] **The held-out run.** Waymark against gate 1's rivals, 3 runs each, with the rule pushed before the run.
 - [ ] **The living plan.** The phone web app: the agent builds a day-by-day plan, you change it by chat and
   approve each change, guide text with sources, a public eval page, a live URL.
 - [ ] **The proactive agent.** A morning weather check for active trips, a proposed change, approve or decline,
   and re-plan scenarios in the eval.
-- [ ] **A calibrated judge** for plan usefulness and citation support, trusted only once it agrees with hand
-  labels.
+- [ ] **A calibrated judge** for plan usefulness, trusted only once it agrees with hand labels.
 - [ ] **Later:** voice, the app stores, bike routes, more countries.
 
 ## Development
