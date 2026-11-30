@@ -227,9 +227,13 @@ are kept).
 **The fill (2026-11-29, ChatGPT rows).** `check_towns.py fill` from `82cc9c8`, same cache as test A, generic
 User-Agents, one place query per question (3 to 10 names each). The Wikidata Query Service answered the World
 Heritage query (q02 only) with HTTP 429 and `Retry-After: 1000`; the first fill was stopped, the wait was made to
-follow `Retry-After` (up to 30 min), and the other eleven questions were filled with `--skip q02` while the
-World Heritage list was fetched once on its own after the wait; q02 was filled last. No rule, radius or tag
-changed. Logs: `data/gate1/check/fill-chatgpt*.log` (not committed).
+follow `Retry-After` (up to 30 min), and the other eleven questions were filled with `--skip q02` while a
+separate job tried to fetch the World Heritage list after the wait. No rule, radius or tag changed. Logs:
+`data/gate1/check/fill-chatgpt*.log` (not committed).
+*Correction (2026-11-30):* an earlier version of this note said the list was fetched and q02 "was filled
+last". It was not: the Wikidata Query Service kept answering HTTP 429 (also after the full 1000 s waits), and the
+4 ChatGPT q02 rows stayed `unknown` until 2026-11-30, when they were filled with the Gemini q02 rows from an item
+list read off Wikidata entity pages (see "q02, World Heritage" below).
 - **Regression check:** the 11 ChatGPT rows naming a town that `maps` also listed for the same question (q01:
   Wieliczka, Tarnów, Będzin, Oświęcim, Rzeszów, Łańcut, Sucha Beskidzka; q04: Karpacz, Szklarska Poręba,
   Piechowice, Jelenia Góra) got exactly the cells and place node of the `maps` rows.
