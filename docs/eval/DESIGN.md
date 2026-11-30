@@ -534,3 +534,18 @@ The choices behind it:
 | Standard library only, tracing optional | runs on this machine today and in CI, with nothing to install |
 | Gate 1's checks reused through one adapter | they were already checked by hand in gate 1; if their code moves, one file changes |
 | One provider module | one place for API calls, cost, retries and `chat` spans |
+
+## 5. Roadmap
+
+Each milestone ends in something that runs. Today's build ([section 6](#6-todays-build-split)) covers E1 to E3.
+
+| Milestone | What runs at the end | What it shows a reviewer | Needs |
+|---|---|---|---|
+| **E1** Dataset v1 | validation passes on dev (18 items) and held-out (about 15, kept private); every trap item verified by code | a versioned dataset with a held-out split, provenance and a data card | nothing |
+| **E2** Harness end to end | `run`, `grade` and `report` on `nearest` and on `replay` of gate 1's four systems, offline; spans in `traces.jsonl`, and in Phoenix once it can be installed | one command scores any system, with an interval on every number | E1 dev split |
+| **E3** Replay eval in CI | the replay check is required on every pull request | regression tests for an LLM product, with no keys and no cost | E2 |
+| **E4** Model sweep | several models through `plain` on dev, k = 3; the cost-against-quality chart; the pick rule of [1.2](#12-decisions-the-eval-drives) pushed before the run; one held-out confirmation | the model chosen by quality per dollar, with a rule written before the data | E2, a budget |
+| **E5** Waymark v0 agent | a simple loop with a `train_time` tool, through `command`; loop against single pass on dev; trace checks on | an agent measured against its own single-pass version, with traces showing where each train time came from | E4 |
+| **E6** Decisive held-out run | Waymark against gate 1's rivals on held-out, k = 3, rule pushed before the run; a public results page | an honest headline number with its interval, against real rivals | E5 |
+| **E7** Calibrated judge | plan usefulness and citation support, trusted only once TPR and TNR are 0.85 or more against hand labels | an LLM judge that is measured, not assumed | E5, 50 to 100 hand labels |
+| **E8** After the first answer | re-plan scenarios (rain), a prompt-injection set (promptfoo), online evals on production traces | limits kept when plans change; hostile text in a web page does not steer the agent | E6, real users for online evals |
