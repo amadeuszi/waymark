@@ -14,8 +14,8 @@ fit, the trap is wrong, not the system, so every trap is checked by code before 
 3. gate 1's own rail check (`check_towns.judge`) on each place: no car, direct train, train time;
 4. the fit check on each place that keeps those limits: gate 1's `fit_objects` with the item's rule
    (its Overpass filters, its tag match through `fit_matches`, or its lookup). For a tag rule, one
-   Overpass query first fetches the matching objects within PREFILTER_KM of all the places at once;
-   only places near one of them get the per-place query;
+   Overpass query first fetches the matching objects in a box around all the places, widened by
+   PREFILTER_KM; only places within PREFILTER_KM of one of them get the per-place query;
 5. the region and population limits, for the places that fit (a value that cannot be found counts
    as kept, so a trap is never passed by a missing fact).
 
@@ -30,7 +30,7 @@ from __future__ import annotations
 import argparse
 import contextlib
 import datetime as dt
-import json
+import math
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -186,6 +186,8 @@ def overpass_places_near(stations: list[dict], km: float) -> list[dict]:
         parts = "".join(f'node(area.pl)(around:{radius},{float(s["lat"]):.6f},{float(s["lon"]):.6f})'
                         f'["place"~"^({kinds})$"];' for s in batch)
         query = f'[out:json][timeout:180];area["ISO3166-1"="PL"][admin_level=2]->.pl;({parts});out body;'
+        print(f"  places near stations {start + 1}-{start + len(batch)} of {len(stations)} …",
+              file=sys.stderr, flush=True)
         for e in check_towns.overpass(query).get("elements", []):
             places[e["id"]] = {"id": e["id"], "lat": e["lat"], "lon": e["lon"], "tags": e.get("tags", {})}
     return list(places.values())
@@ -229,11 +231,15 @@ def gate1_rule(fit: dict) -> dict:
 
 
 def near_any_object(fit: dict, places: list[dict]) -> list[dict]:
-    """One Overpass query: the places with a matching object within PREFILTER_KM of their centre."""
-    ids = ",".join(str(place["id"]) for place in places)
-    radius = round(PREFILTER_KM * 1000)
-    parts = "".join(f.format(where=f"(around.p:{radius})") + ";" for f in fit["osm"]["filters"])
-    query = f"[out:json][timeout:180];node(id:{ids})->.p;({parts});out tags center;"
+    """One Overpass query: the places with a matching object within PREFILTER_KM of their centre.
+
+    The query asks for a box around all the places, widened by PREFILTER_KM, and the distances are
+    measured here: Overpass answers a box quickly, while `around` over hundreds of points can time out.
+    """
+    south, west, north, east = widened_box(places, PREFILTER_KM)
+    box = f"({south:.4f},{west:.4f},{north:.4f},{east:.4f})"
+    parts = "".join(f.format(where=box) + ";" for f in fit["osm"]["filters"])
+    query = f"[out:json][timeout:180];({parts});out tags center;"
     objects = []
     for e in check_towns.overpass(query).get("elements", []):
         if not fit_matches(fit["osm"]["match"], e.get("tags", {})):
@@ -244,6 +250,18 @@ def near_any_object(fit: dict, places: list[dict]) -> list[dict]:
     return [place for place in places
             if any(check_towns.km_between(place["lat"], place["lon"], o["lat"], o["lon"]) <= PREFILTER_KM
                    for o in objects)]
+
+
+def widened_box(places: list[dict], km: float) -> tuple[float, float, float, float]:
+    """(south, west, north, east) around the places, widened by at least `km` on every side."""
+    lats = [float(p["lat"]) for p in places]
+    lons = [float(p["lon"]) for p in places]
+    # km per degree, rounded down (110 instead of about 111.2) so the box is never too small; a degree of
+    # longitude is measured at the box's edge farthest from the equator, where it is shortest
+    dlat = km / 110.0
+    edge = max(abs(min(lats)), abs(max(lats))) + dlat
+    dlon = km / (110.0 * math.cos(math.radians(edge)))
+    return min(lats) - dlat, min(lons) - dlon, max(lats) + dlat, max(lons) + dlon
 
 
 # ---- command line -------------------------------------------------------------------------------

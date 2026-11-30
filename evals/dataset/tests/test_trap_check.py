@@ -12,6 +12,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from evals.dataset import trap_check
 from evals.dataset.fit_rule import fit_matches
@@ -147,6 +148,31 @@ class RuleShapeTest(unittest.TestCase):
         whs = trap_check.gate1_rule({"what": "UNESCO", "lookup": "world_heritage",
                                      "osm": {"filters": ["nwr{where}"], "match": {"heritage:operator": {"has": "whc"}}}})
         self.assertTrue(whs["wikidata_whs"])
+
+
+class PrefilterTest(unittest.TestCase):
+    def test_the_box_is_wide_enough_on_every_side(self):
+        south, west, north, east = trap_check.widened_box(PLACES, 30.0)
+        lats, lons = [p["lat"] for p in PLACES], [p["lon"] for p in PLACES]
+        self.assertGreaterEqual(km_between(min(lats), 20.0, south, 20.0), 30.0)
+        self.assertGreaterEqual(km_between(max(lats), 20.0, north, 20.0), 30.0)
+        # east-west, measured at the northern edge, where a degree of longitude is shortest
+        self.assertGreaterEqual(km_between(max(lats), min(lons), max(lats), west), 30.0)
+        self.assertGreaterEqual(km_between(max(lats), max(lons), max(lats), east), 30.0)
+
+    def test_only_places_near_a_matching_object_go_on(self):
+        answer = {"elements": [
+            {"type": "way", "id": 1, "center": {"lat": 50.52, "lon": 20.0}, "tags": {"historic": "castle"}},
+            {"type": "node", "id": 2, "lat": 50.0, "lon": 20.0, "tags": {"historic": "castle", "castle_type": "manor"}},
+        ]}
+        sent = []
+        with mock.patch.object(trap_check.check_towns, "overpass", lambda q: sent.append(q) or answer):
+            near = trap_check.near_any_object(trap_item()["fit"], PLACES)
+        self.assertEqual([p["tags"]["name"] for p in near], ["Zamkowo", "Pustkowo"],
+                         "Startowo is far from the castle, and the manor near it does not match")
+        self.assertEqual(len(sent), 1)
+        self.assertRegex(sent[0], r'^\[out:json\]\[timeout:180\];\(nwr\(\d+\.\d{4},\d+\.\d{4},\d+\.\d{4},\d+\.\d{4}\)'
+                                  r'\["historic"="castle"\];\);out tags center;$')
 
 
 class CommandTest(unittest.TestCase):
