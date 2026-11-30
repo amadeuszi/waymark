@@ -46,7 +46,7 @@ match `run.json`'s totals or whose grades do not cover every answer and every li
 
 **A system that did not run is never read as a score.** When every answer of a run is an error (a
 program that is not there, a missing key), `run` warns with the first error, and `report` shows
-the run as it is ("18 of 18, 18 errors"), warns, and exits 1.
+the run as it is ("18 of 18, 18 errors", with n/a in every metric cell), warns, and exits 1.
 
 **Systems** (`--system`):
 
