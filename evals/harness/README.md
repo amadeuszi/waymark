@@ -128,8 +128,8 @@ How to read them:
 - **Then q, the questions behind each share** (`n_questions` in `summary.json`). It differs by
   column: a town share counts the questions with a town decided, and fitting towns and pass^k
   leave out a question with a town not yet decided. Compare systems only on the questions they
-  share: gate 1's Gemini app finds 5.6 fitting towns over 5 q and ChatGPT 4.9 over 11 q, but on
-  Gemini's 5, ChatGPT finds 4.4.
+  share: gate 1's Gemini app finds 5.9 fitting towns over 10 q and ChatGPT 4.9 over 17 q, but on
+  Gemini's 10, ChatGPT finds 4.8.
 - **The interval is the honest number.** With a handful of questions, "0.0% [0.0–12.5]" means
   "somewhere between none and one in eight". Two systems differ only when the paired interval of
   the difference excludes 0 and the gap beats an A/A run (DESIGN.md 2.3).

@@ -1,26 +1,26 @@
 {
- "run_id": "20261130T1427Z-replay-gate1-maps-290624f",
- "created": "2026-11-30T14:27:26Z",
- "git_sha": "290624fbc09d3b292a9d389019297a42a9b5aa1f",
+ "run_id": "20261130T1842Z-replay-gate1-app_gemini-891c8ac",
+ "created": "2026-11-30T18:42:07Z",
+ "git_sha": "891c8accd9a4d03e9ece65d679fc43048175672b",
  "git_dirty": false,
  "system": {
-  "name": "replay:gate1/maps",
+  "name": "replay:gate1/app_gemini",
   "config": {
-   "recording": "evals/gate1/answers/maps.json",
-   "recording_sha256": "e71918b403d622fa6f421b0c6373f0a92ea7bb2ec5e2ef7ad21c24911d8552e7",
+   "recording": "evals/gate1/answers/app_gemini.json",
+   "recording_sha256": "722d9702a6ed61c27ddbd7f056ddf55039d83decd0da8a8dccd4916bb6e9bb27",
    "recorded_date": "2026-12-05",
-   "model": "gemini-4-neon"
+   "model": "Auto (the mode picker shows Auto: Adapts to your needs; no model name shown)"
   }
  },
  "models": [
-  "gemini-4-neon"
+  "Auto (the mode picker shows Auto: Adapts to your needs; no model name shown)"
  ],
  "prompt_sha256": null,
  "dataset": {
   "version": "v1",
   "split": "dev",
   "file": "evals/data/v1/dev.jsonl",
-  "sha256": "d7022a4f471020822fec0be0e491f757253c9c4855a5b6754cc2417ea8a06219"
+  "sha256": "9f15fa737b015e95e1350c4718bce831bc8a2f6b5f2057c0285c51e13c41ee61"
  },
  "travel_date": "2026-12-05",
  "timetable_sha256": "04488f41775c2adfd37492ba809e63d49417cc7df4dbd326f767f0f51692d662",
@@ -37,12 +37,12 @@
  "preregistered_commit": null,
  "totals": {
   "items": 18,
-  "answers": 2,
-  "skipped": 16,
-  "ok": 2,
+  "answers": 12,
+  "skipped": 6,
+  "ok": 12,
   "no_answer": 0,
   "error": 0,
-  "cost_usd": 0.531195,
-  "seconds": 0.008
+  "cost_usd": null,
+  "seconds": 0.024
  }
 }
