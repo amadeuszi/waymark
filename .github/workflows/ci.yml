@@ -1,0 +1,61 @@
+# CI for the eval (docs/eval/DESIGN.md 2.7): no secrets, no network calls of its own, no cost.
+# Pull requests only, never pull_request_target, so a fork's pull request never sees a secret.
+# Third-party actions are pinned to a full commit sha; the version is in the comment.
+name: CI
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  eval:
+    name: Unit tests, dev validation, replay eval
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.14"
+      - name: Unit tests (standard library only, no network, no keys)
+        run: python -m unittest
+      - name: Validate the dev split
+        run: python -m evals.dataset.validate evals/data/v1/dev.jsonl
+      - name: Replay eval against evals/replay/expected-summary.json
+        run: |
+          R="$RUNNER_TEMP/replay"
+          for s in maps maps_loop app_chatgpt app_gemini; do
+            python -m evals.harness run --system "replay:gate1/$s" --split dev --results-dir "$R"
+          done
+          for d in "$R"/*/; do
+            python -m evals.harness grade "$d" --offline --facts evals/replay/facts --results-dir "$R"
+          done
+          python -m evals.harness report --results-dir "$R" --expect evals/replay/expected-summary.json
+
+  tracing:
+    name: Tracing tests with the OpenTelemetry SDK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.14"
+      - name: Install the pinned OpenTelemetry SDK (hashes checked)
+        run: |
+          python -m pip install --require-hashes --only-binary=:all: -r evals/harness/requirements-tracing.txt
+      - name: The SDK is importable, so the tests below cannot skip
+        run: |
+          python -c "from evals.harness import tracing; assert tracing.otel_available(), 'no OpenTelemetry SDK'"
+      - name: Tracing tests, gen_ai.* attributes on a fake provider call included
+        run: python -m unittest -v evals.harness.tests.test_tracing evals.harness.tests.test_providers
