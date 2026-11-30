@@ -177,20 +177,26 @@ system: [`evals/harness/`](evals/harness/README.md).
 ## Development
 
 ```bash
-cp .env.example .env                  # your API keys go here; .env is never committed
+cp .env.example .env                  # API keys, for paid runs only; .env is never committed
 git config core.hooksPath .githooks   # turns on the secret check before each commit
+python3 -m unittest                   # all tests: Python 3.14, standard library, no network, no keys
 ```
 
-All changes go through pull requests. The plan for CI: pull request checks run on recorded model responses and need
-no API keys; the paid eval runs only when a maintainer approves it.
+All changes go through pull requests, and CI runs on each one with no secrets. Paid eval runs are started by
+hand, under a dollar cap in code and a spend cap at the provider.
 
 ## Data and licences
 
 - **Code:** [MIT](LICENSE).
-- **Travel guides:** [Wikivoyage](https://www.wikivoyage.org/), © Wikivoyage contributors,
-  [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 - **Map data:** [OpenStreetMap](https://www.openstreetmap.org/copyright), © OpenStreetMap contributors,
   [ODbL](https://opendatacommons.org/licenses/odbl/).
+- **Facts:** [Wikidata](https://www.wikidata.org/), [CC0](https://creativecommons.org/publicdomain/zero/1.0/).
+- **Rail timetable:** the Polish train timetable in GTFS by Mikołaj Kuranowski, from PKP PLK and Koleje
+  Mazowieckie data, under the operators' public-sector data terms. Attribution in the
+  [data card](evals/data/v1/DATA-CARD.md#sources-and-licences).
+- **Travel guides** (planned): [Wikivoyage](https://www.wikivoyage.org/), © Wikivoyage contributors,
+  [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 
-The Wikivoyage dump, the map extracts and the search index are not stored in this repo: scripts download and
-rebuild them.
+The timetable, the full map-data cache and the guide dump are not stored in this repo. The replay folder keeps
+only what the CI check needs: the OpenStreetMap and Wikidata answers gate 1 used, and station tables cut from the
+timetable.
