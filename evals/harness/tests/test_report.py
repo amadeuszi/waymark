@@ -109,6 +109,29 @@ class Summary(unittest.TestCase):
         self.assertEqual((m["pass_k"]["numerator"], m["pass_k"]["denominator"]), (1, 2))
         self.assertEqual((m["nothing_fits_said"]["value"], m["nothing_fits_said"]["denominator"]), (0.0, 1))
 
+    def test_errors_and_no_answers_are_counted_apart_and_named_in_answered(self):
+        # DESIGN.md 2.5: errors are their own share, never hidden among the answers.
+        answers = [answer("d01"), answer("d02", status="error", towns=0), answer("d03", status="no_answer", towns=0)]
+        summary = report.summarize(RECORD, answers, [town("d01")], resamples=100)
+        self.assertEqual(summary["answers"], {"ok": 1, "no_answer": 1, "error": 1})
+        self.assertEqual(result_problems("summary", {**summary, "run_id": RUN_ID}), [])
+        self.assertEqual(report.table_row(summary)[2], "3 of 18, 1 error, 1 no answer (dev, k=1)")
+        self.assertTrue(report.headline(summary).startswith("3 of 18 answered, 1 error, 1 no answer; "))
+        self.assertFalse(report.all_errors(summary))
+        m = summary["metrics"]
+        self.assertEqual((m["pass_k"]["numerator"], m["pass_k"]["denominator"]), (1, 3))  # both fail pass^k
+        self.assertEqual((m["fitting_towns"]["numerator"], m["fitting_towns"]["denominator"]), (1, 3))  # and find 0
+
+    def test_with_repeats_the_errors_are_counted_in_answers(self):
+        answers = [answer(q, r, status="error" if (q, r) == ("d02", 3) else "ok") for q in ("d01", "d02")
+                   for r in (1, 2, 3)]
+        summary = report.summarize({**RECORD, "k": 3}, answers, [], resamples=100)
+        self.assertEqual(report.table_row(summary)[2], "2 of 18, 1 error of 6 answers (dev, k=3)")
+
+    def test_only_ok_answers_say_nothing_more(self):
+        summary = report.summarize(RECORD, [answer("d01")], [town("d01")], resamples=100)
+        self.assertEqual(report.table_row(summary)[2], "1 of 18 (dev, k=1)")
+
     def test_fitting_towns_count_at_most_ten_per_answer(self):
         grades = [town("d01") for _ in range(12)] + [town("d02") for _ in range(4)] + [town("d02", fit="no")]
         m = report.summarize(RECORD, [answer("d01", towns=12), answer("d02", towns=5)], grades,
@@ -214,6 +237,19 @@ class Command(unittest.TestCase):
                 self.assertIn("n_questions", m)
                 self.assertNotIn("n_answered", m)  # answered stays the top-level count of questions answered
         self.assertEqual(summary["n_answered"], 1)
+
+    def test_a_run_whose_every_answer_is_an_error_is_shown_so_and_exits_1(self):
+        folder = RunFolder.create(self.root, "20261201T0000Z-fake-0000000")
+        folder.write_json(RUN, {**RECORD, "run_id": folder.run_id})
+        for item in ("d01", "d02"):
+            folder.append(ANSWERS, {**answer(item, status="error", towns=0), "error": "could not start 'nope'"})
+            folder.append(GRADES, answer_grade(item))
+        code, out, err = self.call()
+        self.assertEqual(code, 1)
+        self.assertIn("warning: 20261201T0000Z-fake-0000000: every answer is an error (2), so the system did not "
+                      "run and its shares measure nothing of it; the first: could not start 'nope'", err)
+        self.assertIn("2 of 18 answered, 2 errors;", out)
+        self.assertIn("| 2 of 18, 2 errors (dev, k=1) |", (self.root / "README.md").read_text(encoding="utf-8"))
 
     def test_an_ungraded_run_named_is_refused(self):
         self.make_run("20261201T0000Z-fake-0000000", graded=False)

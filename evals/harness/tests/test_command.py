@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 import datetime as dt
+import json
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
 from evals.harness.systems import RunContext, SystemSpecError, make_system
 from evals.harness.tests.answers import shape_problems
+from evals.harness.tests.test_interrupted import FACTS, call
 
 AGENT = Path(__file__).parent / "fixtures" / "command_agent.py"
 ITEM = {"id": "d01", "question": "Castles near Kraków on Saturday 12 December 2026?"}
@@ -62,3 +65,27 @@ class Command(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class AgentThatCannotStart(unittest.TestCase):
+    """The behavior verifier's repro: a program that is not there answers every item with an error.
+    `run` warns; `report` shows "18 of 18, 18 errors" and exits 1, so it never reads as a score."""
+
+    def test_every_answer_an_error_is_shown_and_report_exits_1(self):
+        missing = "python3 evals/harness/tests/fixtures/no_such_agent.py"
+        with tempfile.TemporaryDirectory() as root:
+            code, err = call("run", "--system", "command:agent", "--command", missing, "--split", "dev",
+                             "--results-dir", root)
+            self.assertEqual(code, 0, err)
+            self.assertIn("warning: every answer is an error, so the system did not run; the first: ", err)
+            self.assertIn("no_such_agent.py", err)
+            (folder,) = Path(root).iterdir()
+            code, err = call("grade", folder.name, "--offline", "--facts", str(FACTS), "--results-dir", root)
+            self.assertEqual(code, 0, err)
+            code, err = call("report", "--results-dir", root)
+            self.assertEqual(code, 1, err)
+            self.assertIn(f"warning: {folder.name}: every answer is an error (18), so the system did not run", err)
+            summary = json.loads((folder / "summary.json").read_text(encoding="utf-8"))
+            self.assertEqual(summary["answers"], {"ok": 0, "no_answer": 0, "error": 18})
+            table = (Path(root) / "README.md").read_text(encoding="utf-8")
+            self.assertIn("| `command:agent` | 18 of 18, 18 errors (dev, k=1) |", table)

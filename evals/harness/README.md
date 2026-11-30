@@ -44,6 +44,10 @@ grades, or none. `grade` refuses a run that did not finish (`run.json` has no to
 refuses, with exit 2 and before it writes any summary or the table, a folder whose answers do not
 match `run.json`'s totals or whose grades do not cover every answer and every listed town.
 
+**A system that did not run is never read as a score.** When every answer of a run is an error (a
+program that is not there, a missing key), `run` warns with the first error, and `report` shows
+the run as it is ("18 of 18, 18 errors"), warns, and exits 1.
+
 **Systems** (`--system`):
 
 | Spec | What it is | Costs |
@@ -74,7 +78,8 @@ The harness never looks inside a system: it hands over one item (with `{date}` f
   `{"item": {...}, "run": {"date": ..., "repeat": ..., "max_steps": ..., "deadline_seconds": ...}}`
   on stdin and prints one answer on stdout, shaped by
   [evals/schema/answer.schema.json](../schema/answer.schema.json). A timeout, a crash or bad JSON
-  becomes an `error` answer, never a crashed run. Example: `tests/fixtures/command_agent.py`.
+  becomes an `error` answer, never a crashed run: it fails pass^k, finds zero fitting towns, and
+  the table names it ("3 of 18, 1 error"). Example: `tests/fixtures/command_agent.py`.
 - **In Python:** add a module under `systems/` with a class that has `name` and
   `answer(item, ctx) -> dict` (build the dict with `make_answer`), and register a factory with
   `@register("<name>")`. Raise `SkipItem` when the system has nothing for an item. A system
@@ -96,7 +101,7 @@ local path: every row is written through `paths.public`, which names `$WAYMARK_D
 | `answers.jsonl` | one answer per item and repeat |
 | `grades.jsonl` | one row per town with gate 1's check-sheet columns (a verdict, value and source per limit, then the fit), the citation check, the deciding layer and the failure types; one row per answer for the answer-level checks |
 | `traces.jsonl` | the spans: `eval.run`, `eval.item`, `chat` for model calls, `eval.grade` with one `gen_ai.evaluation.result` event per verdict |
-| `summary.json` | each metric with its value, 95% interval, method, counts and `n_questions` (the questions behind it); `n_answered` of `n_items` |
+| `summary.json` | each metric with its value, 95% interval, method, counts and `n_questions` (the questions behind it); `n_answered` of `n_items`, and `answers` by status (`ok`, `no_answer`, `error`) |
 
 The metrics ([DESIGN.md 1.3](../../docs/eval/DESIGN.md#13-what-good-means-the-metrics)):
 
@@ -115,7 +120,9 @@ The metrics ([DESIGN.md 1.3](../../docs/eval/DESIGN.md#13-what-good-means-the-me
 How to read them:
 
 - **n answered first.** A replayed system is graded only on the questions it answered: gate 1's
-  `maps` answered 2 of 18.
+  `maps` answered 2 of 18. Errors (a crash, a timeout, the budget) and no-answers are named beside
+  it, as their own share (DESIGN.md 2.5): `maps_loop` reads "3 of 18, 1 error", since gate 1's
+  recording of q07 did not finish. Each fails pass^k and finds zero fitting towns.
 - **Then q, the questions behind each share** (`n_questions` in `summary.json`). It differs by
   column: a town share counts the questions with a town decided, and fitting towns and pass^k
   leave out a question with a town not yet decided. Compare systems only on the questions they

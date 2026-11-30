@@ -8,6 +8,11 @@
  "n_items": 18,
  "n_answered": 2,
  "n_skipped": 16,
+ "answers": {
+  "ok": 2,
+  "no_answer": 0,
+  "error": 0
+ },
  "towns": {
   "listed": 18,
   "counted": 18,

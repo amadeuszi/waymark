@@ -289,6 +289,9 @@ def cmd_run(args) -> int:
     print(f"{folder.run_id}: {total['answers']} answers ({total['ok']} ok, {total['no_answer']} no answer, "
           f"{total['error']} error), {total['skipped']} skipped, of {total['items']} items x {args.k}")
     print(f"  {folder.path}")
+    if total["error"] and total["error"] == total["answers"]:
+        print(f"warning: every answer is an error, so the system did not run; the first: "
+              f"{folder.rows(ANSWERS)[0]['error']}", file=sys.stderr)
     return 0
 
 
@@ -375,6 +378,11 @@ def cmd_report(args) -> int:
         report.write_summary(folder, summary)
         print(f"{folder.run_id}: {report.headline(summary)}")
     print(f"table: {report.write_table(args.results_dir)}")
+    failed = [(folder, summary) for folder, summary in zip(folders, summaries) if report.all_errors(summary)]
+    for folder, summary in failed:  # reported as they are (Answered says it), but never read as a score
+        print(f"warning: {folder.run_id}: every answer is an error ({summary['answers']['error']}), so the system "
+              f"did not run and its shares measure nothing of it; the first: {folder.rows(ANSWERS)[0]['error']}",
+              file=sys.stderr)
     if args.expect:
         try:
             expected = json.loads(args.expect.read_text(encoding="utf-8"))["summaries"]
@@ -385,8 +393,8 @@ def cmd_report(args) -> int:
             print(f"  {line}")
         print(f"replay check: {'FAILED, ' + str(len(found)) + ' differences' if found else 'the summaries match'} "
               f"({args.expect})")
-        return 1 if found else 0
-    return 0
+        return 1 if found or failed else 0
+    return 1 if failed else 0
 
 
 def main(argv: list[str] | None = None) -> int:

@@ -2,6 +2,11 @@
  "$comment": "The replay check (DESIGN.md 2.7): run, grade --offline --facts evals/replay/facts and report of gate 1's four systems on dev must give these summaries exactly (run_id aside). Rebuilt by `python3 -m evals.harness.replay_facts`; a pull request that changes it says why.",
  "summaries": {
   "replay:gate1/app_chatgpt": {
+   "answers": {
+    "error": 0,
+    "no_answer": 0,
+    "ok": 12
+   },
    "k": 1,
    "metrics": {
     "citations_valid": {
@@ -141,6 +146,11 @@
    }
   },
   "replay:gate1/app_gemini": {
+   "answers": {
+    "error": 0,
+    "no_answer": 0,
+    "ok": 12
+   },
    "k": 1,
    "metrics": {
     "citations_valid": {
@@ -280,6 +290,11 @@
    }
   },
   "replay:gate1/maps": {
+   "answers": {
+    "error": 0,
+    "no_answer": 0,
+    "ok": 2
+   },
    "k": 1,
    "metrics": {
     "citations_valid": {
@@ -419,6 +434,11 @@
    }
   },
   "replay:gate1/maps_loop": {
+   "answers": {
+    "error": 1,
+    "no_answer": 0,
+    "ok": 2
+   },
    "k": 1,
    "metrics": {
     "citations_valid": {
