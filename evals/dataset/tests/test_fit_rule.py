@@ -41,6 +41,17 @@ class FormTest(unittest.TestCase):
         self.assertFalse(fit_matches(match, {"gauge": "standard"}), "no number, no match")
         self.assertFalse(fit_matches(match, {}))
 
+    def test_missing(self):
+        self.keeps_and_drops({"water": {"missing": True}}, {"natural": "water"},
+                             {"natural": "water", "water": "river"})
+        self.keeps_and_drops({"name": {"missing": False}}, {"name": "Gopło"}, {"natural": "water"})
+
+    def test_starts(self):
+        match = {"name": {"starts": ["Jezioro", "Zalew"]}}
+        self.keeps_and_drops(match, {"name": "jezioro Lednickie"}, {"name": "Staw Młyński"})
+        self.assertTrue(fit_matches(match, {"name": "ZALEW Sulejowski"}), "case is ignored")
+        self.assertFalse(fit_matches(match, {}))
+
     def test_every_key_of_one_object(self):
         match = {"man_made": "tower", "tower:type": "observation"}
         self.keeps_and_drops(match, {"man_made": "tower", "tower:type": "observation"},
@@ -51,6 +62,27 @@ class FormTest(unittest.TestCase):
         self.keeps_and_drops(match, {"railway": "preserved", "gauge": "600"},
                              {"railway": "preserved", "gauge": "1435"})
         self.assertTrue(fit_matches(match, {"railway": "narrow_gauge"}))
+
+
+class SchemaAgreesTest(unittest.TestCase):
+    """Every form the matcher reads is one the item schema accepts, and no other."""
+
+    def test_schema_accepts_each_form(self):
+        import json
+        from pathlib import Path
+
+        from evals.dataset.jsonschema_lite import validate
+
+        schema = json.loads((Path(__file__).resolve().parents[2] / "schema" / "item.schema.json")
+                            .read_text(encoding="utf-8"))
+        tag_match = {"$ref": "#/$defs/tag_match", "$defs": schema["$defs"]}
+        good = {"a": "v", "b": {"not": "v"}, "c": {"in": ["v"]}, "d": {"has": "v"}, "e": {"below": 1},
+                "f": {"missing": True}, "g": {"starts": ["v"]}}
+        self.assertEqual(validate(good, tag_match), [])
+        self.assertTrue(fit_matches(good, {"a": "v", "c": "v", "d": "v", "e": "0", "g": "vv"}))
+        for bad in ({"a": {"like": "v"}}, {"a": {"missing": "yes"}}, {"a": {"starts": []}}):
+            with self.subTest(bad=bad):
+                self.assertTrue(validate(bad, tag_match))
 
 
 class BadRuleTest(unittest.TestCase):

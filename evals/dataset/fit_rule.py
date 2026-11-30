@@ -13,8 +13,14 @@ An item's `fit.osm` holds Overpass filters (which objects to fetch around a town
     "key": {"has": "v"}         the tag is a ";" list that contains v (parts are trimmed)
     "key": {"below": n}         the tag is a number below n; a ";" or "," list counts when its
                                 smallest number is below n, as gate 1's gauge check reads "600;750"
+    "key": {"missing": true}    the tag is not set ({"missing": false}: it is set)
+    "key": {"starts": ["a"]}    the tag starts with one of the values, ignoring case
     {...}                       every key of one match object must hold
     [{...}, {...}]              a list of match objects: any one of them is enough
+
+The last two forms go beyond the design's table: gate 1's lake rule (q08) keeps a named lake
+with water=lake or reservoir, or with no water tag and a name starting "Jezioro" or "Zalew",
+and the first five forms cannot say "no water tag" or "starts with".
 
 Gate 1 wrote each of these as Python per question (the FIT dict in evals/gate1/check_towns.py);
 here they are data, so a new question needs no code. A form this file does not know raises
@@ -57,6 +63,10 @@ def _holds(key: str, condition: object, value: str | None) -> bool:
     if form == "below":
         numbers = _numbers(value)
         return bool(numbers) and min(numbers) < wanted
+    if form == "missing":
+        return (value is None) == wanted
+    if form == "starts":
+        return value is not None and value.lower().startswith(tuple(w.lower() for w in wanted))
     raise ValueError(f"{key}: unknown match form {form!r}")
 
 
