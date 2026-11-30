@@ -264,6 +264,33 @@ centre, inside the 5.0 km town radius), Bochnia 21.5 min, Oświęcim 41 min, Kal
 direct. The search was limited to 6 km round each town, so it cannot miss an item within 3.0 km of a centre; the
 boundary test was not needed, because every town has an item within 3.0 km. Log: `data/gate1/check/fill-q02.log`.
 
+**The fill (2026-11-30, Gemini rows).** `check_towns.py fill --skip q02` from `82cc9c8` (no code change since the
+ChatGPT fill), same cache, 13:53-15:45 CET. Overpass was often "at capacity" (HTTP 502), so four lookups
+failed after their retries (Bielsko-Biała q03, Chojnów and Strzegom q05, Dobiegniew q08) and the same command was
+run again for them. Logs: `data/gate1/check/fill-gemini-*.log` (not committed). Two rows were settled by hand,
+each with its source in the row:
+- **Kalisz (q07), a same-name pick.** The checker's tie-break ("does best against the limits") took the village
+  Kalisz in Pomerania (node/31531981: 1 broken limit, 278 min to Kalisz Kaszubski), because the city of Kalisz
+  breaks 2. METHOD puts "the one the answer describes" first, and the answer describes the city in Greater
+  Poland (direct trains from Poznań in about 1 h 25 min, the Kaliska Kolej Dojazdowa narrow-gauge network), so
+  the row was re-run with `--place q07:Kalisz=node/1697928657`. The city's centre node is 2.53 km from Kalisz
+  station (the nearest with calls), so it breaks "no car" (2.0 km) and the train limit with it (no station in
+  range); no narrow-gauge line lies in the city or within 3.0 km, so it is also unfit. Either pick breaks a
+  limit, so the broken count does not depend on it; the unfit count does (the village was unfit too).
+- **Lubań (q05), population.** Its OSM node has no `wikidata` tag. The town's item, Q115723 ("city and urban
+  gmina of Poland"; its P402 is OSM relation 2993700, its P625 is 0.8 km from the node), was found with the
+  Wikidata search API; its latest P1082 is **20,096** (2021-03-31, the census; preferred rank), so it breaks
+  "under 20,000", by 96 residents (0.5%). The answer itself gave "~19,800". Flagged as near the line.
+- **Same-name places:** 30 Gemini rows had several OSM places of the name (and 23 ChatGPT rows, 7 each for
+  `maps` and `maps_loop`). Except Kalisz, every pick is the city or town the answer describes, and the checker's
+  tie-break took the same one; each row's `note` now says what the answer gives for it (a sight, a travel time,
+  a population) and `place_source` lists the other places, all villages elsewhere in Poland.
+- **Władysławowo (q09) is unfit** on the literal reading: the answer lists it as "gateway to Rozewie" and itself
+  places the lighthouse "in the village of Rozewie within the Władysławowo municipality"; Rozewie is a separate
+  village of the commune, outside the town's boundary and more than 3.0 km from its centre. Flagged: a commune
+  reading would make it fit.
+- **Rows left `unknown`: none.** `unchecked`: none.
+
 **Spot-check of train times against a journey planner (2026-11-29, ChatGPT rows).** Fifteen of the 69 rows
 (about one in five), one or more per question, chosen to cover every start station, near-limit times (Hel,
 Wolsztyn, Nowy Targ), changes and direct-only questions, were looked up on Koleo as in test A
