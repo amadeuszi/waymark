@@ -84,6 +84,14 @@ class BrokenSplitTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, f"{path}:3: id: expected string"):
             load.load_split("dev", root=self.root)
 
+    def test_an_empty_or_blank_only_split_is_refused(self):
+        for text in ("", "\n  \n\t\n"):
+            with self.subTest(text=text):
+                path = write_split(self.root, "dev", [text] if text else [])
+                with self.assertRaises(ValueError) as caught:
+                    load.load_split("dev", root=self.root)
+                self.assertEqual(str(caught.exception), f"{path}: item: no items (the file is empty or blank)")
+
     def test_unknown_split_and_missing_file(self):
         with self.assertRaisesRegex(ValueError, "unknown split 'test'"):
             load.load_split("test")

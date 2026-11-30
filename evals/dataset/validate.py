@@ -12,6 +12,7 @@ repo commits in evals/data/v1/heldout.sha256: an edited or swapped copy is a pro
 
 Beyond the schema (evals/schema/item.schema.json):
 
+* a file holds at least one item (an empty or blank-only file is a problem, never "0 items valid");
 * ids are unique in a file, and their letter matches the split (d = dev, h = heldout);
 * the split matches the file (dev.jsonl holds dev items, heldout.jsonl held-out items);
 * a held-out item is new: gate 1's questions are public, so none may come back as held-out;
@@ -84,6 +85,8 @@ def check_file(path: Path, split: str | None = None, *, check_hash: bool = False
     if split is None and path.stem in SPLITS:
         split = path.stem
     lines, problems = read_jsonl(path)
+    if not lines and not problems:
+        problems.append(f"{path}: item: no items (the file is empty or blank)")
     problems += check_items(path, lines, split)
     if check_hash and split == "heldout" and (problem := heldout_hash_problem(path)):
         problems.insert(0, problem)
