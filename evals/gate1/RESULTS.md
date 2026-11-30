@@ -2,8 +2,10 @@
 
 Written on 2026-11-30, after the run. The pre-registration ([`README.md`](README.md), [`METHOD.md`](METHOD.md),
 [`BASELINES.md`](BASELINES.md)) was frozen at commit `f52ec6e`; the dated log is [`RUN-LOG.md`](RUN-LOG.md).
-Every number here is computed from files in this folder: the check sheet as of `ccce104`, the answers files, and
-`score.py`. The command for each number is in [section 12](#12-how-to-reproduce).
+The counts, shares, verdicts and API costs come from files in this folder: the check sheet (its decisions as of
+`ccce104`; its `recheck` column filled at `9ab4bd0`), the answers files, and `score.py`. The whole-gate spend comes
+from the spend ledger, which is not committed (section 8). [Section 12](#12-how-to-reproduce) gives the commands
+and says which numbers they print and which are counted from the same files without a command of their own.
 
 ## Summary
 
@@ -80,8 +82,8 @@ in `score.py` do not change. A mistake found later is reported as a dated deviat
 fixed silently (D1–D6, [section 9](#9-deviations)). Anyone can check this: the command in
 [section 12](#12-how-to-reproduce) shows that since `f52ec6e` those files, `run.py` and `train_time.py` have not
 changed, except one line in `README.md` that links to this file. The code enforced it too: `run.py` asks real
-questions only with `--confirm-preregistered`, on a clean tree, at a commit that is on a remote branch, and it
-writes that commit into every API answers file.
+questions only with `--confirm-preregistered`, with no uncommitted changes in `README.md`, `queries.json` and
+`run.py`, at a commit that is on a remote branch, and it writes that commit into every API answers file.
 
 **Written after answers were seen:** the town checker `check_towns.py` and its tests, the check sheet, the run
 log, and this file. The checker reads only frozen fields; why that is still a threat is in
@@ -107,9 +109,10 @@ for a plain `TOWNS:` … `END` list, so a script can read it ([`METHOD.md`](METH
   fixed after those 12. It came out as the ChatGPT app (section 6).
 - **The apps were used as they open:** no model, mode or tool switch was changed by hand. Each question went
   into a fresh **temporary chat**, typed as a person would, with one answer, no follow-up and no regenerate.
-  Both apps searched the web on their own (source chips or search status in the answers); neither mentioned a
-  map tool. The answer text was saved and an agent read the towns off it into
-  `answers/app_gemini.json` and `answers/app_chatgpt.json`.
+  Both apps searched the web on their own (source chips or search status in the answers). The Gemini app never
+  mentioned Google Maps. The ChatGPT app named no map tool, but its answers often embedded a map with a pin per
+  town or sight (every reserve answer but r04, and several main answers). The answer text was saved and an
+  agent read the towns off it into `answers/app_gemini.json` and `answers/app_chatgpt.json`.
 - Two API systems were designed but **not run, for the budget**: `search` (Google Search only) and `no_tools`.
   Why: [`BASELINES.md`](BASELINES.md) and [`RUN-LOG.md`](RUN-LOG.md#2026-11-29-dry-run-and-the-budget).
 
@@ -378,12 +381,12 @@ second rule.
 | Threat | What it does to the result | What limits it |
 |---|---|---|
 | **Rival A rests on 2 of 5 questions** (D1): 18 towns, two start cities (Kraków, Wrocław), two kinds of sight (castles, a national park) | it supports one narrow claim: on these two questions the loop listed no town that breaks a limit. It does not support "a self-checking agent keeps limits" in general: 0 of 18 is consistent with a broken rate up to about 18% | the decision does not depend on it: rival B says stop, so the decision is STOP whatever A says. A's verdict would matter only for THIN or GO |
-| **Check code written after the answers were seen**: `check_towns.py` (the fit tags, region, population and direct-train cells of q02–q12, and all of r01–r06) | code written with the answers on disk could lean toward them, even without intent; for example in how "the town's own boundary" is found | it reads only frozen fields from [`queries.json`](queries.json) and the readings of [`METHOD.md`](METHOD.md); it was unit-tested on made-up places, and no real row went through it before it was committed; the frozen files are unchanged (section 12); the independent re-check (section 11) |
+| **Check code written after the answers were seen**: all of `check_towns.py`, after test A's answers; its code for q02, q03, q05, q06, q08, q10 and q12 (fit tags, region, population and direct-train cells) also after the chat apps' main answers, and its code for r01–r06 after the reserve answers | code written with the answers on disk could lean toward them, even without intent; for example in how "the town's own boundary" is found | it reads only frozen fields from [`queries.json`](queries.json) and the readings of [`METHOD.md`](METHOD.md); it was unit-tested on made-up places, and no real row went through it before it was committed; the frozen files are unchanged (section 12); the independent re-check (section 11) |
 | **Agents and code checked everything; no person did** | an agent error is caught only by another agent or by code | the independent re-check (73 rows on an independent path, no cell changed); every cell names its source, so anyone can re-check any row |
 | **One snapshot of the open data**: OpenStreetMap and Wikidata as queried on 2026-11-29/30, the timetable feed of 2026-11-29 | a later re-check may disagree on single cells without anyone having erred; the publisher replaces the feed, so this exact version may not be downloadable later | the feed's version and hash, and each Overpass answer's date, are in the rows; the feed's size and download date are in [`METHOD.md`](METHOD.md); the eval harness ([`evals/harness/`](../harness/README.md), added by pull request [#5](https://github.com/amadeuszi/waymark/pull/5)) stores the map and timetable facts gate 1 used, for replay (section 12) |
 | **App versions not pinned**: neither app showed a model name; the ChatGPT plan was not recorded; the Gemini app ran on two days (D3); ChatGPT's reserve round ran about 21 hours after its main questions | the app results are a dated snapshot, not a repeatable benchmark; account, location and personalisation (D4) may have shaped answers | app, plan, mode and dates recorded in [`RUN-LOG.md`](RUN-LOG.md#test-b-chat-apps); temporary chats; one fixed procedure |
 | **"Unfit" is a tag test**: a real sight tagged otherwise counts as unfit (section 5), and the reading has no season (Gniezno's outdoor pools count in December) | the unfit shares lean high, that is toward "go"; this cannot have produced the STOP | sensitivity (section 7) |
-| **Train times checked against Koleo**, a ticket site, not the infrastructure manager's own planner | a timetable error could pass or break a row | the fill's spot-check: 39 of 40 journeys agree to the minute; the independent re-check: 91 of 92; no row breaks a train limit by its travel time |
+| **Train times checked against Koleo**, a ticket site, not the infrastructure manager's own planner | a timetable error could pass or break a row | the fill's spot-check: 39 of 40 journeys agree to the minute; the independent re-check: the train times of 91 of 92 rows (76 of 77 distinct journeys); no row breaks a train limit by its travel time |
 | **One run per question; one date, one country, English only; questions written by the agent that set up the test** | another run, date or wording could land elsewhere; nothing here speaks for other countries, models or languages | the questions were written blind, before any system was asked |
 | **The API system got a format request, the apps did not** | not the very same prompt | the question and the request are identical; the format request only asks for a list |
 
@@ -403,30 +406,44 @@ Wikidata entity pages, and Koleo for train times. The full record, row by row: [
 | also: the train time of every reserve row with a journey to compare | 32 |
 
 - **No `pass` / `break` and no `yes` / `no` changed.** All 34 broken or unfit rows are confirmed, the close calls
-  among them too: Ruda Śląska (2.02 km), Kalisz (2.52 km), Pleszew, Kórnik, Władysławowo, Grodzisk Wielkopolski.
-- **91 of 92 train journeys agree with Koleo to the minute**, every reserve journey among them.
+  among them too: Ruda Śląska (2.02 km), Kalisz, Pleszew, Kórnik, Władysławowo, Grodzisk Wielkopolski. Kalisz's
+  centre is 2.52 km from the station's OpenStreetMap node in the re-check and 2.53 km from the timetable's
+  position of the same station in the sheet (section 5): the two sources place stations up to a few tens of
+  metres apart.
+- **The train times of 91 of 92 rows agree with Koleo to the minute** (76 of 77 distinct journeys: some rows
+  share a journey), every reserve row among them.
 - **One cell is not confirmed: Lubań's train time** (q05, Gemini app). Koleo does not list the feed's 130-minute
   journey; it shows 103 minutes with a 4.5-minute change (under the 5-minute minimum) and 140-minute direct
   trains. The row breaks its population cap anyway, so its status does not change. It does make the sensitivity
   row "Lubań passes 'under 20,000'" (section 7) optimistic: without that journey, Lubań would break its train
   limit instead.
 - **No verdict changes:** rival A stop, rival B stop, decision **STOP**. The scores above are final for gate 1.
-- The re-check is recorded in `RECHECK.md`, not in the sheet's `recheck` column: the sheet stays exactly as it
-  was scored, so `score.py` still prints "0 re-checked".
+- **The sheet records it too**, as METHOD's step 6 names: the `recheck` column of the 73 rows reads "agree"
+  (for Lubań: "agree; train journey not confirmed"), with a pointer to `RECHECK.md` (commit `9ab4bd0`). No other
+  cell changed, so `score.py score` prints "73 re-checked" and the same shares and decision.
 
 ## 12. How to reproduce
 
-Python 3, standard library only, from the repo root on branch `gate-1`. The first four commands need no network
-and no key, and give every number in sections 5, 6 and 8:
+Python 3, standard library only, from the repo root on branch `gate-1`. These four commands need no network and
+no key:
 
 ```sh
 python3 -m unittest                                  # all tests
 git diff --stat f52ec6e -- evals/gate1/README.md evals/gate1/queries.json evals/gate1/BASELINES.md \
     evals/gate1/METHOD.md evals/gate1/score.py evals/gate1/run.py evals/gate1/train_time.py
                                                      # only README.md: one line, the link to this file
-python3 evals/gate1/score.py score                   # sections 5 and 6, ending in "DECISION: STOP"
-python3 evals/gate1/score.py cost                    # section 8, per question and round
+python3 evals/gate1/score.py score                   # rows and "73 re-checked"; the shares per system, both
+                                                     # rivals' verdicts, "DECISION: STOP"; then the
+                                                     # deviation lines and the cost table
+python3 evals/gate1/score.py cost                    # section 8: tokens and US$ per question and round
 ```
+
+They print the counts, shares and verdicts of sections 5 and 6 and section 8's tokens and US$ per round. The
+rest has no command of its own and is counted from the same files: the per-question table (the sheet's rows by
+question), the intervals (section 10, from those counts), the sensitivity rows (section 7: `score.py score
+--sheet <copy>` on a copy with the named cells flipped), and, from the answers file, the grounded queries, the
+seconds per round and the US$ with no free queries (US$ plus $14 per 1,000 grounded queries). The whole-gate
+spend comes from the spend ledger (`run.py --report`), which is not committed.
 
 `score.py` reads every answers file in `answers/`. The run log used `--answers-dir` with a scratch copy of the
 four files while the Gemini app was unfinished; with all four complete, both give the same output.
