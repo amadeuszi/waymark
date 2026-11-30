@@ -9,7 +9,9 @@ never edited.
 * **Online** (the default on the maintainer's machine), a lookup not yet stored is fetched once
   by gate 1's own code and stored with its date: the cache is append-only. The names a run lists
   are searched first in batches (`prefetch_places`), as gate 1 searched a question's names in
-  one query, so the public Overpass API is asked once per batch rather than once per town.
+  one query, so the public Overpass API is asked once per batch rather than once per town. A
+  lookup that failed (after gate 1's own retries) is not asked again in the same grade: the towns
+  that need it are left ungraded at once, instead of each waiting out the same busy service.
 * **Offline** (`--offline`, and always in CI), a lookup not stored raises `FactsMissing`, naming
   it, instead of calling the network.
 
@@ -56,6 +58,7 @@ class Facts:
         self.gtfs = Path(gtfs) if gtfs else None
         self.used: set[Path] = set()
         self.places_seen: list[tuple[float, float]] = []  # every candidate place, for trimming the stations
+        self.failed: dict[str, Exception] = {}  # lookups that failed in this grade: raised again, not re-asked
         self._searched: dict[str, list[dict]] | None = None
         self._gate1_tables = self._gate1_station_tables()
 
@@ -84,14 +87,24 @@ class Facts:
             raise FactsMissing(f"offline, and no stored answer for {what} ({path.name})")  # no folder: rows are committed
         return None
 
+    def _fetch_once(self, name: str, fetch) -> dict:
+        """Gate 1's fetch (it retries, then stores); a failure is remembered and raised again."""
+        if name in self.failed:
+            raise self.failed[name]
+        try:
+            answer = fetch()
+        except Exception as error:
+            self.failed[name] = error
+            raise
+        self.used.add(self.cache / name)
+        return answer
+
     def _overpass(self, fetch):
         def overpass(query: str, *args, **kwargs) -> dict:
             path = self._stored(cache_name(query), f"the Overpass query {query[:80]!r}")
             if path:
                 return json.loads(path.read_text(encoding="utf-8"))["answer"]
-            answer = fetch(query, *args, **kwargs)  # gate 1's own: fetches and stores
-            self.used.add(self.cache / cache_name(query))
-            return answer
+            return self._fetch_once(cache_name(query), lambda: fetch(query, *args, **kwargs))
         return overpass
 
     def _fetch_json(self, fetch):
@@ -99,9 +112,7 @@ class Facts:
             path = self._stored(cache_name(cache_key, "wd-"), f"the Wikidata lookup {cache_key[:80]!r}")
             if path:
                 return json.loads(path.read_text(encoding="utf-8"))["answer"]
-            answer = fetch(url, cache_key, *args, **kwargs)
-            self.used.add(self.cache / cache_name(cache_key, "wd-"))
-            return answer
+            return self._fetch_once(cache_name(cache_key, "wd-"), lambda: fetch(url, cache_key, *args, **kwargs))
         return fetch_json
 
     # ---- places by name -----------------------------------------------------------------

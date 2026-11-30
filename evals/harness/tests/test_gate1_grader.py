@@ -216,6 +216,24 @@ class FakeFacts(unittest.TestCase):
                         with self.assertRaises(type(error)):
                             grader.town(ITEM, "Zamkowo")
 
+    def test_a_lookup_that_failed_is_not_asked_again_in_the_same_grade(self):
+        # A busy service (WDQS answering 429 for 1,000 s) must not be retried for every town that needs it.
+        calls = []
+
+        def busy(*args, **kwargs):
+            calls.append(args[0])
+            raise urllib.error.HTTPError("https://query.wikidata.org/sparql", 429, "Too Many Requests", {}, None)
+
+        facts = Facts(self.folder / "busy", offline=False)
+        with mock.patch.object(ct, "overpass", busy), mock.patch.object(ct, "fetch_json", busy), facts.use():
+            for _ in range(3):
+                with self.assertRaises(urllib.error.HTTPError):
+                    ct.fetch_json("https://query.wikidata.org/sparql?q", "the same SPARQL")
+                with self.assertRaises(urllib.error.HTTPError):
+                    ct.overpass("[out:json];node(1);out;")
+        self.assertEqual(len(calls), 2)  # once each, then the stored failure is raised at once
+        self.assertEqual(len(facts.failed), 2)
+
     def test_gate1_globals_are_put_back(self):
         before = (ct.CHECK_DIR, ct.CACHE_DIR, ct.overpass, dict(ct.QUERIES))
         self.grade(["Zamkowo"], offline=False)
