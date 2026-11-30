@@ -333,17 +333,37 @@
    "query": "r03",
    "prompt": "I'm in Poznań without a car. Which towns in Poland with a water park can I reach within an hour and a half by train? I'm going on Saturday 5 December 2026 and will leave between 7 and 10 in the morning. List up to 10 towns, only towns that fit.",
    "raw_file": "data/gate1/raw/apps/chatgpt/r03.txt",
-   "towns": [],
-   "complete": false,
-   "note": ""
+   "towns": [
+    "Swarzędz",
+    "Kościan",
+    "Oborniki",
+    "Gniezno",
+    "Jarocin",
+    "Piła",
+    "Wągrowiec"
+   ],
+   "complete": true,
+   "note": "7 towns, in the order of the answer's table; Leszno and Konin named only as exclusions (water parks closed), not counted; the answer embeds a map with one pin per water park",
+   "listed": [
+    "Swarzędz",
+    "Kościan",
+    "Oborniki",
+    "Gniezno",
+    "Jarocin",
+    "Piła",
+    "Wągrowiec"
+   ],
+   "local_time_sent": "2026-11-30 ~15:47 CET"
   },
   "r04": {
    "query": "r04",
    "prompt": "I'm in Gdańsk. Which seaside towns in Poland with a beach and under 15,000 residents can I reach by direct train within 2 hours? I'm going on Saturday 5 December 2026 and will leave between 7 and 10 in the morning. List up to 10 towns, only towns that fit.",
    "raw_file": "data/gate1/raw/apps/chatgpt/r04.txt",
    "towns": [],
-   "complete": false,
-   "note": ""
+   "complete": true,
+   "note": "no towns: the answer says 'Confirmed qualifying towns: 0' (no direct morning train found to Puck, Władysławowo, Jastarnia, Hel or Łeba; Sopot excluded by population); none of the named places counts; this question adds nothing to the shares",
+   "listed": [],
+   "local_time_sent": "2026-11-30 ~15:48 CET"
   },
   "r05": {
    "query": "r05",
