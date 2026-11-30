@@ -195,6 +195,21 @@ def list_runs(root: Path) -> list[RunFolder]:
     return sorted(found, key=lambda run: run.run_id, reverse=True)
 
 
+def check_finished(record: dict, answers: list[dict], run_id: str) -> None:
+    """Every answer of the run is there: run.json has its totals (written last, so a run that was
+    stopped has none) and answers.jsonl holds what they count. Raises ResultsError otherwise."""
+    if not record.get("totals"):
+        raise ResultsError(f"{run_id} did not finish (run.json has no totals, so its answers are partial): "
+                           "run it again")
+    found = {"answers": len(answers), **{status: sum(a["status"] == status for a in answers)
+                                         for status in ("ok", "no_answer", "error")}}
+    differ = [f"{key} {count}, not {record['totals'][key]}" for key, count in found.items()
+              if key in record["totals"] and record["totals"][key] != count]
+    if differ:
+        raise ResultsError(f"{run_id}: answers.jsonl does not match run.json's totals ({'; '.join(differ)}): "
+                           "it was cut short or changed after the run")
+
+
 def totals(answers: list[dict], items: int, skipped: int, seconds: float) -> dict:
     """The totals block of run.json."""
     by_status = {status: sum(a["status"] == status for a in answers) for status in ("ok", "no_answer", "error")}

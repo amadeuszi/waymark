@@ -12,6 +12,10 @@ decided, except that a `place` break makes the other cells n/a. So a town with a
 an `unknown` cell is left out of the shares, as gate 1 would not score it; its answer still fails
 pass^k, since one definite break is enough for that.
 
+Only a complete folder is reported: the run finished (run.json has its totals, and answers.jsonl
+holds what they count) and every answer has its answer row and one row per listed town in
+grades.jsonl. Anything less is refused, so a stopped run or grade never reads as a smaller result.
+
 Intervals (DESIGN.md 2.3): pooled shares and means resample whole questions (the cluster
 bootstrap, 10,000 resamples, the run's seed); one value per question uses Wilson. The summary
 holds no clock time, so the same grades always give the same file (the replay check in CI).
@@ -19,12 +23,13 @@ holds no clock time, so the same grades always give the same file (the replay ch
 
 from __future__ import annotations
 
-from collections import defaultdict
+from collections import Counter, defaultdict
 from pathlib import Path
 
 from evals.harness import stats
 from evals.harness.graders.gate1 import CELLS
-from evals.harness.results import ANSWERS, GRADES, RUN, SUMMARY, ResultsError, RunFolder, list_runs
+from evals.harness.results import (ANSWERS, GRADES, RUN, SUMMARY, ResultsError, RunFolder, check_finished,
+                                   list_runs)
 
 LIMITS = tuple(cell for cell in CELLS if cell != "fit")
 MAX_FITTING = 10  # 1.3: at most 10 towns count per question
@@ -155,13 +160,46 @@ def summarize(record: dict, answers: list[dict], grades: list[dict], resamples: 
     }
 
 
-def report_run(folder: RunFolder, resamples: int = stats.RESAMPLES) -> dict:
-    """Write summary.json for one run; its grades must exist."""
+def check_graded(run_id: str, answers: list[dict], grades: list[dict]) -> None:
+    """Every answer has its answer row and one town row per town it lists, and every row grades an
+    answer of the run. Raises ResultsError otherwise (a grade cut short, or rows from another run)."""
+    want_answer, want_towns = Counter(), Counter()
+    for answer in answers:
+        key = (answer["item_id"], answer["repeat"])
+        want_answer[key] += 1
+        want_towns[key] += len(answer["towns"]) if answer["status"] == "ok" else 0
+    got_answer = Counter((r["item_id"], r["repeat"]) for r in grades if r["kind"] == "answer")
+    got_towns = Counter((r["item_id"], r["repeat"]) for r in grades if r["kind"] == "town")
+    again = f"grade it again: `grade {run_id}`"
+    short = [key for key in want_answer if (got_answer[key], got_towns[key]) != (want_answer[key], want_towns[key])]
+    if short:
+        raise ResultsError(f"{run_id}: grades.jsonl is incomplete: {len(short)} of {len(want_answer)} answers have "
+                           f"no full grade (first: {short[0][0]} repeat {short[0][1]}); {again}")
+    other = sorted((set(got_answer) | set(got_towns)) - set(want_answer))
+    if other:
+        raise ResultsError(f"{run_id}: grades.jsonl grades answers that answers.jsonl does not hold ({len(other)}, "
+                           f"first: {other[0][0]} repeat {other[0][1]}); {again}")
+
+
+def summarize_folder(folder: RunFolder, resamples: int = stats.RESAMPLES) -> dict:
+    """summary.json for one graded run, once the folder is checked complete; nothing is written."""
     if not folder.has(GRADES):
         raise ResultsError(f"{folder.run_id} is not graded yet: run `grade {folder.run_id}` first")
-    summary = summarize(folder.read_json(RUN), folder.rows(ANSWERS), folder.rows(GRADES), resamples)
+    record, answers, grades = folder.read_json(RUN), folder.rows(ANSWERS), folder.rows(GRADES)
+    check_finished(record, answers, folder.run_id)
+    check_graded(folder.run_id, answers, grades)
+    return summarize(record, answers, grades, resamples)
+
+
+def write_summary(folder: RunFolder, summary: dict) -> None:
     folder.clear(SUMMARY)
     folder.write_json(SUMMARY, summary)
+
+
+def report_run(folder: RunFolder, resamples: int = stats.RESAMPLES) -> dict:
+    """Write summary.json for one run; the folder must be complete (summarize_folder)."""
+    summary = summarize_folder(folder, resamples)
+    write_summary(folder, summary)
     return summary
 
 

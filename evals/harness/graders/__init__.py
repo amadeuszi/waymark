@@ -20,7 +20,7 @@ from evals.harness import tracing
 from evals.harness.graders.citations import grade_claims
 from evals.harness.graders.facts import Facts
 from evals.harness.graders.gate1 import CELLS, Gate1Grader, blank_cells, failures, is_graded, is_network_trouble, note
-from evals.harness.results import ANSWERS, GRADES, RUN, SUMMARY, TRACES, RunFolder
+from evals.harness.results import ANSWERS, GRADES, RUN, SUMMARY, TRACES, RunFolder, check_finished
 
 LAYER = "code"
 
@@ -88,6 +88,7 @@ def grade_run(folder: RunFolder, items: dict[str, dict], facts: Facts, tracing_b
     record = folder.read_json(RUN)
     date = dt.date.fromisoformat(record["travel_date"])
     answers = folder.rows(ANSWERS)
+    check_finished(record, answers, folder.run_id)  # a run that was stopped is run again, not graded
     missing = sorted({a["item_id"] for a in answers} - set(items))
     if missing:
         raise GradeError(f"answers to items not in the dataset: {', '.join(missing)} (is --data-root the "

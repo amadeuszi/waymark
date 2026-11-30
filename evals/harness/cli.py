@@ -357,10 +357,10 @@ def cmd_report(args) -> int:
         folders = [folder for folder in results.list_runs(args.results_dir) if folder.has(GRADES)]
         if not folders:
             raise UsageError(f"no graded run under {args.results_dir}: run `grade <run_id>` first")
-    summaries = []
-    for folder in folders:
-        summaries.append(report.report_run(folder))
-        print(f"{folder.run_id}: {report.headline(summaries[-1])}")
+    summaries = [report.summarize_folder(folder) for folder in folders]  # all checked before any is written
+    for folder, summary in zip(folders, summaries):
+        report.write_summary(folder, summary)
+        print(f"{folder.run_id}: {report.headline(summary)}")
     print(f"table: {report.write_table(args.results_dir)}")
     if args.expect:
         try:

@@ -65,7 +65,8 @@ class EveryFailureType(unittest.TestCase):
         self.facts_dir = root / "facts"
         write_stations(self.facts_dir, Facts(self.facts_dir))
         self.folder = RunFolder.create(root / "results", "20261201T0000Z-fake-0000000")
-        self.folder.write_json(RUN, {"run_id": self.folder.run_id, "travel_date": DAY.isoformat()})
+        self.folder.write_json(RUN, {"run_id": self.folder.run_id, "travel_date": DAY.isoformat(),
+                                     "totals": {"answers": 4}})
         osm = [{"text": "a castle", "source": "https://www.openstreetmap.org/way/1"}]
         answers = [
             answer("d01", [("Zamkowo", osm), ("Daleko", []), ("Pustki", []), ("Nibylandia", []),

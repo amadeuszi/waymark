@@ -38,6 +38,12 @@ is committed: the scores of record.
 Answering and grading are separate on purpose: a grader fix re-grades old answers without paying
 for them again. `python3 -m evals.harness <command> --help` lists every option.
 
+**A stopped command is never reported as a result.** `grade` writes `grades.jsonl` whole (it fills
+`grades.jsonl.partial` and renames it at the end), so a grade that is stopped leaves the previous
+grades, or none. `grade` refuses a run that did not finish (`run.json` has no totals), and `report`
+refuses, with exit 2 and before it writes any summary or the table, a folder whose answers do not
+match `run.json`'s totals or whose grades do not cover every answer and every listed town.
+
 **Systems** (`--system`):
 
 | Spec | What it is | Costs |
