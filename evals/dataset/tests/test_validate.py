@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import io
 import json
 import shutil
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from evals.dataset import validate
 from evals.dataset.load import DEFAULT_ROOT
@@ -71,6 +73,26 @@ class CommandTest(unittest.TestCase):
                 self.assertEqual(out.splitlines(), [f"{path}: item: no items (the file is empty or blank)"])
                 self.assertIn("1 problem(s) in 0 item(s)", err)
 
+    def commit_hash_of(self, path: Path) -> None:
+        committed = self.root / "heldout.sha256"
+        committed.write_text(hashlib.sha256(path.read_bytes()).hexdigest() + "  heldout.jsonl\n", encoding="utf-8")
+        patch = mock.patch.object(validate, "HELDOUT_HASH_PATH", committed)
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def test_a_file_of_heldout_items_is_hash_checked_whatever_its_name(self):
+        path = self.root / "copy.jsonl"
+        path.write_text(json.dumps(heldout_item(1)) + "\n", encoding="utf-8")
+        self.commit_hash_of(path)
+        self.assertEqual(self.run_main(path)[0], 0, "the committed file passes")
+        path.write_text(json.dumps(heldout_item(1)) + "\n" + json.dumps(heldout_item(2)) + "\n", encoding="utf-8")
+        code, out, _ = self.run_main(path)
+        self.assertEqual(code, 1)
+        self.assertIn(f"{path}: sha256: the file hashes to", out)
+        mixed = self.root / "mixed.jsonl"  # items of both splits: not a held-out file
+        mixed.write_text(json.dumps(item(1)) + "\n" + json.dumps(heldout_item(2)) + "\n", encoding="utf-8")
+        self.assertNotIn("sha256", self.run_main(mixed)[1])
+
     def test_an_unreadable_file_exits_2(self):
         code, _, err = self.run_main(self.root / "missing.jsonl")
         self.assertEqual(code, 2)
@@ -79,6 +101,7 @@ class CommandTest(unittest.TestCase):
     def test_several_files_and_a_forced_split(self):
         path = self.root / "items.jsonl"
         path.write_text(json.dumps(heldout_item(1)) + "\n", encoding="utf-8")
+        self.commit_hash_of(path)
         self.assertEqual(self.run_main(DEV, path)[0], 0, "a file named otherwise uses each item's split")
         code, out, _ = self.run_main("--split", "dev", path)
         self.assertEqual(code, 1)

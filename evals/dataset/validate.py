@@ -7,7 +7,8 @@
 Exit 0 when every file is valid, 1 when any problem is found (one line each, as
 `file:line: field: problem`), 2 when a file cannot be read.
 
-A held-out file (named heldout.jsonl, or checked with --split heldout) must also be the file whose sha256 the
+A held-out file (named heldout.jsonl, checked with --split heldout, or holding only items whose split is
+"heldout", whatever its name) must also be the file whose sha256 the
 repo commits in evals/data/v1/heldout.sha256: an edited or swapped copy is a problem.
 
 Beyond the schema (evals/schema/item.schema.json):
@@ -93,7 +94,10 @@ def check_file(path: Path, split: str | None = None, *, check_hash: bool = False
     if not lines and not problems:
         problems.append(f"{path}: item: no items (the file is empty or blank)")
     problems += check_items(path, lines, split)
-    if check_hash and split == "heldout" and (problem := heldout_hash_problem(path)):
+    # a held-out file is recognised by its name, by the split asked for, or by what its items say
+    held_out = split == "heldout" or (split is None and bool(lines) and all(
+        isinstance(item, dict) and item.get("split") == "heldout" for _, item in lines))
+    if check_hash and held_out and (problem := heldout_hash_problem(path)):
         problems.insert(0, problem)
     return [item for _, item in lines], problems
 
