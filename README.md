@@ -2,11 +2,12 @@
 
 # Waymark
 
-**A trip finder that checks its answers.**
+**A trip plan that stays alive.**
 
-Say what you want to do. Waymark finds where to go, and shows why.
+Say what you want to do and your limits. An agent builds the plan, keeps it current while you travel,
+and speaks up first when something changes.
 
-[![Status: building the eval](https://img.shields.io/badge/status-early%20%C2%B7%20building%20the%20eval-f5a623)](#roadmap)
+[![Status: gate 1 done, eval built](https://img.shields.io/badge/status-gate%201%20done%20%C2%B7%20eval%20built-1f6feb)](#roadmap)
 [![Code: MIT](https://img.shields.io/badge/code-MIT-2ea44f)](LICENSE)
 [![Guides: Wikivoyage CC BY-SA 4.0](https://img.shields.io/badge/guides-Wikivoyage%20CC%20BY--SA%204.0-0063bf)](https://www.wikivoyage.org/)
 [![Maps: OpenStreetMap ODbL](https://img.shields.io/badge/maps-OpenStreetMap%20ODbL-7ebc6f)](https://www.openstreetmap.org/copyright)
@@ -14,8 +15,8 @@ Say what you want to do. Waymark finds where to go, and shows why.
 </div>
 
 > [!NOTE]
-> **Early days.** Nothing below runs yet. The first step is the eval set (a fixed set of test questions) and its scoring script, built before any
-> app code, so every later change is measured against a fixed bar. This page describes the design.
+> **Where it stands.** The first test, [gate 1](#what-gate-1-found), is done, and the [eval](#evaluation) runs
+> offline and in CI. The app is not built yet: the plan and the agent below are the design.
 
 ## The idea
 
