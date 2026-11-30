@@ -251,6 +251,13 @@ Small counts read differently than they look (Wilson intervals, for one value pe
 | 0 of 15 | 0% to 20.4% | no failure on 15 questions does not prove 0%: the truth could be 1 in 5 |
 | 14 of 15 | 70.2% to 98.8% | "93%" could be 70% |
 
+**No variation, no zero-width interval.** When every question gives the same value (none or all of its towns
+broken, or only one question), every bootstrap resample is identical and the interval would collapse to a point.
+A share then uses a Wilson interval over the q questions as the tries, marked †. This is the worst case: the towns
+of one question may break together, so q questions are worth q tries (Kish's effective sample size). Example: 0 of 18
+towns broken over 2 questions reads "0.0% [0.0 to 65.8]†", not "0.0% [0.0 to 0.0]". Like "0 of 15" above, it does
+not prove 0%. A mean with no variation (fitting towns found, say) shows "no variation" instead of an interval.
+
 Rules (proposed):
 
 | Rule | Value |
@@ -259,6 +266,7 @@ Rules (proposed):
 | Pooled shares (limits broken %, unfit %) | total broken over total towns, computed again in each resample (not an average of per-question shares) |
 | Interval | 95%, percentile bootstrap, 10,000 resamples, the seed stored in `run.json` |
 | One value per question (pass^3, "nothing fits" said) | Wilson interval |
+| Every question gives the same value | Wilson over the q questions, marked †; a mean shows "no variation" |
 | A change counts if | the paired 95% interval of the difference excludes 0, **and** the gap is larger than an A/A run's gap |
 | Repeats | k = 3 on decisive runs. **Pass^3** = the share of questions where all 3 runs keep every limit: a traveller needs it to work every time, not once in three (that would be pass@3) |
 | Held-out | used once per decision. With about 15 questions, expect intervals of ±10 to 15 points: a gap under about 10 points is noise |
