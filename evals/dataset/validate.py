@@ -21,7 +21,9 @@ Beyond the schema (evals/schema/item.schema.json):
 * each limit type appears at most once, `place` and `train_time` are always there, each limit has
   the fields its type needs and no field of another type, and a direct-train question asks
   train_time for direct trains only;
-* each Overpass filter holds `{where}` exactly once.
+* each Overpass filter holds `{where}` exactly once;
+* each `all_of` part can be fetched by a filter and kept by the item's `match` (a part no object can
+  satisfy would make every place a non-fit, or hide a typo).
 """
 
 from __future__ import annotations
@@ -34,6 +36,7 @@ import re
 import sys
 from pathlib import Path
 
+from .fit_rule import fit_matches
 from .jsonschema_lite import validate as schema_problems
 
 __all__ = ["HELDOUT_HASH_PATH", "SPLITS", "check_file", "check_items", "heldout_hash_problem", "read_jsonl"]
@@ -205,6 +208,77 @@ def _fit_problems(fit: object) -> list[str]:
         if isinstance(text, str) and text.count(WHERE_SLOT) > 1:
             out.append(f"fit.osm.filters[{index}]: {WHERE_SLOT} appears {text.count(WHERE_SLOT)} times, "
                        f"once is allowed")
+    return out + _all_of_problems(fit["osm"])
+
+
+FILTER_TAG = re.compile(r'\[\s*(!?)\s*"([^"]+)"\s*(?:(!?[=~])\s*"([^"]*)"\s*)?\]')
+
+
+def _filter_fetches(text: str, tags: dict[str, str]) -> bool:
+    """Could the Overpass filter `text` (e.g. `way{where}["natural"="beach"]`) return an object with `tags`?
+    Only the tag tests (`["k"="v"]`, `!=`, `~`, `!~`, `["k"]`, `[!"k"]`) are read."""
+    for negate, key, operator, value in FILTER_TAG.findall(text):
+        have = tags.get(key)
+        if operator == "=":
+            ok = have == value
+        elif operator == "!=":
+            ok = have != value
+        elif operator == "~":
+            ok = have is not None and re.search(value, have) is not None
+        elif operator == "!~":
+            ok = have is None or re.search(value, have) is None
+        else:
+            ok = have is not None
+        if negate:
+            ok = have is None
+        if not ok:
+            return False
+    return True
+
+
+def _samples(match: object) -> list[dict[str, str]]:
+    """Tag sets that satisfy `match` (one candidate per alternative and per value of an `in` list)."""
+    out = []
+    for one in match if isinstance(match, list) else [match]:
+        sets: list[dict[str, str]] = [{}]
+        for key, condition in one.items():
+            if isinstance(condition, str):
+                values = [condition]
+            elif "in" in condition:
+                values = list(condition["in"])
+            elif "has" in condition:
+                values = [condition["has"]]
+            elif "starts" in condition:
+                values = [text + "x" for text in condition["starts"]]
+            elif "below" in condition:
+                values = ["0"]
+            elif condition.get("missing") is False:
+                values = ["x"]
+            else:  # not, missing:true: the tag is simply left off
+                values = [None]
+            sets = [dict(tags, **({key: value} if value is not None else {})) for tags in sets for value in values]
+        out += sets
+    return out
+
+
+def _all_of_problems(osm: dict) -> list[str]:
+    parts, match = osm.get("all_of"), osm.get("match")
+    if not isinstance(parts, list) or not match:
+        return []
+    out = []
+    filters = [f for f in osm.get("filters") or [] if isinstance(f, str)]
+    for index, part in enumerate(parts):
+        try:
+            samples = _samples(part["match"])
+            fetched = [tags for tags in samples if any(_filter_fetches(f, tags) for f in filters)]
+            kept = [tags for tags in samples if fit_matches(match, tags)]
+        except (ValueError, KeyError, TypeError, AttributeError):
+            continue  # a match this file cannot read: the schema or fit_matches reports it
+        name = f"fit.osm.all_of[{index}]"
+        if not fetched:
+            out.append(f"{name}: no filter fetches objects of {part.get('what')!r} ({part['match']})")
+        if not kept:
+            out.append(f"{name}: the item's match never keeps objects of {part.get('what')!r} ({part['match']})")
     return out
 
 

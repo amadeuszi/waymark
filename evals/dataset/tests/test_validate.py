@@ -169,6 +169,23 @@ class CheckTest(unittest.TestCase):
         bad["fit"]["osm"]["filters"] = ['nwr{where}{where}["historic"="castle"]']
         self.assertEqual(self.problems(bad), ["1: fit.osm.filters[0]: {where} appears 2 times, once is allowed"])
 
+    def test_an_all_of_part_must_be_fetched_and_kept(self):
+        for natural in ("sand", "glacier"):
+            with self.subTest(natural=natural):
+                bad = item(16)
+                bad["fit"]["osm"]["all_of"][1]["match"] = {"natural": natural}
+                problems = self.problems(bad)
+                self.assertEqual(len(problems), 2, problems)
+                self.assertTrue(all(p.startswith("1: fit.osm.all_of[1]: ") for p in problems))
+                self.assertIn("no filter fetches", problems[0])
+                self.assertIn("match never keeps", problems[1])
+        broad = item(16)  # a part the filters fetch but the match drops
+        broad["fit"]["osm"]["match"] = {"natural": "beach"}
+        self.assertEqual(self.problems(broad), [
+            "1: fit.osm.all_of[1]: the item's match never keeps objects of 'natural=coastline way' "
+            "({'natural': 'coastline'})"])
+        self.assertEqual(self.problems(item(16)), [])
+
     def test_schema_problems_come_first_and_name_the_field(self):
         bad = item(1)
         bad["trap"] = "no"
