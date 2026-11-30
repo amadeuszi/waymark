@@ -564,7 +564,7 @@ practice when two people build in parallel.
 | Milestone | E1 | E2 and E3 |
 | Ends with | 18 dev items that pass validation and match gate 1; the held-out split written, only its hash in the repo | `run`, `grade` and `report` on `nearest` and on `replay` of gate 1's systems, offline; the replay check in CI |
 | Steps | setup step 0, then 11 commits | setup step 0, then 16 commits |
-| Needs the other | nothing | from step 10: A's steps 2 to 5 |
+| Needs the other | nothing | from step 10: A's steps 2 to 6 |
 
 **Gate 1 is still moving.** This split was written against `origin/gate-1` as merged into `eval/design` on
 2026-11-30. Gate 1's town checks and scoring are still being finished: on that day `check-sheet.csv` had 191 rows,
@@ -620,7 +620,7 @@ gate-1  ──►  eval/design  ──►  eval/dataset-v1 (A)  ──►  eval/
                   └── A and B both branch from here
 ```
 
-B goes last because from step 10 it uses A's code. B gets that code early: once A has pushed step 5, B merges
+B goes last because from step 10 it uses A's code. B gets that code early: once A has pushed step 6, B merges
 `origin/eval/dataset-v1` into its own branch (a merge commit, no rebase). After A's pull request is in `main`, B's
 pull request shows only B's own changes.
 
@@ -652,10 +652,10 @@ Step 0 is setup and makes no commit; steps 1 onward are one commit each, about 5
 | 2 | `jsonschema_lite.py`: `validate(instance, schema) -> list[str]` for the subset the two schemas use: `type` (with `null` and lists of types), `required`, `properties`, `additionalProperties` (false or a schema), `enum`, `pattern`, `minLength`, `minItems`, `minProperties`, `minimum`, `exclusiveMinimum`, `items`, local `$ref`, `oneOf`, `anyOf` | each keyword has a passing and a failing test; the examples in 2.1, 2.5 and 6.3 pass their schemas |
 | 3 | `fit_rule.py`: `fit_matches(match, tags) -> bool`, the tag-match grammar of [2.1](#21-datasets) | each form of `match` keeps one tag set and drops another in a test |
 | 4 | `convert_gate1.py`: gate 1's `queries.json` to 18 items, `d01` to `d12` from `q01` to `q12`, then `d13` to `d18` from `r01` to `r06`. Limits copied unchanged; the date in each question replaced by `{date}`; the fit rule of each question taken from a hand-written table in the script; `origin` `gate1:qNN`; `written` 2026-11-29, by "gate 1", blind | the script prints 18 items |
-| 5 | `dev.jsonl`, written by step 4; `load.py` with `load_split` and `load_snapshot` ([6.3](#63-shared-interfaces)) | `load_split("dev")` returns 18 valid items in file order |
-| 6 | Equivalence tests against gate 1, for all 18: the limits equal `queries.json`; the Overpass filters equal the strings in gate 1's `FIT` dict; `fit_matches` gives the same verdict as `FIT[...]["keep"]` on a keep set and a drop set of tags | the tests pass |
-| 7 | `validate.py`, run as `python3 -m evals.dataset.validate <file.jsonl>`: the schema, plus what a schema cannot check: unique ids, the id prefix matches the split (`d` dev, `h` held-out), `{date}` exactly once, the fields each limit type needs (`max_minutes` for `train_time`, `under` for `population`, and so on) | exits 0 on `dev.jsonl`; on a copy with one broken field it exits 1 and prints `file:line: field: problem` |
-| 8 | `snapshot.json`: the timetable file, its URL, version, first and last day covered and sha256 (from gate 1's `METHOD.md`), and the facts snapshot id | a test: a date inside the range passes, one outside fails |
+| 5 | `snapshot.json`: the timetable file, its URL, version, first and last day covered and sha256 (from gate 1's `METHOD.md`), and the facts snapshot id | a test: a date inside the range passes, one outside fails |
+| 6 | `dev.jsonl`, written by step 4; `load.py` with `load_split` and `load_snapshot` ([6.3](#63-shared-interfaces)) | `load_split("dev")` returns 18 valid items in file order; `load_snapshot()` returns the record of step 5 |
+| 7 | Equivalence tests against gate 1, for all 18: the limits equal `queries.json`; the Overpass filters equal the strings in gate 1's `FIT` dict; `fit_matches` gives the same verdict as `FIT[...]["keep"]` on a keep set and a drop set of tags | the tests pass |
+| 8 | `validate.py`, run as `python3 -m evals.dataset.validate <file.jsonl>`: the schema, plus what a schema cannot check: unique ids, the id prefix matches the split (`d` dev, `h` held-out), `{date}` exactly once, the fields each limit type needs (`max_minutes` for `train_time`, `under` for `population`, and so on) | exits 0 on `dev.jsonl`; on a copy with one broken field it exits 1 and prints `file:line: field: problem` |
 | 9 | `trap_check.py`: for a trap item, list the places that keep every limit (starting from gate 1's `station_table` for the start station), run the fit check on each, print the ones that fit. Real runs read the timetable and the facts from `WAYMARK_DATA_DIR` (step 0) | a test on a small fake table: 0 fits passes, 1 fit fails |
 | 10 | The held-out split: about 15 new items (`h01` onwards), 2 or 3 of them traps, the same kinds of request as dev with new starts and new things asked for. Written as `heldout.jsonl` to `$WAYMARK_HELDOUT_DIR`, the private folder the maintainer names, outside the repo; checked with `validate.py` and `trap_check.py` (on the data of step 0); only `heldout.sha256` committed. The longest step, about 30 minutes | 13 to 17 items; every trap fits 0 places; the hash matches the file; no held-out text in any commit |
 | 11 | `DATA-CARD.md` | it covers scope, writers, splits, snapshot, licences and how to refresh ([2.1](#21-datasets)) |
@@ -705,7 +705,7 @@ Step 0 is setup and makes no commit; steps 1 onward are one commit each, about 5
 | 7 | The systems `replay` (gate 1's recorded answers in `evals/gate1/answers/`, mapped `q01` to `d01` and so on) and `nearest` (gate 1's `station_table`, the 10 quickest places) | `replay` turns every recorded answer of the 4 gate 1 systems into a valid answer; `nearest` lists the reachable places quickest first, at most 10, on gate 1's small test feed |
 | 8 | `providers.py` and the `plain` system: model calls over standard-library HTTP as gate 1 does, `chat` spans, usage turned into cost | tests pass with a fake provider; no test calls a paid API |
 | 9 | The `command` system: one process per item, JSON on stdin, an answer on stdout | tests with a tiny script: a good answer, bad JSON, a timeout and a crash; the last three become `error` answers |
-| 10 | Merge `origin/eval/dataset-v1` (after A's step 5). `--split dev` loads items with A's `load_split`; every answer is checked with A's `validate`, and an invalid one becomes an `error` answer | `run --system replay:gate1/maps_loop --split dev` writes valid answers |
+| 10 | Merge `origin/eval/dataset-v1` (after A's step 6). `--split dev` loads items with A's `load_split`; every answer is checked with A's `validate`, and an invalid one becomes an `error` answer | `run --system replay:gate1/maps_loop --split dev` writes valid answers |
 | 11 | `graders/gate1.py`, the one adapter to gate 1's checks: it turns an item into the shapes gate 1's functions expect, grades the fit with the item's rule through A's `fit_matches`, and writes `grades.jsonl` rows with gate 1's check-sheet columns, the deciding layer and the failure type. For gate 1's items it builds the same Overpass query text as gate 1, so the stored facts in `$WAYMARK_DATA_DIR/gate1/check/` (step 0) are reused | the graded rows of gate 1's 4 systems match, on the verdict columns, every row of `check-sheet.csv` that was decided when B last merged gate 1 (gate 1 writes today's date into the source text, so sources are not compared); once `score.py` scores the sheet, the shares it reports match too. Checked again after gate 1 is merged into `main` |
 | 12 | Citation and trap grading: a claim's source is present and on an allowed list (one constant, reviewed in the pull request); a trap item answered with towns is a `missed_trap`. Checking that each source resolves is left for later | each failure type of [2.2](#22-graders) that code can give has a test |
 | 13 | `report.py`: `summary.json` (each metric with its value, 95% interval and counts) and `evals/results/README.md` | a report on the replay runs shows every code-graded metric of [1.3](#13-what-good-means-the-metrics) with an interval |
@@ -729,8 +729,9 @@ Step 0 is setup and makes no commit; steps 1 onward are one commit each, about 5
   attributes on the spans of a fake provider call. Making the replay check required (E3) is a repository setting
   the maintainer turns on once B is merged.
 
-**Depends on:** nothing for steps 1 to 9. Steps 10 to 16 need A's steps 2 to 5 pushed (`validate`,
-`fit_matches`, `load_split`, `load_snapshot`, `dev.jsonl`). If B gets there first, it says so and waits.
+**Depends on:** nothing for steps 0 to 9. Steps 10 to 16 need A's steps 2 to 6 pushed (`validate`,
+`fit_matches`, `snapshot.json`, `load_split`, `load_snapshot`, `dev.jsonl`). If B gets there first, it says so
+and waits.
 
 ### 6.3 Shared interfaces
 
@@ -743,7 +744,7 @@ files in `evals/schema/` are the ones in force.
 | Item schema | [`schema/item.schema.json`](schema/item.schema.json), copied to `evals/schema/` | A | B: reads items and grades against them |
 | Answer schema | [`schema/answer.schema.json`](schema/answer.schema.json), copied to `evals/schema/` | B | every system; A's validator is tested on its examples |
 | `load_split(name: str, root: Path = Path("evals/data/v1")) -> list[dict]` | `evals/dataset/load.py` | A | B from step 10. The items of one split, validated, in file order; raises `ValueError` naming the file and line. The held-out split loads with `root` set to the private folder |
-| `load_snapshot(root: Path = Path("evals/data/v1")) -> dict` | `evals/dataset/load.py` | A | B: the runner refuses a date the snapshot does not cover |
+| `load_snapshot(root: Path = Path("evals/data/v1")) -> dict` | `evals/dataset/load.py` | A | B from step 10: the runner refuses a date the snapshot does not cover |
 | `validate(instance, schema: dict) -> list[str]` | `evals/dataset/jsonschema_lite.py` | A | B: checks every answer. Empty when valid; otherwise one message per problem, with its JSON path |
 | `fit_matches(match: dict \| list, tags: dict[str, str]) -> bool` | `evals/dataset/fit_rule.py` | A | B: grades the fit |
 | `WAYMARK_DATA_DIR`, an environment variable: the folder holding `gate1/check/` and `gtfs/`; unset means `data/` at the repo root | read by `data_dir()` in `evals/dataset/load.py` (A) and in `evals/harness/paths.py` (B), each its own copy of the same few lines | both | everything that reads the facts cache or the timetable ([step 0](#6-todays-build-split)) |
