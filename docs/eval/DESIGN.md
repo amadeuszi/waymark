@@ -549,3 +549,181 @@ Each milestone ends in something that runs. Today's build ([section 6](#6-todays
 | **E6** Decisive held-out run | Waymark against gate 1's rivals on held-out, k = 3, rule pushed before the run; a public results page | an honest headline number with its interval, against real rivals | E5 |
 | **E7** Calibrated judge | plan usefulness and citation support, trusted only once TPR and TNR are 0.85 or more against hand labels | an LLM judge that is measured, not assumed | E5, 50 to 100 hand labels |
 | **E8** After the first answer | re-plan scenarios (rain), a prompt-injection set (promptfoo), online evals on production traces | limits kept when plans change; hostile text in a web page does not steer the agent | E6, real users for online evals |
+
+## 6. Today's build split
+
+Today's build covers milestones E1 to E3 ([section 5](#5-roadmap)). Two agents build it at the same time, each in
+its own git worktree, and no file belongs to both. They can start at once because the interfaces between them are
+fixed first ([6.3](#63-shared-interfaces)). Agreeing the interface before the code ("contract first") is standard
+practice when two people build in parallel.
+
+| | Workstream A: dataset | Workstream B: harness |
+|---|---|---|
+| Branch | `eval/dataset-v1` | `eval/harness` |
+| Milestone | E1 | E2 and E3 |
+| Ends with | 18 dev items that pass validation and match gate 1; the held-out split written, only its hash in the repo | `run`, `grade` and `report` on `nearest` and on `replay` of gate 1's systems, offline; the replay check in CI |
+| Steps | 11 | 16 |
+| Needs the other | nothing | from step 10: A's steps 2 to 5 |
+
+**Rules for both:**
+
+- Branch from `eval/design`. End in a pull request into `main`, merged with a merge commit, never squashed.
+- Change only the files you own (the tables below). `evals/gate1/` is read-only: import it, never edit it.
+  `.gitignore` stays as it is (`data/` is already ignored).
+- Python 3.14, standard library only. Tracing (OpenTelemetry) is the one optional dependency, and only B has it.
+- Tests run with `python3 -m unittest` from the repo root, with no network and no keys. Each step lands with its
+  tests.
+- One commit per step, with a short plain message. Push after every 2 commits. Before each push, check the outgoing
+  diff for keys and personal data.
+- A change to a shared interface is its own commit, and the other workstream hears about it before it lands.
+
+**Merge order.** The pull requests go into `main` one at a time, each after the one before it:
+
+```text
+gate-1  ──►  eval/design  ──►  eval/dataset-v1 (A)  ──►  eval/harness (B)
+                  │
+                  └── A and B both branch from here
+```
+
+B goes last because from step 10 it uses A's code. B gets that code early: once A has pushed step 5, B merges
+`origin/eval/dataset-v1` into its own branch (a merge commit, no rebase). After A's pull request is in `main`, B's
+pull request shows only B's own changes.
+
+### 6.1 Workstream A: dataset v1
+
+**Branch** `eval/dataset-v1`. **In scope:** the item schema; gate 1's 18 questions as v1 items; the loader, the
+validator, the fit-rule matcher and the trap check; the snapshot record; the held-out split; the data card.
+**Out of scope:** answering and grading (B); new `lookup` names beyond `world_heritage` and `national_park`; any
+edit to `evals/gate1/`.
+
+A's agent also writes the held-out questions (the default of [open question 3](#7-open-questions)), so it must stay
+blind: it never opens gate 1's answers (`evals/gate1/answers/`, `check-sheet.csv`, `BASELINES.md`, `RUN-LOG.md`).
+
+| A owns | What it is |
+|---|---|
+| `evals/schema/item.schema.json` | the item schema, copied from [6.3](#63-shared-interfaces) |
+| `evals/data/v1/dev.jsonl` | the 18 dev items |
+| `evals/data/v1/heldout.sha256` | the hash of the held-out file; the file itself stays outside the repo |
+| `evals/data/v1/snapshot.json` | the timetable snapshot and the facts snapshot id |
+| `evals/data/v1/DATA-CARD.md` | the data card ([2.1](#21-datasets)) |
+| `evals/dataset/**` | `__init__.py`, `jsonschema_lite.py`, `fit_rule.py`, `convert_gate1.py`, `load.py`, `validate.py`, `trap_check.py`, `tests/` |
+
+Steps, one commit each, about 5 to 10 minutes:
+
+| # | Step | Done when |
+|---|---|---|
+| 1 | Copy [`schema/item.schema.json`](schema/item.schema.json) to `evals/schema/` | the two files are equal |
+| 2 | `jsonschema_lite.py`: `validate(instance, schema) -> list[str]` for the subset the two schemas use: `type` (with `null` and lists of types), `required`, `properties`, `additionalProperties` (false or a schema), `enum`, `pattern`, `minLength`, `minItems`, `minProperties`, `minimum`, `exclusiveMinimum`, `items`, local `$ref`, `oneOf`, `anyOf` | each keyword has a passing and a failing test; the examples in 2.1, 2.5 and 6.3 pass their schemas |
+| 3 | `fit_rule.py`: `fit_matches(match, tags) -> bool`, the tag-match grammar of [2.1](#21-datasets) | each form of `match` keeps one tag set and drops another in a test |
+| 4 | `convert_gate1.py`: gate 1's `queries.json` to 18 items, `d01` to `d12` from `q01` to `q12`, then `d13` to `d18` from `r01` to `r06`. Limits copied unchanged; the date in each question replaced by `{date}`; the fit rule of each question taken from a hand-written table in the script; `origin` `gate1:qNN`; `written` 2026-11-29, by "gate 1", blind | the script prints 18 items |
+| 5 | `dev.jsonl`, written by step 4; `load.py` with `load_split` and `load_snapshot` ([6.3](#63-shared-interfaces)) | `load_split("dev")` returns 18 valid items in file order |
+| 6 | Equivalence tests against gate 1, for all 18: the limits equal `queries.json`; the Overpass filters equal the strings in gate 1's `FIT` dict; `fit_matches` gives the same verdict as `FIT[...]["keep"]` on a keep set and a drop set of tags | the tests pass |
+| 7 | `validate.py`, run as `python3 -m evals.dataset.validate <file.jsonl>`: the schema, plus what a schema cannot check: unique ids, the id prefix matches the split (`d` dev, `h` held-out), `{date}` exactly once, the fields each limit type needs (`max_minutes` for `train_time`, `under` for `population`, and so on) | exits 0 on `dev.jsonl`; on a copy with one broken field it exits 1 and prints `file:line: field: problem` |
+| 8 | `snapshot.json`: the timetable file, its URL, version, first and last day covered and sha256 (from gate 1's `METHOD.md`), and the facts snapshot id | a test: a date inside the range passes, one outside fails |
+| 9 | `trap_check.py`: for a trap item, list the places that keep every limit (starting from gate 1's `station_table` for the start station), run the fit check on each, print the ones that fit | a test on a small fake table: 0 fits passes, 1 fit fails |
+| 10 | The held-out split: about 15 new items (`h01` onwards), 2 or 3 of them traps, the same kinds of request as dev with new starts and new things asked for. Written to the private folder the maintainer names, outside the repo; checked with `validate.py` and `trap_check.py`; only `heldout.sha256` committed. The longest step, about 30 minutes | 13 to 17 items; every trap fits 0 places; the hash matches the file; no held-out text in any commit |
+| 11 | `DATA-CARD.md` | it covers scope, writers, splits, snapshot, licences and how to refresh ([2.1](#21-datasets)) |
+
+**Acceptance criteria (A):**
+
+- `python3 -m unittest` passes with the standard library only and no network.
+- `validate.py` exits 0 on `dev.jsonl`. A copy with one broken field fails, naming the file, the line and the field.
+- The 18 dev items match gate 1: the same limits, the same Overpass filters, the same keep and drop verdicts.
+- Held-out: 13 to 17 items in the private folder, 2 or 3 traps that each fit 0 places on the snapshot, a committed
+  hash that matches the file, and no held-out question in git history.
+- The data card is complete.
+
+**Depends on:** nothing to start. Step 10 needs the private folder, named by the maintainer, and runs with the
+default of [open question 3](#7-open-questions) until it is answered.
+
+### 6.2 Workstream B: harness
+
+**Branch** `eval/harness`. **In scope:** the answer and result schemas; the command line (`run`, `grade`,
+`report`); the systems `nearest`, `replay`, `plain` and `command`; the gate 1 grader adapter; citation and trap
+grading; statistics; cost and the budget guard; tracing; the results folder; the replay eval in CI. **Out of
+scope:** the dataset files and their loader (A); the `waymark` system and the trace checks (E5); the LLM judge
+(E7); paid runs (by hand, once the budget is set: [open question 1](#7-open-questions)); any edit to
+`evals/gate1/`.
+
+| B owns | What it is |
+|---|---|
+| `evals/schema/answer.schema.json` | the answer schema, copied from [6.3](#63-shared-interfaces) |
+| `evals/schema/result.schema.json` | the shapes of `run.json`, a `grades.jsonl` row and `summary.json` |
+| `evals/harness/**` | `__init__.py`, `__main__.py`, `cli.py`, `systems/`, `graders/`, `providers.py`, `stats.py`, `cost.py`, `tracing.py`, `results.py`, `report.py`, `requirements-tracing.txt`, `README.md`, `tests/` |
+| `evals/replay/**` | the stored facts for the recorded answers, `expected-summary.json` |
+| `evals/results/**` | the run folders and the generated `README.md` table |
+| `evals/prices.json` | dated prices with source URLs ([2.4](#24-cost-and-latency)) |
+| `.github/workflows/ci.yml` | the CI ([2.7](#27-continuous-integration)) |
+
+Steps, one commit each, about 5 to 10 minutes:
+
+| # | Step | Done when |
+|---|---|---|
+| 1 | Copy [`schema/answer.schema.json`](schema/answer.schema.json) to `evals/schema/`; write `result.schema.json` | a test loads both; the answer examples in 2.5 and 6.3 have every required field |
+| 2 | The package: `__main__.py`, `cli.py` with `run`, `grade` and `report`; the `System` protocol and `RunContext` of [2.5](#25-system-interface). Until step 10, items come from `--items <file.jsonl>`, read line by line; a test fixture holds 3 items | `python3 -m evals.harness --help` lists the three commands |
+| 3 | `results.py`: the run id, the run folder, `run.json`, appending JSONL rows | a test writes a run folder and reads it back; rows written before a crash are kept |
+| 4 | `cost.py` and `prices.json`: tokens times dated prices, plus tool fees; gate 1's `Ledger` reused (imported, or wrapped if its prices are tied to one model) | a test: a call that could pass `--max-usd` is refused before it is made |
+| 5 | `tracing.py`: one small API (a span as a context manager, an event) and two back ends ([3.2](#32-the-genai-conventions)) | tests pass on the JSONL back end; the OpenTelemetry tests are skipped when the package is missing |
+| 6 | `stats.py`: Wilson, the cluster bootstrap, the paired bootstrap difference | tests reproduce [2.3](#23-statistics-for-small-samples): Wilson to 0.1 point, the bootstraps within 1 point (seed 1, 10,000 resamples) |
+| 7 | The systems `replay` (gate 1's recorded answers in `evals/gate1/answers/`, mapped `q01` to `d01` and so on) and `nearest` (gate 1's `station_table`, the 10 quickest places) | `replay` turns every recorded answer of the 4 gate 1 systems into a valid answer; `nearest` lists the reachable places quickest first, at most 10, on gate 1's small test feed |
+| 8 | `providers.py` and the `plain` system: model calls over standard-library HTTP as gate 1 does, `chat` spans, usage turned into cost | tests pass with a fake provider; no test calls a paid API |
+| 9 | The `command` system: one process per item, JSON on stdin, an answer on stdout | tests with a tiny script: a good answer, bad JSON, a timeout and a crash; the last three become `error` answers |
+| 10 | Merge `origin/eval/dataset-v1` (after A's step 5). `--split dev` loads items with A's `load_split`; every answer is checked with A's `validate`, and an invalid one becomes an `error` answer | `run --system replay:gate1/maps_loop --split dev` writes valid answers |
+| 11 | `graders/gate1.py`, the one adapter to gate 1's checks: it turns an item into the shapes gate 1's functions expect, grades the fit with the item's rule through A's `fit_matches`, and writes `grades.jsonl` rows with gate 1's check-sheet columns, the deciding layer and the failure type. For gate 1's items it builds the same Overpass query text as gate 1, so the stored facts are reused | the graded rows of the 4 gate 1 systems match every checked row of `check-sheet.csv` on the verdict columns (gate 1 writes today's date into the source text, so sources are not compared), and the shares `score.py` reports |
+| 12 | Citation and trap grading: a claim's source is present and on an allowed list (one constant, reviewed in the pull request); a trap item answered with towns is a `missed_trap` | each failure type of [2.2](#22-graders) that code can give has a test |
+| 13 | `report.py`: `summary.json` (each metric with its value, 95% interval and counts) and `evals/results/README.md` | a report on the replay runs shows every code-graded metric of [1.3](#13-what-good-means-the-metrics) with an interval |
+| 14 | `evals/replay/`: the facts trimmed to what the recorded answers need, and `expected-summary.json`; the four replay runs committed as the first results | with the network blocked, `run`, `grade` and `report` reproduce `expected-summary.json` exactly |
+| 15 | `ci.yml`: on `pull_request` only, a read-only token, actions pinned to a commit sha. Job 1: unit tests, `validate.py` on dev, the replay eval against the expected summary. Job 2: installs `requirements-tracing.txt` (pinned versions, each released at least 2 weeks earlier and checked on OSV.dev) and runs the tracing tests | CI is green with no secrets; the replay check fails when one number in `expected-summary.json` is changed (tried locally, not pushed) |
+| 16 | `evals/harness/README.md`: how to run, how to add a system, how to read the results | a reader can run the replay eval from it alone |
+
+**Acceptance criteria (B):**
+
+- `python3 -m unittest` passes with the standard library only, no network and no keys.
+- `run`, `grade` and `report` on `replay` of each gate 1 system work offline and write the run folder of
+  [2.6](#26-results), `traces.jsonl` included.
+- The grades of the 4 gate 1 systems match every checked row of `check-sheet.csv` and the shares `score.py`
+  reports.
+- `nearest` runs, grades and reports on dev, on the maintainer's machine (free; it needs the local timetable file,
+  and the network once for facts).
+- The `--max-usd` refusal is tested, and no test calls a paid API.
+- The statistics tests reproduce [2.3](#23-statistics-for-small-samples).
+- CI is green with no secrets, fails when the replay summary changes, and its tracing job shows `gen_ai.*`
+  attributes on the spans of a fake provider call.
+
+**Depends on:** nothing for steps 1 to 9. Steps 10 to 16 need A's steps 2 to 5 pushed (`validate`,
+`fit_matches`, `load_split`, `load_snapshot`, `dev.jsonl`). If B gets there first, it says so and waits.
+
+### 6.3 Shared interfaces
+
+The two schemas are files next to this document, so both agents copy the same text at step 1. All the examples in
+this document pass them. These copies are the design-time version of 2026-11-30; once the build is merged, the
+files in `evals/schema/` are the ones in force.
+
+| Interface | Where | Owner | Used by |
+|---|---|---|---|
+| Item schema | [`schema/item.schema.json`](schema/item.schema.json), copied to `evals/schema/` | A | B: reads items and grades against them |
+| Answer schema | [`schema/answer.schema.json`](schema/answer.schema.json), copied to `evals/schema/` | B | every system; A's validator is tested on its examples |
+| `load_split(name: str, root: Path = Path("evals/data/v1")) -> list[dict]` | `evals/dataset/load.py` | A | B from step 10. The items of one split, validated, in file order; raises `ValueError` naming the file and line. The held-out split loads with `root` set to the private folder |
+| `load_snapshot(root: Path = Path("evals/data/v1")) -> dict` | `evals/dataset/load.py` | A | B: the runner refuses a date the snapshot does not cover |
+| `validate(instance, schema: dict) -> list[str]` | `evals/dataset/jsonschema_lite.py` | A | B: checks every answer. Empty when valid; otherwise one message per problem, with its JSON path |
+| `fit_matches(match: dict \| list, tags: dict[str, str]) -> bool` | `evals/dataset/fit_rule.py` | A | B: grades the fit |
+
+What the schemas cannot say on their own:
+
+- **Item ids:** `d01` to `d18` for dev, in gate 1's order (`q01` to `q12`, then `r01` to `r06`); `h01` onwards for
+  held-out.
+- **`{date}`** appears exactly once in `question` (the schema checks that it is there; `validate.py` checks once).
+- **`fit`** has `osm`, `lookup` or both. Each Overpass filter holds `{where}`, which the grader fills with a radius
+  around the town or the town's own area, as gate 1 does.
+- **`nothing_fits`** is true only with status `ok` and zero towns.
+- **`seconds`, `cost_usd` and `trace_id`** may be `null` when nothing measured them: replayed chat-app answers
+  recorded no cost, a replay makes no trace, a crashed command reports nothing. A system that runs fills them in.
+- **`repeat`** counts from 1.
+
+An answer that failed, in full:
+
+```json
+{"item_id": "h04", "system": "command", "repeat": 2, "status": "error", "nothing_fits": false, "towns": [],
+ "text": "", "usage": {"calls": [], "tool_calls": {}}, "seconds": 300.0, "cost_usd": null, "rounds": 0,
+ "trace_id": null, "error": "timeout after 300 s"}
+```
