@@ -246,8 +246,26 @@ def overpass_fits(item: dict, places: list[dict]) -> dict[int, list[dict]]:
     return found
 
 
+def gate1_radius_km(fit: dict) -> float:
+    """The radius gate 1's fit_objects looks in: 5 km for a national park, 3 km for everything else
+    (its Overpass `around:3000` and whs_near's default). It is fixed in gate 1's code."""
+    return 5.0 if fit.get("lookup") == "national_park" else 3.0
+
+
+def radius_problem(fit: dict) -> str | None:
+    """Why gate 1's check cannot answer for this fit rule's radius, or None when it can."""
+    gate1_km = gate1_radius_km(fit)
+    if fit.get("within_km") != gate1_km:
+        return (f"fit.within_km is {fit.get('within_km')!r}, but gate 1's check, which this command runs, "
+                f"looks {gate1_km:g} km around a town for this kind of rule")
+    return None
+
+
 def gate1_rule(fit: dict) -> dict:
-    """The item's fit rule in the shape of an entry of gate 1's FIT dict."""
+    """The item's fit rule in the shape of an entry of gate 1's FIT dict (ValueError if gate 1's radius differs)."""
+    problem = radius_problem(fit)
+    if problem:
+        raise ValueError(problem)
     rule: dict = {"what": fit["what"]}
     if fit.get("lookup") == "national_park":
         rule.update(park=True, keep=check_towns.FIT["q04"]["keep"])
@@ -453,6 +471,10 @@ def main(argv: list[str] | None = None, sources: Sources | None = None) -> int:
     if not chosen:
         print(f"{args.file}: no trap items to check")
         return 0
+    radii = [f"{item['id']}: {problem}" for item in chosen if (problem := radius_problem(item["fit"]))]
+    if radii:
+        print("\n".join(radii), file=sys.stderr)
+        return 2
     if args.facts is None and any(item["split"] == "heldout" for item in chosen):
         print("held-out items need --facts with a private folder: their lookups would land in the snapshot's "
               "facts folder, which the public replay is built from", file=sys.stderr)

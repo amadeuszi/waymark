@@ -143,10 +143,10 @@ class RuleShapeTest(unittest.TestCase):
         self.assertFalse(rule["keep"]({"historic": "castle", "castle_type": "manor"}))
 
     def test_lookups_use_gate1s_own_checks(self):
-        park = trap_check.gate1_rule({"what": "a park", "lookup": "national_park"})
+        park = trap_check.gate1_rule({"what": "a park", "lookup": "national_park", "within_km": 5.0})
         self.assertTrue(park["park"])
         self.assertTrue(park["keep"]({"boundary": "national_park"}))
-        whs = trap_check.gate1_rule({"what": "UNESCO", "lookup": "world_heritage",
+        whs = trap_check.gate1_rule({"what": "UNESCO", "lookup": "world_heritage", "within_km": 3.0,
                                      "osm": {"filters": ["nwr{where}"], "match": {"heritage:operator": {"has": "whc"}}}})
         self.assertTrue(whs["wikidata_whs"])
 
@@ -176,9 +176,28 @@ class RuleShapeTest(unittest.TestCase):
         self.assertEqual(found("beach")["objects"], [], "a lake beach alone does not fit")
         self.assertEqual(len(found("beach", "coastline")["objects"]), 2)
 
+    def test_a_radius_gate1_does_not_use_is_refused(self):
+        fit = trap_item()["fit"]
+        for within_km in (2.0, 5.0, 3.5):
+            with self.subTest(within_km=within_km), self.assertRaisesRegex(ValueError, "looks 3 km around"):
+                trap_check.gate1_rule({**fit, "within_km": within_km})
+        park = {"what": "a park", "lookup": "national_park", "within_km": 5.0}
+        self.assertTrue(trap_check.gate1_rule(park)["park"])
+        with self.assertRaisesRegex(ValueError, "looks 5 km around"):
+            trap_check.gate1_rule({**park, "within_km": 3.0})
+        whs = {"what": "UNESCO", "lookup": "world_heritage", "within_km": 3.0,
+               "osm": {"filters": ["nwr{where}"], "match": {"heritage:operator": {"has": "whc"}}}}
+        self.assertTrue(trap_check.gate1_rule(whs)["wikidata_whs"])
+
+    def test_every_dev_rule_has_gate1s_radius(self):
+        for item in map(json.loads, (DEFAULT_ROOT / "dev.jsonl").read_text(encoding="utf-8").splitlines()):
+            with self.subTest(item=item["id"]):
+                self.assertIsNone(trap_check.radius_problem(item["fit"]))
+
     def test_all_of_parts_need_different_names(self):
         part = {"what": "a beach", "match": {"natural": "beach"}}
-        fit = {"what": "x", "osm": {"filters": ["way{where}"], "match": {"natural": "beach"}, "all_of": [part, part]}}
+        fit = {"what": "x", "within_km": 3.0,
+               "osm": {"filters": ["way{where}"], "match": {"natural": "beach"}, "all_of": [part, part]}}
         with self.assertRaisesRegex(ValueError, "different names"):
             trap_check.gate1_rule(fit)
 
@@ -284,6 +303,14 @@ class CommandTest(unittest.TestCase):
             self.assertEqual(check_towns.OVERPASS_URL, "https://example.org/api")
             self.assertIs(check_towns.overpass, trap_check.polite_overpass, "gate 1's checks ask politely too")
         self.assertEqual(check_towns.OVERPASS_URL, saved["OVERPASS_URL"])
+
+    def test_a_trap_with_another_radius_exits_2_before_any_lookup(self):
+        item = trap_item()
+        item["fit"]["within_km"] = 5.0
+        code, out = self.run_main([item], {3: [castle(30)]})
+        self.assertEqual(code, 2)
+        self.assertIn("h01: fit.within_km is 5.0", self.err.getvalue())
+        self.assertEqual(out, "")
 
     def test_held_out_items_without_a_facts_folder_exit_2(self):
         code, out = self.run_main([trap_item()], {3: [castle(30)]}, facts=False)
