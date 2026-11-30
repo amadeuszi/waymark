@@ -7,6 +7,9 @@
 Exit 0 when every file is valid, 1 when any problem is found (one line each, as
 `file:line: field: problem`), 2 when a file cannot be read.
 
+A held-out file (named heldout.jsonl, or checked with --split heldout) must also be the file whose sha256 the
+repo commits in evals/data/v1/heldout.sha256: an edited or swapped copy is a problem.
+
 Beyond the schema (evals/schema/item.schema.json):
 
 * ids are unique in a file, and their letter matches the split (d = dev, h = heldout);
@@ -24,6 +27,7 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import hashlib
 import json
 import re
 import sys
@@ -31,10 +35,11 @@ from pathlib import Path
 
 from .jsonschema_lite import validate as schema_problems
 
-__all__ = ["SPLITS", "check_file", "check_items", "read_jsonl"]
+__all__ = ["HELDOUT_HASH_PATH", "SPLITS", "check_file", "check_items", "heldout_hash_problem", "read_jsonl"]
 
 REPO = Path(__file__).resolve().parents[2]
 ITEM_SCHEMA_PATH = REPO / "evals" / "schema" / "item.schema.json"
+HELDOUT_HASH_PATH = REPO / "evals" / "data" / "v1" / "heldout.sha256"
 SPLITS = ("dev", "heldout")
 ID_LETTER = {"dev": "d", "heldout": "h"}
 DATE_SLOT = "{date}"
@@ -68,15 +73,37 @@ def read_jsonl(path: Path) -> tuple[list[tuple[int, object]], list[str]]:
     return lines, problems
 
 
-def check_file(path: Path, split: str | None = None) -> tuple[list[dict], list[str]]:
+def check_file(path: Path, split: str | None = None, *, check_hash: bool = False) -> tuple[list[dict], list[str]]:
     """The items of one file and every problem found. `split` defaults to the file's name when it is
-    dev.jsonl or heldout.jsonl; otherwise each item's own split is used."""
+    dev.jsonl or heldout.jsonl; otherwise each item's own split is used.
+
+    With `check_hash`, a held-out file must also match the sha256 the repo commits (validate.py and
+    load_split ask for it; trap_check.py does not, so a new held-out file passes its trap check before
+    its hash is committed)."""
     path = Path(path)
     if split is None and path.stem in SPLITS:
         split = path.stem
     lines, problems = read_jsonl(path)
     problems += check_items(path, lines, split)
+    if check_hash and split == "heldout" and (problem := heldout_hash_problem(path)):
+        problems.insert(0, problem)
     return [item for _, item in lines], problems
+
+
+def heldout_hash_problem(path: Path) -> str | None:
+    """None when `path` is the held-out file whose sha256 the repo commits (HELDOUT_HASH_PATH);
+    otherwise the problem, naming the file and both hashes."""
+    committed = HELDOUT_HASH_PATH
+    shown = committed.relative_to(REPO) if committed.is_relative_to(REPO) else committed
+    try:
+        expected = committed.read_text(encoding="utf-8").split()[0]
+    except (OSError, IndexError):
+        return f"{path}: sha256: no committed hash to check against in {shown}"
+    actual = hashlib.sha256(Path(path).read_bytes()).hexdigest()
+    if actual == expected:
+        return None
+    return (f"{path}: sha256: the file hashes to {actual}, but {shown} commits {expected}: this is not the "
+            f"committed held-out file (if the change is meant, run trap_check.py, then commit the new hash)")
 
 
 def check_items(path: Path, lines: list[tuple[int, object]], split: str | None = None) -> list[str]:
@@ -202,7 +229,7 @@ def main(argv: list[str] | None = None) -> int:
     status = 0
     for path in args.files:
         try:
-            items, problems = check_file(path, args.split)
+            items, problems = check_file(path, args.split, check_hash=True)
         except (OSError, UnicodeDecodeError) as error:
             print(f"{path}: cannot read: {error}", file=sys.stderr)
             return 2

@@ -70,7 +70,9 @@ class BrokenSplitTest(unittest.TestCase):
         path = write_split(self.root, "heldout", [json.dumps(item)])
         with self.assertRaises(ValueError) as caught:
             load.load_split("heldout", root=self.root)
-        self.assertEqual(str(caught.exception).splitlines(),
+        problems = str(caught.exception).splitlines()
+        self.assertTrue(problems[0].startswith(f"{path}: sha256: "), "not the committed held-out file")
+        self.assertEqual(problems[1:],
                          [f"{path}:1: trap: required field is missing", f"{path}:1: split: 'dev' in the heldout file",
                           f"{path}:1: id: 'd01' in the heldout split must start with 'h'",
                           f"{path}:1: origin: 'gate1:q01'; a held-out item must be new (gate 1's questions are public)"])

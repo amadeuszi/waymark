@@ -6,13 +6,19 @@ elsewhere they are skipped, so the suite still needs no private data and no netw
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
+import io
+import json
 import os
 import shutil
 import subprocess
+import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
+from evals.dataset import validate
 from evals.dataset.load import DEFAULT_ROOT, load_split
 
 HASH_FILE = DEFAULT_ROOT / "heldout.sha256"
@@ -61,6 +67,99 @@ class HeldoutHashTest(unittest.TestCase):
         self.assertTrue(13 <= len(items) <= 17, len(items))
         self.assertIn(sum(item["trap"] for item in items), (2, 3))
         self.assertTrue(all(item["id"].startswith("h") for item in items))
+
+
+def sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def run_validate(*argv: str) -> tuple[int, str]:
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+        code = validate.main(list(argv))
+    return code, out.getvalue()
+
+
+class HashCheckTest(unittest.TestCase):
+    """load_split and validate.py refuse a held-out file other than the one heldout.sha256 commits.
+
+    A made-up held-out file stands in for the private one: its hash is "committed" in a temporary
+    heldout.sha256, so these tests need no private data."""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name)
+        self.path = self.root / "heldout.jsonl"
+        dev = (DEFAULT_ROOT / "dev.jsonl").read_text(encoding="utf-8").splitlines()
+        items = []
+        for number in (1, 2, 3):
+            item = json.loads(dev[number - 1])
+            item.update({"id": f"h{number:02d}", "split": "heldout", "origin": "new",
+                         "written": {"on": "2026-11-30", "by": "a test", "blind": True}})
+            items.append(json.dumps(item, ensure_ascii=False))
+        self.lines = items
+        self.path.write_text("".join(line + "\n" for line in items), encoding="utf-8")
+        self.committed = sha256(self.path)
+        hash_file = self.root / "heldout.sha256"
+        hash_file.write_text(f"{self.committed}  heldout.jsonl\n", encoding="utf-8")
+        patch = mock.patch.object(validate, "HELDOUT_HASH_PATH", hash_file)
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def test_the_committed_file_loads_and_validates(self):
+        self.assertEqual([item["id"] for item in load_split("heldout", root=self.root)], ["h01", "h02", "h03"])
+        self.assertEqual(run_validate(str(self.path))[0], 0)
+
+    def assert_refused(self, path: Path) -> None:
+        actual = sha256(path)
+        with self.assertRaises(ValueError) as caught:
+            load_split("heldout", root=path.parent)
+        first = str(caught.exception).splitlines()[0]
+        for part in (str(path), actual, self.committed):
+            self.assertIn(part, first)
+        code, out = run_validate(str(path))
+        self.assertEqual(code, 1)
+        self.assertIn(first, out.splitlines())
+
+    def test_a_copy_with_one_item_dropped_is_refused_naming_both_hashes(self):
+        self.path.write_text("".join(line + "\n" for line in self.lines[:2]), encoding="utf-8")
+        self.assert_refused(self.path)
+
+    def test_an_empty_file_is_refused(self):
+        self.path.write_text("", encoding="utf-8")
+        self.assert_refused(self.path)
+
+    def test_a_file_checked_as_heldout_is_hash_checked_whatever_its_name(self):
+        draft = self.root / "draft.jsonl"
+        draft.write_text(self.lines[0] + "\n", encoding="utf-8")
+        code, out = run_validate("--split", "heldout", str(draft))
+        self.assertEqual(code, 1)
+        self.assertIn(f"{draft}: sha256: the file hashes to {sha256(draft)}", out)
+
+    def test_dev_is_never_hash_checked(self):
+        self.assertEqual(run_validate(str(DEFAULT_ROOT / "dev.jsonl"))[0], 0)
+
+
+@unittest.skipUnless(private_file(), "the held-out file is private: set WAYMARK_HELDOUT_DIR to check it")
+class PrivateFileHashCheckTest(unittest.TestCase):
+    """The same checks on the real held-out file; nothing of its text is printed."""
+
+    def test_the_real_file_passes_load_split_and_validate(self):
+        self.assertTrue(load_split("heldout", root=private_file().parent))
+        self.assertEqual(run_validate(str(private_file()))[0], 0, "validate.py refused the committed held-out file")
+
+    def test_an_edited_copy_of_the_real_file_is_refused(self):
+        lines = [line for line in private_file().read_text(encoding="utf-8").splitlines() if line.strip()]
+        with tempfile.TemporaryDirectory() as folder:
+            copy = Path(folder) / "heldout.jsonl"
+            copy.write_text("".join(line + "\n" for line in lines[:-1]), encoding="utf-8")
+            with self.assertRaises(ValueError) as caught:
+                load_split("heldout", root=copy.parent)
+            message = str(caught.exception)
+            self.assertIn(f"{copy}: sha256: the file hashes to {sha256(copy)}", message)
+            self.assertIn(HASH_FILE.read_text(encoding="utf-8").split()[0], message)
+            self.assertEqual(run_validate(str(copy))[0], 1)
 
 
 if __name__ == "__main__":

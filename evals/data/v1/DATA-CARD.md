@@ -148,7 +148,7 @@ git (`data/` is ignored); code finds them through `WAYMARK_DATA_DIR` (unset: `da
 ```bash
 export WAYMARK_DATA_DIR=<the folder holding gtfs/ and gate1/check/>   # DESIGN.md 6, step 0
 python3 -m evals.dataset.validate evals/data/v1/dev.jsonl             # exit 0; problems print as file:line: field: problem
-python3 -m evals.dataset.validate "$WAYMARK_HELDOUT_DIR/heldout.jsonl"
+python3 -m evals.dataset.validate "$WAYMARK_HELDOUT_DIR/heldout.jsonl"   # also checks it against heldout.sha256
 echo "$(cut -d" " -f1 evals/data/v1/heldout.sha256)  $WAYMARK_HELDOUT_DIR/heldout.jsonl" | sha256sum -c   # OK: the file hashed
 python3 -m evals.dataset.trap_check "$WAYMARK_HELDOUT_DIR/heldout.jsonl" --facts "$WAYMARK_DATA_DIR/heldout-v1/check"
 python3 -m unittest                                                   # standard library only, no network
