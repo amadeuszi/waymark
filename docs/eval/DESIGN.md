@@ -208,8 +208,12 @@ Every grade row names the layer that decided it and, when it fails, one failure 
 
 Two places where the built harness differs from gate 1, on purpose: a name that matches no place in Poland breaks
 `place` (`not_a_place`), decided by code alone (gate 1 left such a row unknown and settled it by hand; `grade` prints
-any row where the sheet's hand-settled value differs). And a town whose facts are not stored is not graded when
-grading offline (`graded: false`): it is counted, left out of the shares, and never guessed.
+any row where the sheet's hand-settled value differs). Populations gate 1 settled by hand stay `unknown` in the
+harness. Same-name places: the harness takes the candidate that does best against the limits, and cannot apply
+METHOD's "the one the answer describes" clause, since the answer schema has no place id or region. That is
+lenient and can understate the broken share (RUN-LOG has 53 same-name rows, and a person overrode 1, Kalisz).
+And a town whose facts are not stored is not graded when grading offline (`graded: false`): it is counted, left
+out of the shares, and never guessed.
 
 Rules for the LLM judge (proposed):
 
@@ -372,7 +376,7 @@ git sha (for example `20261212T0930Z-plain-1a2b3c4`).
 "N of 18, k errors" (for example "3 of 18, 1 error"; with k > 1 repeats it adds "of 36 answers"). An error answer
 counts as answered, and is shown separately. **A system that did not run is never read as a score:** when every
 answer of a run is an error (a program that is not there, a missing key), `run` warns with the first error, and
-`report` shows the run as it is ("18 of 18, 18 errors", n/a in every metric cell), warns, and exits 1. Raw provider responses stay
+`report` shows the run as it is ("18 of 18, 18 errors", n/a in every quality cell; cost per answer and median time stay), warns, and exits 1. Raw provider responses stay
 in `data/`, which git ignores: they are large, and the answer file already holds what grading needs. The scores of
 record are these files in git, not a tool's database.
 
