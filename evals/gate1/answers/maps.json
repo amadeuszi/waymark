@@ -1,0 +1,276 @@
+{
+ "system": "maps",
+ "model": "gemini-4-neon",
+ "api": "Gemini Interactions API (v1beta), Api-Revision 2026-05-20",
+ "thinking_level": "high",
+ "tools": {
+  "round 1": [
+   {
+    "type": "google_maps"
+   }
+  ]
+ },
+ "answers": {
+  "q01": {
+   "towns": [
+    "Wieliczka",
+    "Tarnów",
+    "Oświęcim",
+    "Sucha Beskidzka",
+    "Sosnowiec",
+    "Gliwice",
+    "Będzin",
+    "Rzeszów",
+    "Pszczyna",
+    "Łańcut"
+   ],
+   "listed": [
+    "Wieliczka",
+    "Tarnów",
+    "Oświęcim",
+    "Sucha Beskidzka",
+    "Sosnowiec",
+    "Gliwice",
+    "Będzin",
+    "Rzeszów",
+    "Pszczyna",
+    "Łańcut"
+   ],
+   "parse": "ok",
+   "round": 1,
+   "attempts": 1,
+   "interaction_id": "v1_ChYwRmdNYThocHhvYkd6UV9tdTkyUUFnEhYwRmdNYThocHhvYkd6UV9tdTkyUUFn",
+   "tokens": {
+    "input": 829,
+    "output": 17226,
+    "of_which_thinking": 16169,
+    "of_which_tool_use": 0,
+    "cached": 0
+   },
+   "grounded_queries": {
+    "google_maps": 18
+   },
+   "cost_usd": 0.260877,
+   "seconds": 166.5,
+   "tools": [
+    "google_maps"
+   ],
+   "tool_calls": {
+    "google_maps": 18
+   },
+   "tool_queries": {
+    "google_maps": [
+     "Zamek Żupny Wieliczka",
+     "Zamek w Zatorze",
+     "Zamek w Suchej Beskidzkiej",
+     "Zamek w Oświęcimiu",
+     "Zamek w Będzinie",
+     "Zamek w Pszczynie",
+     "Zamek Piastowski Gliwice",
+     "Zamek Sielecki Sosnowiec",
+     "Zamek w Rzeszowie",
+     "Zamek w Łańcucie",
+     "Zamek Książąt Sułkowskich Bielsko-Biała",
+     "Ruiny Zamku Tarnowskich Tarnów",
+     "train station near Chęciny, Poland",
+     "Zamek w Sławkowie",
+     "Zamek w Tarnowskich Górach",
+     "Zamek w Rybniku",
+     "Zamek w Koźlu Kędzierzyn-Koźle",
+     "Zamek w Siewierzu"
+    ]
+   },
+   "web_sources": [],
+   "maps_sources": [
+    {
+     "name": "Castle Saltworks - Saltworks Museum Wieliczka - Google Maps",
+     "url": "https://maps.google.com/maps?cid=18338374103577992106"
+    },
+    {
+     "name": "Tarnowski Castle Ruins - Google Maps",
+     "url": "https://maps.google.com/maps?cid=1098127968873175319"
+    },
+    {
+     "name": "Muzeum Zamek w Oświęcimiu - Google Maps",
+     "url": "https://maps.google.com/maps?cid=17784660868862602519"
+    },
+    {
+     "name": "Sucha Beskidzka Castle - Google Maps",
+     "url": "https://maps.google.com/maps?cid=4690667194268769765"
+    },
+    {
+     "name": "Sielecki Castle - Google Maps",
+     "url": "https://maps.google.com/maps?cid=12766992314913858570"
+    },
+    {
+     "name": "Museum in Gliwice - the Piast Castle - Google Maps",
+     "url": "https://maps.google.com/maps?cid=15007602054407966122"
+    },
+    {
+     "name": "Będzin Castle - Google Maps",
+     "url": "https://maps.google.com/maps?cid=16375760307129948787"
+    },
+    {
+     "name": "Zamek Lubomirskich w Rzeszowie - Google Maps",
+     "url": "https://maps.google.com/maps?cid=916620048374635685"
+    },
+    {
+     "name": "Pszczyna Castle - Google Maps",
+     "url": "https://maps.google.com/maps?cid=16581294757915563453"
+    },
+    {
+     "name": "Łańcut Castle - Google Maps",
+     "url": "https://maps.google.com/maps?cid=12894882691551367915"
+    }
+   ],
+   "answered_at": "2026-11-29T16:57:26Z",
+   "query": "q01",
+   "complete": true,
+   "taken_from": "round 1 of the maps_loop conversation"
+  },
+  "q04": {
+   "towns": [
+    "Karpacz",
+    "Szklarska Poręba",
+    "Piechowice",
+    "Jelenia Góra",
+    "Kudowa-Zdrój",
+    "Puszczykowo",
+    "Mosina",
+    "Stęszew"
+   ],
+   "listed": [
+    "Karpacz",
+    "Szklarska Poręba",
+    "Piechowice",
+    "Jelenia Góra",
+    "Kudowa-Zdrój",
+    "Puszczykowo",
+    "Mosina",
+    "Stęszew"
+   ],
+   "parse": "ok",
+   "round": 1,
+   "attempts": 1,
+   "interaction_id": "v1_ChdKVnNNYTRhZEtZV2x2ZElQdGN5LThRNBIXSlZzTWE0YWRLWVdsdmRJUHRjeS04UTQ",
+   "tokens": {
+    "input": 841,
+    "output": 17853,
+    "of_which_thinking": 16738,
+    "of_which_tool_use": 0,
+    "cached": 0
+   },
+   "grounded_queries": {
+    "google_maps": 24
+   },
+   "cost_usd": 0.270318,
+   "seconds": 193.8,
+   "tools": [
+    "google_maps"
+   ],
+   "tool_calls": {
+    "google_maps": 24
+   },
+   "tool_queries": {
+    "google_maps": [
+     "Karkonoski Park Narodowy",
+     "Park Narodowy Gór Stołowych",
+     "Wielkopolski Park Narodowy",
+     "Karpacz train station",
+     "Szklarska Poręba Górna train station",
+     "Kowary train station",
+     "Kudowa-Zdrój train station",
+     "Szczytna train station",
+     "Puszczykowo train station",
+     "Mosina train station",
+     "Stęszew train station",
+     "Piechowice train station",
+     "Polanica-Zdrój train station",
+     "Duszniki-Zdrój train station",
+     "Luboń train station",
+     "Jelenia Góra Sobieszów train station",
+     "Park Narodowy Gór Stołowych headquarters Kudowa-Zdrój",
+     "Wodospad Szklarki Piechowice",
+     "Wielkopolski Park Narodowy Stęszew",
+     "Park Narodowy Gór Stołowych Szczytna",
+     "Szczytna Park Narodowy Gór Stołowych szlak",
+     "Duszniki-Zdrój Park Narodowy Gór Stołowych",
+     "Stęszew Wielkopolski Park Narodowy szlak",
+     "Mosina Wielkopolski Park Narodowy"
+    ]
+   },
+   "web_sources": [],
+   "maps_sources": [
+    {
+     "name": "Entrance to the Giant Mountains National Park - Google Maps",
+     "url": "https://maps.google.com/maps?cid=10366825460445796213"
+    },
+    {
+     "name": "Karpacz - Google Maps",
+     "url": "https://maps.google.com/maps?cid=17035759196888269958"
+    },
+    {
+     "name": "Szklarska Poręba Górna - Google Maps",
+     "url": "https://maps.google.com/maps?cid=4396106679550313785"
+    },
+    {
+     "name": "Szklarki Waterfall - Google Maps",
+     "url": "https://maps.google.com/maps?cid=5383291999098544124"
+    },
+    {
+     "name": "Piechowice - Google Maps",
+     "url": "https://maps.google.com/maps?cid=13525321371217554342"
+    },
+    {
+     "name": "Karkonosze National Park - Google Maps",
+     "url": "https://maps.google.com/maps?cid=15289755220093948448"
+    },
+    {
+     "name": "Jelenia Góra - Google Maps",
+     "url": "https://maps.google.com/maps?cid=16903874661099454883"
+    },
+    {
+     "name": "Jelenia Góra Sobieszów - Google Maps",
+     "url": "https://maps.google.com/maps?cid=11258593969824611126"
+    },
+    {
+     "name": "Dyrekcja Park Narodowy Gór Stołowych - Google Maps",
+     "url": "https://maps.google.com/maps?cid=15641503683496237748"
+    },
+    {
+     "name": "Kudowa-Zdrój - Google Maps",
+     "url": "https://maps.google.com/maps?cid=15984848097471198914"
+    },
+    {
+     "name": "Greater Poland National Park - Google Maps",
+     "url": "https://maps.google.com/maps?cid=16633726875631744131"
+    },
+    {
+     "name": "Puszczykowo - Google Maps",
+     "url": "https://maps.google.com/maps?cid=10742859429122786314"
+    },
+    {
+     "name": "Puszczykówko - Google Maps",
+     "url": "https://maps.google.com/maps?cid=8404300492749184073"
+    },
+    {
+     "name": "Mosina - Google Maps",
+     "url": "https://maps.google.com/maps?cid=1418451604828995406"
+    },
+    {
+     "name": "Wielkopolski Park Narodowy. Obwód Ochronny Górka - Google Maps",
+     "url": "https://maps.google.com/maps?cid=8715430309544533393"
+    },
+    {
+     "name": "Stęszew - Google Maps",
+     "url": "https://maps.google.com/maps?cid=6592353459006484876"
+    }
+   ],
+   "answered_at": "2026-11-29T17:07:51Z",
+   "query": "q04",
+   "complete": true,
+   "taken_from": "round 1 of the maps_loop conversation"
+  }
+ },
+ "preregistration_commit": "f52ec6e828e4ca1ce0a3b71eeff73f5b13565c63"
+}

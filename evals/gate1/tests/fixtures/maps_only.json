@@ -1,0 +1,195 @@
+{
+ "about": "One live round with Google Maps grounding only (2026-11-29, gemini-4-neon, thinking_level low, a throwaway question about cafés in Prague, probe-03). Sanitized: ids, signatures, place names, place ids, URLs and the answer text replaced; each Maps result cut to 2 places (places_returned_live gives the live count); citation offsets recomputed for the new text. Step order, field names, tool queries, citation count and usage numbers are as returned. Live, the citation offsets were UTF-8 byte offsets (the last one ended at the text's byte length).",
+ "request": {
+  "model": "gemini-4-neon",
+  "input": "Which cafés are within 300 m of Prague's Old Town Square? Give the name and street address of up to 5.",
+  "generation_config": {
+   "thinking_level": "low"
+  },
+  "tools": [
+   {
+    "type": "google_maps"
+   }
+  ]
+ },
+ "http_status": 200,
+ "response": {
+  "id": "int-probe-3",
+  "object": "interaction",
+  "model": "gemini-4-neon",
+  "status": "completed",
+  "service_tier": "standard",
+  "usage": {
+   "total_tokens": 2361,
+   "total_input_tokens": 693,
+   "input_tokens_by_modality": [
+    {
+     "modality": "text",
+     "tokens": 693
+    }
+   ],
+   "total_cached_tokens": 0,
+   "total_output_tokens": 246,
+   "output_tokens_by_modality": [
+    {
+     "modality": "text",
+     "tokens": 246
+    }
+   ],
+   "total_tool_use_tokens": 0,
+   "total_thought_tokens": 1422,
+   "grounding_tool_count": [
+    {
+     "type": "google_maps",
+     "count": 3
+    }
+   ],
+   "initial_input_tokens": 693
+  },
+  "steps": [
+   {
+    "type": "google_maps_call",
+    "id": "call_1",
+    "signature": "sig",
+    "arguments": {
+     "queries": [
+      "cafes near Old Town Square, Prague"
+     ]
+    }
+   },
+   {
+    "type": "google_maps_result",
+    "call_id": "call_1",
+    "signature": "sig",
+    "result": [
+     {
+      "places": [
+       {
+        "place_id": "place-1-1",
+        "name": "Place 1.1",
+        "url": "https://maps.google.com/?cid=EXAMPLE11"
+       },
+       {
+        "place_id": "place-1-2",
+        "name": "Place 1.2",
+        "url": "https://maps.google.com/?cid=EXAMPLE12"
+       }
+      ]
+     }
+    ],
+    "places_returned_live": 30
+   },
+   {
+    "type": "google_maps_call",
+    "id": "call_2",
+    "signature": "sig",
+    "arguments": {
+     "queries": [
+      "cafe Staroměstské náměstí, Prague"
+     ]
+    }
+   },
+   {
+    "type": "google_maps_result",
+    "call_id": "call_2",
+    "signature": "sig",
+    "result": [
+     {
+      "places": [
+       {
+        "place_id": "place-2-1",
+        "name": "Place 2.1",
+        "url": "https://maps.google.com/?cid=EXAMPLE21"
+       },
+       {
+        "place_id": "place-2-2",
+        "name": "Place 2.2",
+        "url": "https://maps.google.com/?cid=EXAMPLE22"
+       }
+      ]
+     }
+    ],
+    "places_returned_live": 30
+   },
+   {
+    "type": "google_maps_call",
+    "id": "call_3",
+    "signature": "sig",
+    "arguments": {
+     "queries": [
+      "coffee shop Old Town Square, Prague"
+     ]
+    }
+   },
+   {
+    "type": "google_maps_result",
+    "call_id": "call_3",
+    "signature": "sig",
+    "result": [
+     {
+      "places": [
+       {
+        "place_id": "place-3-1",
+        "name": "Place 3.1",
+        "url": "https://maps.google.com/?cid=EXAMPLE31"
+       },
+       {
+        "place_id": "place-3-2",
+        "name": "Place 3.2",
+        "url": "https://maps.google.com/?cid=EXAMPLE32"
+       }
+      ]
+     }
+    ],
+    "places_returned_live": 30
+   },
+   {
+    "type": "thought",
+    "signature": "sig"
+   },
+   {
+    "type": "model_output",
+    "content": [
+     {
+      "type": "text",
+      "text": "Here are cafés near the square:\n1. Café 1, Street 1.\n2. Café 2, Street 2.\n3. Café 3, Street 3.\n4. Café 4, Street 4.",
+      "annotations": [
+       {
+        "type": "place_citation",
+        "start_index": 33,
+        "end_index": 54,
+        "place_id": "place-cited-1",
+        "name": "Café 1",
+        "url": "https://maps.google.com/?cid=CITED1"
+       },
+       {
+        "type": "place_citation",
+        "start_index": 55,
+        "end_index": 76,
+        "place_id": "place-cited-2",
+        "name": "Café 2",
+        "url": "https://maps.google.com/?cid=CITED2"
+       },
+       {
+        "type": "place_citation",
+        "start_index": 77,
+        "end_index": 98,
+        "place_id": "place-cited-3",
+        "name": "Café 3",
+        "url": "https://maps.google.com/?cid=CITED3"
+       },
+       {
+        "type": "place_citation",
+        "start_index": 99,
+        "end_index": 120,
+        "place_id": "place-cited-4",
+        "name": "Café 4",
+        "url": "https://maps.google.com/?cid=CITED4"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+}

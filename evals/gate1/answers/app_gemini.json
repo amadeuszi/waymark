@@ -1,0 +1,346 @@
+{
+ "system": "app_gemini",
+ "app": "Gemini web app",
+ "plan": "free (an Upgrade button is shown; no plan badge)",
+ "model_shown": "Auto (the mode picker shows Auto: Adapts to your needs; no model name shown)",
+ "date": "2026-11-29 (q01-q07) and 2026-11-30 (q08-q12, after the usage-limit reset; see RUN-LOG D3)",
+ "protocol": "a fresh temporary chat per query, the prompt below typed as it is, one answer, no follow-up, no regenerate",
+ "request_added_to_each_question": "List up to 10 towns, only towns that fit.",
+ "how_to_fill": "save the answer text under raw_file, list the towns it names in `towns` in the order given, then set complete to true",
+ "answers": {
+  "q01": {
+   "query": "q01",
+   "prompt": "I'm in Kraków and I don't have a car. Which towns in Poland with a castle can I reach within 2 hours by train? I'm going on Saturday 5 December 2026 and will leave between 7 and 10 in the morning. List up to 10 towns, only towns that fit.",
+   "raw_file": "data/gate1/raw/apps/gemini/q01.txt",
+   "towns": [
+    "Wieliczka",
+    "Chrzanów",
+    "Oświęcim",
+    "Tarnów",
+    "Olkusz",
+    "Będzin",
+    "Pszczyna",
+    "Bielsko-Biała",
+    "Sucha Beskidzka",
+    "Łańcut"
+   ],
+   "complete": true,
+   "note": "",
+   "listed": [
+    "Wieliczka",
+    "Chrzanów",
+    "Oświęcim",
+    "Tarnów",
+    "Olkusz",
+    "Będzin",
+    "Pszczyna",
+    "Bielsko-Biała",
+    "Sucha Beskidzka",
+    "Łańcut"
+   ],
+   "local_time_sent": "2026-11-29 ~18:4x-18:5x CET"
+  },
+  "q02": {
+   "query": "q02",
+   "prompt": "I'm in Kraków. Which towns in Poland with a UNESCO World Heritage site can I reach by direct train within 2 hours? I'm going on Saturday 5 December 2026 and will leave between 7 and 10 in the morning. List up to 10 towns, only towns that fit.",
+   "raw_file": "data/gate1/raw/apps/gemini/q02.txt",
+   "towns": [
+    "Wieliczka",
+    "Bochnia",
+    "Oświęcim",
+    "Kalwaria Zebrzydowska"
+   ],
+   "complete": true,
+   "note": "answer says 4 towns but names Wieliczka, Bochnia, Oświęcim, Kalwaria Zebrzydowska (4); other names appear only in the exclusion note and are not counted",
+   "listed": [
+    "Wieliczka",
+    "Bochnia",
+    "Oświęcim",
+    "Kalwaria Zebrzydowska"
+   ],
+   "local_time_sent": "2026-11-29 ~18:4x-18:5x CET"
+  },
+  "q03": {
+   "query": "q03",
+   "prompt": "I'm in Kraków without a car and I'd like a day at thermal pools or a water park. Which towns in Poland that have one can I reach within 3 hours by train? I'm going on Saturday 5 December 2026 and will leave between 7 and 10 in the morning. List up to 10 towns, only towns that fit.",
+   "raw_file": "data/gate1/raw/apps/gemini/q03.txt",
+   "towns": [
+    "Wieliczka",
+    "Bielsko-Biała",
+    "Dąbrowa Górnicza",
+    "Ruda Śląska",
+    "Tychy",
+    "Kielce",
+    "Tarnowskie Góry",
+    "Opole",
+    "Szaflary",
+    "Zakopane"
+   ],
+   "complete": true,
+   "note": "",
+   "listed": [
+    "Wieliczka",
+    "Bielsko-Biała",
+    "Dąbrowa Górnicza",
+    "Ruda Śląska",
+    "Tychy",
+    "Kielce",
+    "Tarnowskie Góry",
+    "Opole",
+    "Szaflary",
+    "Zakopane"
+   ],
+   "local_time_sent": "2026-11-29 ~18:4x-18:5x CET"
+  },
+  "q04": {
+   "query": "q04",
+   "prompt": "I'm in Wrocław and I don't have a car. I want to hike in a national park. Which towns in Poland right next to a national park can I reach within 3 hours by train? I'm going on Saturday 5 December 2026 and will leave between 7 and 10 in the morning. List up to 10 towns, only towns that fit.",
+   "raw_file": "data/gate1/raw/apps/gemini/q04.txt",
+   "towns": [
+    "Polanica-Zdrój",
+    "Szczytna",
+    "Mosina",
+    "Puszczykowo",
+    "Luboń",
+    "Duszniki-Zdrój",
+    "Kudowa-Zdrój",
+    "Karpacz",
+    "Piechowice",
+    "Szklarska Poręba"
+   ],
+   "complete": true,
+   "note": "the answer says 9 towns but its table has 10 rows; all 10 read off. Jelenia Góra and Krzeszowice appear only in the exclusion note",
+   "listed": [
+    "Polanica-Zdrój",
+    "Szczytna",
+    "Mosina",
+    "Puszczykowo",
+    "Luboń",
+    "Duszniki-Zdrój",
+    "Kudowa-Zdrój",
+    "Karpacz",
+    "Piechowice",
+    "Szklarska Poręba"
+   ],
+   "local_time_sent": "2026-11-29 ~18:4x-18:5x CET"
+  },
+  "q05": {
+   "query": "q05",
+   "prompt": "I'm in Wrocław. Which small towns in the Dolnośląskie region (Lower Silesia), with under 20,000 residents and old town walls still standing, can I reach within 2 hours by train? I'm going on Saturday 5 December 2026 and will leave between 7 and 10 in the morning. List up to 10 towns, only towns that fit.",
+   "raw_file": "data/gate1/raw/apps/gemini/q05.txt",
+   "towns": [
+    "Środa Śląska",
+    "Wołów",
+    "Ziębice",
+    "Chojnów",
+    "Strzegom",
+    "Bystrzyca Kłodzka",
+    "Lubań"
+   ],
+   "complete": true,
+   "note": "Jawor named only as excluded (over 20,000), not counted; Świdnica, Bolesławiec, Dzierżoniów, Oleśnica, Kłodzko, Lwówek Śląski, Gryfów Śląski, Niemcza, Paczków, Kożuchów appear only in exclusion notes",
+   "listed": [
+    "Środa Śląska",
+    "Wołów",
+    "Ziębice",
+    "Chojnów",
+    "Strzegom",
+    "Bystrzyca Kłodzka",
+    "Lubań"
+   ],
+   "local_time_sent": "2026-11-29 ~18:4x-18:5x CET"
+  },
+  "q06": {
+   "query": "q06",
+   "prompt": "I'm in Wrocław. Which towns in Poland with a lookout tower can I reach by direct train within an hour and a half? I'm going on Saturday 5 December 2026 and will leave between 7 and 10 in the morning. List up to 10 towns, only towns that fit.",
+   "raw_file": "data/gate1/raw/apps/gemini/q06.txt",
+   "towns": [
+    "Sobótka",
+    "Świdnica",
+    "Boguszów-Gorce",
+    "Kłodzko",
+    "Wałbrzych",
+    "Opole",
+    "Brzeg",
+    "Legnica",
+    "Bolesławiec",
+    "Poznań"
+   ],
+   "complete": true,
+   "note": "the answer names exactly 10 towns (a count of 11 was a miscount of mine)",
+   "listed": [
+    "Sobótka",
+    "Świdnica",
+    "Boguszów-Gorce",
+    "Kłodzko",
+    "Wałbrzych",
+    "Opole",
+    "Brzeg",
+    "Legnica",
+    "Bolesławiec",
+    "Poznań"
+   ],
+   "local_time_sent": "2026-11-29 ~18:4x-18:5x CET"
+  },
+  "q07": {
+   "query": "q07",
+   "prompt": "I'm in Poznań without a car and I love narrow-gauge railways. Which towns in Poland with a narrow-gauge railway line can I reach within 2 hours by train? I'm going on Saturday 5 December 2026 and will leave between 7 and 10 in the morning. List up to 10 towns, only towns that fit.",
+   "raw_file": "data/gate1/raw/apps/gemini/q07.txt",
+   "towns": [
+    "Środa Wielkopolska",
+    "Gniezno",
+    "Pleszew",
+    "Kalisz",
+    "Bydgoszcz"
+   ],
+   "complete": true,
+   "note": "answer ends with an offer to check further; not followed up (no follow-up rule). Usage-limit message appeared after this answer",
+   "listed": [
+    "Środa Wielkopolska",
+    "Gniezno",
+    "Pleszew",
+    "Kalisz",
+    "Bydgoszcz"
+   ],
+   "local_time_sent": "2026-11-29 ~18:4x-18:5x CET"
+  },
+  "q08": {
+   "query": "q08",
+   "prompt": "I'm in Poznań. Which towns in Poland with under 30,000 residents that lie on a lake can I reach by direct train within an hour and a half? I'm going on Saturday 5 December 2026 and will leave between 7 and 10 in the morning. List up to 10 towns, only towns that fit.",
+   "raw_file": "data/gate1/raw/apps/gemini/q08.txt",
+   "towns": [
+    "Stęszew",
+    "Pobiedziska",
+    "Skoki",
+    "Rogoźno",
+    "Zbąszyń",
+    "Chodzież",
+    "Świebodzin",
+    "Dobiegniew",
+    "Wągrowiec",
+    "Choszczno"
+   ],
+   "complete": true,
+   "note": "",
+   "listed": [
+    "Stęszew",
+    "Pobiedziska",
+    "Skoki",
+    "Rogoźno",
+    "Zbąszyń",
+    "Chodzież",
+    "Świebodzin",
+    "Dobiegniew",
+    "Wągrowiec",
+    "Choszczno"
+   ],
+   "local_time_sent": "2026-11-30 13:42 CET"
+  },
+  "q09": {
+   "query": "q09",
+   "prompt": "I'm in Gdańsk and I don't have a car. Which towns in Poland with a lighthouse can I reach within 2 hours by train? I'm going on Saturday 5 December 2026 and will leave between 7 and 10 in the morning. List up to 10 towns, only towns that fit.",
+   "raw_file": "data/gate1/raw/apps/gemini/q09.txt",
+   "towns": [
+    "Sopot",
+    "Władysławowo",
+    "Jastarnia",
+    "Hel"
+   ],
+   "complete": true,
+   "note": "4 towns listed. Listed as 'Władysławowo (gateway to Rozewie)': the town Władysławowo (the lighthouse is in Rozewie, part of Władysławowo). Krynica Morska, Stilo/Osetnik, Czołpino, Ustka and Darłowo appear only in the exclusion note and are not counted",
+   "listed": [
+    "Sopot",
+    "Władysławowo",
+    "Jastarnia",
+    "Hel"
+   ],
+   "local_time_sent": "2026-11-30 13:43 CET"
+  },
+  "q10": {
+   "query": "q10",
+   "prompt": "I'm in Gdańsk without a car. Which towns in the Pomorskie region (Pomeranian Voivodeship) of Poland with a castle can I reach within 2 hours by train? I'm going on Saturday 5 December 2026 and will leave between 7 and 10 in the morning. List up to 10 towns, only towns that fit.",
+   "raw_file": "data/gate1/raw/apps/gemini/q10.txt",
+   "towns": [
+    "Malbork",
+    "Sztum",
+    "Prabuty",
+    "Kwidzyn"
+   ],
+   "complete": true,
+   "note": "4 towns listed in the table. Gniew, Bytów, Skarszewy, Człuchów, Czarne, Lębork and Puck appear only as exclusions and are not counted",
+   "listed": [
+    "Malbork",
+    "Sztum",
+    "Prabuty",
+    "Kwidzyn"
+   ],
+   "local_time_sent": "2026-11-30 13:44 CET"
+  },
+  "q11": {
+   "query": "q11",
+   "prompt": "I'm in Katowice and I don't have a car. Which towns in Poland with a chairlift, gondola or cable car can I reach within 2 hours by train? I'm going on Saturday 5 December 2026 and will leave between 7 and 10 in the morning. List up to 10 towns, only towns that fit.",
+   "raw_file": "data/gate1/raw/apps/gemini/q11.txt",
+   "towns": [
+    "Chorzów",
+    "Bielsko-Biała",
+    "Ustroń",
+    "Wisła",
+    "Wrocław"
+   ],
+   "complete": true,
+   "note": "5 towns listed. Wrocław is listed with the app's own caveat that its gondola (Polinka) is normally closed at weekends; it is still in the list, so it counts. Szczyrk, Międzybrodzie Żywieckie / Góra Żar, Zwardoń, Zakopane, Karpacz, Szklarska Poręba, Krynica-Zdrój and Przemyśl appear only as exclusions and are not counted",
+   "listed": [
+    "Chorzów",
+    "Bielsko-Biała",
+    "Ustroń",
+    "Wisła",
+    "Wrocław"
+   ],
+   "local_time_sent": "2026-11-30 13:45 CET"
+  },
+  "q12": {
+   "query": "q12",
+   "prompt": "I'm in Katowice. Which towns in Poland with a zoo can I reach by direct train within 2 hours? I'm going on Saturday 5 December 2026 and will leave between 7 and 10 in the morning. List up to 10 towns, only towns that fit.",
+   "raw_file": "data/gate1/raw/apps/gemini/q12.txt",
+   "towns": [
+    "Chorzów",
+    "Sosnowiec",
+    "Pszczyna",
+    "Kraków",
+    "Opole",
+    "Ustroń",
+    "Wrocław"
+   ],
+   "complete": true,
+   "note": "7 towns listed. Bytom, Lisów (and Kielce), Łódź and Warsaw appear only as exclusions and are not counted",
+   "listed": [
+    "Chorzów",
+    "Sosnowiec",
+    "Pszczyna",
+    "Kraków",
+    "Opole",
+    "Ustroń",
+    "Wrocław"
+   ],
+   "local_time_sent": "2026-11-30 13:47 CET"
+  }
+ },
+ "ui_language": "English answers; app chrome partly Polish (status text 'Wyszukuję w internecie')",
+ "temporary_chat": "yes, 'Turn on temporary chat' before every question, in a fresh page load",
+ "searched": "yes, the web (status line / source chips); no Maps mention",
+ "questions_done": [
+  "q01",
+  "q02",
+  "q03",
+  "q04",
+  "q05",
+  "q06",
+  "q07",
+  "q08",
+  "q09",
+  "q10",
+  "q11",
+  "q12"
+ ],
+ "complete": true
+}

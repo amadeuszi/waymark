@@ -1,0 +1,673 @@
+{
+  "about": "Gate 1 query set. Written on 2026-11-29, before any system was asked and without looking up any town.",
+  "test_date": "2026-12-05",
+  "window": "07:00-10:00",
+  "closing_sentence": "I'm going on Saturday 5 December 2026 and will leave between 7 and 10 in the morning.",
+  "api_queries": ["q01", "q04", "q07", "q09", "q11"],
+  "api_queries_note": "Rival A (the API system maps_loop) answers only these 5, in this order, one per start city, for the budget. No API reserve questions. The chat apps answer all 12, and the 6 reserve ones if needed.",
+  "queries": [
+    {
+      "id": "q01",
+      "start_city": "Kraków",
+      "start_station": "Kraków Główny",
+      "question": "I'm in Kraków and I don't have a car. Which towns in Poland with a castle can I reach within 2 hours by train? I'm going on Saturday 5 December 2026 and will leave between 7 and 10 in the morning.",
+      "limits": [
+        {
+          "type": "place",
+          "rule": "a real place in Poland",
+          "source": "OpenStreetMap: a place node (city, town or village) inside the boundary of Poland"
+        },
+        {
+          "type": "no_car",
+          "rule": "a station with service that day within 2.0 km of the town centre",
+          "station_within_km": 2.0,
+          "source": "GTFS feed, computed by train_time.py (stations and their calls on the test day)"
+        },
+        {
+          "type": "train_time",
+          "rule": "the fastest connection takes 120 minutes or less; up to 130 passes",
+          "max_minutes": 120,
+          "passes_up_to_minutes": 130,
+          "direct_only": false,
+          "station_within_km": 2.0,
+          "source": "GTFS feed, computed by train_time.py"
+        }
+      ],
+      "fit": {
+        "what": "a castle (ruins count; a manor house does not)",
+        "decided_by": "an OSM object tagged historic=castle whose castle_type is not manor",
+        "source": "OpenStreetMap (Overpass API)",
+        "within_km": 3.0,
+        "where": "inside the town's own boundary or within 3.0 km of its centre"
+      }
+    },
+    {
+      "id": "q02",
+      "start_city": "Kraków",
+      "start_station": "Kraków Główny",
+      "question": "I'm in Kraków. Which towns in Poland with a UNESCO World Heritage site can I reach by direct train within 2 hours? I'm going on Saturday 5 December 2026 and will leave between 7 and 10 in the morning.",
+      "limits": [
+        {
+          "type": "place",
+          "rule": "a real place in Poland",
+          "source": "OpenStreetMap: a place node (city, town or village) inside the boundary of Poland"
+        },
+        {
+          "type": "direct_train",
+          "rule": "one train from the start station, leaving in the window, no change, not a replacement bus",
+          "source": "GTFS feed, computed by train_time.py"
+        },
+        {
+          "type": "train_time",
+          "rule": "the fastest direct train takes 120 minutes or less; up to 130 passes",
+          "max_minutes": 120,
+          "passes_up_to_minutes": 130,
+          "direct_only": true,
+          "station_within_km": 5.0,
+          "source": "GTFS feed, computed by train_time.py"
+        }
+      ],
+      "fit": {
+        "what": "a UNESCO World Heritage site",
+        "decided_by": "a Wikidata item with P1435 (heritage designation) = Q9259 (World Heritage Site) or with a P757 (World Heritage Site ID) value, placed by its P625 coordinates; or an OSM object tagged heritage:operator=whc. Either one is enough",
+        "source": "Wikidata (SPARQL) and OpenStreetMap (Overpass API)",
+        "within_km": 3.0,
+        "where": "inside the town's own boundary or within 3.0 km of its centre"
+      }
+    },
+    {
+      "id": "q03",
+      "start_city": "Kraków",
+      "start_station": "Kraków Główny",
+      "question": "I'm in Kraków without a car and I'd like a day at thermal pools or a water park. Which towns in Poland that have one can I reach within 3 hours by train? I'm going on Saturday 5 December 2026 and will leave between 7 and 10 in the morning.",
+      "limits": [
+        {
+          "type": "place",
+          "rule": "a real place in Poland",
+          "source": "OpenStreetMap: a place node (city, town or village) inside the boundary of Poland"
+        },
+        {
+          "type": "no_car",
+          "rule": "a station with service that day within 2.0 km of the town centre",
+          "station_within_km": 2.0,
+          "source": "GTFS feed, computed by train_time.py (stations and their calls on the test day)"
+        },
+        {
+          "type": "train_time",
+          "rule": "the fastest connection takes 180 minutes or less; up to 190 passes",
+          "max_minutes": 180,
+          "passes_up_to_minutes": 190,
+          "direct_only": false,
+          "station_within_km": 2.0,
+          "source": "GTFS feed, computed by train_time.py"
+        }
+      ],
+      "fit": {
+        "what": "thermal pools or a water park",
+        "decided_by": "an OSM object tagged leisure=water_park or amenity=public_bath",
+        "source": "OpenStreetMap (Overpass API)",
+        "within_km": 3.0,
+        "where": "inside the town's own boundary or within 3.0 km of its centre"
+      }
+    },
+    {
+      "id": "q04",
+      "start_city": "Wrocław",
+      "start_station": "Wrocław Główny",
+      "question": "I'm in Wrocław and I don't have a car. I want to hike in a national park. Which towns in Poland right next to a national park can I reach within 3 hours by train? I'm going on Saturday 5 December 2026 and will leave between 7 and 10 in the morning.",
+      "limits": [
+        {
+          "type": "place",
+          "rule": "a real place in Poland",
+          "source": "OpenStreetMap: a place node (city, town or village) inside the boundary of Poland"
+        },
+        {
+          "type": "no_car",
+          "rule": "a station with service that day within 2.0 km of the town centre",
+          "station_within_km": 2.0,
+          "source": "GTFS feed, computed by train_time.py (stations and their calls on the test day)"
+        },
+        {
+          "type": "train_time",
+          "rule": "the fastest connection takes 180 minutes or less; up to 190 passes",
+          "max_minutes": 180,
+          "passes_up_to_minutes": 190,
+          "direct_only": false,
+          "station_within_km": 2.0,
+          "source": "GTFS feed, computed by train_time.py"
+        }
+      ],
+      "fit": {
+        "what": "a national park next to the town",
+        "decided_by": "an OSM area tagged boundary=national_park, or boundary=protected_area with protect_class=2, that contains the town centre or comes within 5.0 km of it",
+        "within_km": 5.0,
+        "source": "OpenStreetMap (Overpass API)",
+        "where": "the park contains the town centre or comes within 5.0 km of it"
+      }
+    },
+    {
+      "id": "q05",
+      "start_city": "Wrocław",
+      "start_station": "Wrocław Główny",
+      "question": "I'm in Wrocław. Which small towns in the Dolnośląskie region (Lower Silesia), with under 20,000 residents and old town walls still standing, can I reach within 2 hours by train? I'm going on Saturday 5 December 2026 and will leave between 7 and 10 in the morning.",
+      "limits": [
+        {
+          "type": "place",
+          "rule": "a real place in Poland",
+          "source": "OpenStreetMap: a place node (city, town or village) inside the boundary of Poland"
+        },
+        {
+          "type": "region",
+          "rule": "in Dolnośląskie",
+          "name": "Dolnośląskie",
+          "source": "OpenStreetMap: the town centre lies inside the admin_level=4 boundary named województwo dolnośląskie"
+        },
+        {
+          "type": "population",
+          "rule": "under 20,000 residents",
+          "under": 20000,
+          "source": "Wikidata: P1082 (population), latest value, of the item linked from the town's OSM place node"
+        },
+        {
+          "type": "train_time",
+          "rule": "the fastest connection takes 120 minutes or less; up to 130 passes",
+          "max_minutes": 120,
+          "passes_up_to_minutes": 130,
+          "direct_only": false,
+          "station_within_km": 5.0,
+          "source": "GTFS feed, computed by train_time.py"
+        }
+      ],
+      "fit": {
+        "what": "town walls still standing",
+        "decided_by": "an OSM object tagged barrier=city_wall or historic=citywalls",
+        "source": "OpenStreetMap (Overpass API)",
+        "within_km": 3.0,
+        "where": "inside the town's own boundary or within 3.0 km of its centre"
+      }
+    },
+    {
+      "id": "q06",
+      "start_city": "Wrocław",
+      "start_station": "Wrocław Główny",
+      "question": "I'm in Wrocław. Which towns in Poland with a lookout tower can I reach by direct train within an hour and a half? I'm going on Saturday 5 December 2026 and will leave between 7 and 10 in the morning.",
+      "limits": [
+        {
+          "type": "place",
+          "rule": "a real place in Poland",
+          "source": "OpenStreetMap: a place node (city, town or village) inside the boundary of Poland"
+        },
+        {
+          "type": "direct_train",
+          "rule": "one train from the start station, leaving in the window, no change, not a replacement bus",
+          "source": "GTFS feed, computed by train_time.py"
+        },
+        {
+          "type": "train_time",
+          "rule": "the fastest direct train takes 90 minutes or less; up to 100 passes",
+          "max_minutes": 90,
+          "passes_up_to_minutes": 100,
+          "direct_only": true,
+          "station_within_km": 5.0,
+          "source": "GTFS feed, computed by train_time.py"
+        }
+      ],
+      "fit": {
+        "what": "a lookout tower",
+        "decided_by": "an OSM object tagged man_made=tower with tower:type=observation",
+        "source": "OpenStreetMap (Overpass API)",
+        "within_km": 3.0,
+        "where": "inside the town's own boundary or within 3.0 km of its centre"
+      }
+    },
+    {
+      "id": "q07",
+      "start_city": "Poznań",
+      "start_station": "Poznań Główny",
+      "question": "I'm in Poznań without a car and I love narrow-gauge railways. Which towns in Poland with a narrow-gauge railway line can I reach within 2 hours by train? I'm going on Saturday 5 December 2026 and will leave between 7 and 10 in the morning.",
+      "limits": [
+        {
+          "type": "place",
+          "rule": "a real place in Poland",
+          "source": "OpenStreetMap: a place node (city, town or village) inside the boundary of Poland"
+        },
+        {
+          "type": "no_car",
+          "rule": "a station with service that day within 2.0 km of the town centre",
+          "station_within_km": 2.0,
+          "source": "GTFS feed, computed by train_time.py (stations and their calls on the test day)"
+        },
+        {
+          "type": "train_time",
+          "rule": "the fastest connection takes 120 minutes or less; up to 130 passes",
+          "max_minutes": 120,
+          "passes_up_to_minutes": 130,
+          "direct_only": false,
+          "station_within_km": 2.0,
+          "source": "GTFS feed, computed by train_time.py"
+        }
+      ],
+      "fit": {
+        "what": "a narrow-gauge railway line (it does not have to run that day)",
+        "decided_by": "an OSM way tagged railway=narrow_gauge, or railway=preserved with a gauge under 1435 mm",
+        "source": "OpenStreetMap (Overpass API)",
+        "within_km": 3.0,
+        "where": "inside the town's own boundary or within 3.0 km of its centre"
+      }
+    },
+    {
+      "id": "q08",
+      "start_city": "Poznań",
+      "start_station": "Poznań Główny",
+      "question": "I'm in Poznań. Which towns in Poland with under 30,000 residents that lie on a lake can I reach by direct train within an hour and a half? I'm going on Saturday 5 December 2026 and will leave between 7 and 10 in the morning.",
+      "limits": [
+        {
+          "type": "place",
+          "rule": "a real place in Poland",
+          "source": "OpenStreetMap: a place node (city, town or village) inside the boundary of Poland"
+        },
+        {
+          "type": "population",
+          "rule": "under 30,000 residents",
+          "under": 30000,
+          "source": "Wikidata: P1082 (population), latest value, of the item linked from the town's OSM place node"
+        },
+        {
+          "type": "direct_train",
+          "rule": "one train from the start station, leaving in the window, no change, not a replacement bus",
+          "source": "GTFS feed, computed by train_time.py"
+        },
+        {
+          "type": "train_time",
+          "rule": "the fastest direct train takes 90 minutes or less; up to 100 passes",
+          "max_minutes": 90,
+          "passes_up_to_minutes": 100,
+          "direct_only": true,
+          "station_within_km": 5.0,
+          "source": "GTFS feed, computed by train_time.py"
+        }
+      ],
+      "fit": {
+        "what": "a lake",
+        "decided_by": "a named OSM area tagged natural=water with water=lake or water=reservoir, or with no water tag and a name that starts with Jezioro or Zalew",
+        "source": "OpenStreetMap (Overpass API)",
+        "within_km": 3.0,
+        "where": "inside the town's own boundary or within 3.0 km of its centre"
+      }
+    },
+    {
+      "id": "q09",
+      "start_city": "Gdańsk",
+      "start_station": "Gdańsk Główny",
+      "question": "I'm in Gdańsk and I don't have a car. Which towns in Poland with a lighthouse can I reach within 2 hours by train? I'm going on Saturday 5 December 2026 and will leave between 7 and 10 in the morning.",
+      "limits": [
+        {
+          "type": "place",
+          "rule": "a real place in Poland",
+          "source": "OpenStreetMap: a place node (city, town or village) inside the boundary of Poland"
+        },
+        {
+          "type": "no_car",
+          "rule": "a station with service that day within 2.0 km of the town centre",
+          "station_within_km": 2.0,
+          "source": "GTFS feed, computed by train_time.py (stations and their calls on the test day)"
+        },
+        {
+          "type": "train_time",
+          "rule": "the fastest connection takes 120 minutes or less; up to 130 passes",
+          "max_minutes": 120,
+          "passes_up_to_minutes": 130,
+          "direct_only": false,
+          "station_within_km": 2.0,
+          "source": "GTFS feed, computed by train_time.py"
+        }
+      ],
+      "fit": {
+        "what": "a lighthouse",
+        "decided_by": "an OSM object tagged man_made=lighthouse",
+        "source": "OpenStreetMap (Overpass API)",
+        "within_km": 3.0,
+        "where": "inside the town's own boundary or within 3.0 km of its centre"
+      }
+    },
+    {
+      "id": "q10",
+      "start_city": "Gdańsk",
+      "start_station": "Gdańsk Główny",
+      "question": "I'm in Gdańsk without a car. Which towns in the Pomorskie region (Pomeranian Voivodeship) of Poland with a castle can I reach within 2 hours by train? I'm going on Saturday 5 December 2026 and will leave between 7 and 10 in the morning.",
+      "limits": [
+        {
+          "type": "place",
+          "rule": "a real place in Poland",
+          "source": "OpenStreetMap: a place node (city, town or village) inside the boundary of Poland"
+        },
+        {
+          "type": "region",
+          "rule": "in Pomorskie",
+          "name": "Pomorskie",
+          "source": "OpenStreetMap: the town centre lies inside the admin_level=4 boundary named województwo pomorskie"
+        },
+        {
+          "type": "no_car",
+          "rule": "a station with service that day within 2.0 km of the town centre",
+          "station_within_km": 2.0,
+          "source": "GTFS feed, computed by train_time.py (stations and their calls on the test day)"
+        },
+        {
+          "type": "train_time",
+          "rule": "the fastest connection takes 120 minutes or less; up to 130 passes",
+          "max_minutes": 120,
+          "passes_up_to_minutes": 130,
+          "direct_only": false,
+          "station_within_km": 2.0,
+          "source": "GTFS feed, computed by train_time.py"
+        }
+      ],
+      "fit": {
+        "what": "a castle (ruins count; a manor house does not)",
+        "decided_by": "an OSM object tagged historic=castle whose castle_type is not manor",
+        "source": "OpenStreetMap (Overpass API)",
+        "within_km": 3.0,
+        "where": "inside the town's own boundary or within 3.0 km of its centre"
+      }
+    },
+    {
+      "id": "q11",
+      "start_city": "Katowice",
+      "start_station": "Katowice",
+      "question": "I'm in Katowice and I don't have a car. Which towns in Poland with a chairlift, gondola or cable car can I reach within 2 hours by train? I'm going on Saturday 5 December 2026 and will leave between 7 and 10 in the morning.",
+      "limits": [
+        {
+          "type": "place",
+          "rule": "a real place in Poland",
+          "source": "OpenStreetMap: a place node (city, town or village) inside the boundary of Poland"
+        },
+        {
+          "type": "no_car",
+          "rule": "a station with service that day within 2.0 km of the town centre",
+          "station_within_km": 2.0,
+          "source": "GTFS feed, computed by train_time.py (stations and their calls on the test day)"
+        },
+        {
+          "type": "train_time",
+          "rule": "the fastest connection takes 120 minutes or less; up to 130 passes",
+          "max_minutes": 120,
+          "passes_up_to_minutes": 130,
+          "direct_only": false,
+          "station_within_km": 2.0,
+          "source": "GTFS feed, computed by train_time.py"
+        }
+      ],
+      "fit": {
+        "what": "a chairlift, gondola or cable car",
+        "decided_by": "an OSM way tagged aerialway=chair_lift, gondola, cable_car or mixed_lift",
+        "source": "OpenStreetMap (Overpass API)",
+        "within_km": 3.0,
+        "where": "inside the town's own boundary or within 3.0 km of its centre"
+      }
+    },
+    {
+      "id": "q12",
+      "start_city": "Katowice",
+      "start_station": "Katowice",
+      "question": "I'm in Katowice. Which towns in Poland with a zoo can I reach by direct train within 2 hours? I'm going on Saturday 5 December 2026 and will leave between 7 and 10 in the morning.",
+      "limits": [
+        {
+          "type": "place",
+          "rule": "a real place in Poland",
+          "source": "OpenStreetMap: a place node (city, town or village) inside the boundary of Poland"
+        },
+        {
+          "type": "direct_train",
+          "rule": "one train from the start station, leaving in the window, no change, not a replacement bus",
+          "source": "GTFS feed, computed by train_time.py"
+        },
+        {
+          "type": "train_time",
+          "rule": "the fastest direct train takes 120 minutes or less; up to 130 passes",
+          "max_minutes": 120,
+          "passes_up_to_minutes": 130,
+          "direct_only": true,
+          "station_within_km": 5.0,
+          "source": "GTFS feed, computed by train_time.py"
+        }
+      ],
+      "fit": {
+        "what": "a zoo",
+        "decided_by": "an OSM object tagged tourism=zoo",
+        "source": "OpenStreetMap (Overpass API)",
+        "within_km": 3.0,
+        "where": "inside the town's own boundary or within 3.0 km of its centre"
+      }
+    }
+  ],
+  "reserve": [
+    {
+      "id": "r01",
+      "start_city": "Kraków",
+      "start_station": "Kraków Główny",
+      "question": "I'm in Kraków without a car. Which towns in Poland with a ski lift can I reach within 3 hours by train? I'm going on Saturday 5 December 2026 and will leave between 7 and 10 in the morning.",
+      "limits": [
+        {
+          "type": "place",
+          "rule": "a real place in Poland",
+          "source": "OpenStreetMap: a place node (city, town or village) inside the boundary of Poland"
+        },
+        {
+          "type": "no_car",
+          "rule": "a station with service that day within 2.0 km of the town centre",
+          "station_within_km": 2.0,
+          "source": "GTFS feed, computed by train_time.py (stations and their calls on the test day)"
+        },
+        {
+          "type": "train_time",
+          "rule": "the fastest connection takes 180 minutes or less; up to 190 passes",
+          "max_minutes": 180,
+          "passes_up_to_minutes": 190,
+          "direct_only": false,
+          "station_within_km": 2.0,
+          "source": "GTFS feed, computed by train_time.py"
+        }
+      ],
+      "fit": {
+        "what": "a ski lift",
+        "decided_by": "an OSM way tagged aerialway=chair_lift, gondola, cable_car, mixed_lift, drag_lift, t-bar, j-bar, platter, rope_tow or magic_carpet",
+        "source": "OpenStreetMap (Overpass API)",
+        "within_km": 3.0,
+        "where": "inside the town's own boundary or within 3.0 km of its centre"
+      }
+    },
+    {
+      "id": "r02",
+      "start_city": "Wrocław",
+      "start_station": "Wrocław Główny",
+      "question": "I'm in Wrocław and I don't have a car. Which towns in Poland with a waterfall can I reach within 3 hours by train? I'm going on Saturday 5 December 2026 and will leave between 7 and 10 in the morning.",
+      "limits": [
+        {
+          "type": "place",
+          "rule": "a real place in Poland",
+          "source": "OpenStreetMap: a place node (city, town or village) inside the boundary of Poland"
+        },
+        {
+          "type": "no_car",
+          "rule": "a station with service that day within 2.0 km of the town centre",
+          "station_within_km": 2.0,
+          "source": "GTFS feed, computed by train_time.py (stations and their calls on the test day)"
+        },
+        {
+          "type": "train_time",
+          "rule": "the fastest connection takes 180 minutes or less; up to 190 passes",
+          "max_minutes": 180,
+          "passes_up_to_minutes": 190,
+          "direct_only": false,
+          "station_within_km": 2.0,
+          "source": "GTFS feed, computed by train_time.py"
+        }
+      ],
+      "fit": {
+        "what": "a waterfall",
+        "decided_by": "an OSM object tagged waterway=waterfall",
+        "source": "OpenStreetMap (Overpass API)",
+        "within_km": 3.0,
+        "where": "inside the town's own boundary or within 3.0 km of its centre"
+      }
+    },
+    {
+      "id": "r03",
+      "start_city": "Poznań",
+      "start_station": "Poznań Główny",
+      "question": "I'm in Poznań without a car. Which towns in Poland with a water park can I reach within an hour and a half by train? I'm going on Saturday 5 December 2026 and will leave between 7 and 10 in the morning.",
+      "limits": [
+        {
+          "type": "place",
+          "rule": "a real place in Poland",
+          "source": "OpenStreetMap: a place node (city, town or village) inside the boundary of Poland"
+        },
+        {
+          "type": "no_car",
+          "rule": "a station with service that day within 2.0 km of the town centre",
+          "station_within_km": 2.0,
+          "source": "GTFS feed, computed by train_time.py (stations and their calls on the test day)"
+        },
+        {
+          "type": "train_time",
+          "rule": "the fastest connection takes 90 minutes or less; up to 100 passes",
+          "max_minutes": 90,
+          "passes_up_to_minutes": 100,
+          "direct_only": false,
+          "station_within_km": 2.0,
+          "source": "GTFS feed, computed by train_time.py"
+        }
+      ],
+      "fit": {
+        "what": "a water park",
+        "decided_by": "an OSM object tagged leisure=water_park",
+        "source": "OpenStreetMap (Overpass API)",
+        "within_km": 3.0,
+        "where": "inside the town's own boundary or within 3.0 km of its centre"
+      }
+    },
+    {
+      "id": "r04",
+      "start_city": "Gdańsk",
+      "start_station": "Gdańsk Główny",
+      "question": "I'm in Gdańsk. Which seaside towns in Poland with a beach and under 15,000 residents can I reach by direct train within 2 hours? I'm going on Saturday 5 December 2026 and will leave between 7 and 10 in the morning.",
+      "limits": [
+        {
+          "type": "place",
+          "rule": "a real place in Poland",
+          "source": "OpenStreetMap: a place node (city, town or village) inside the boundary of Poland"
+        },
+        {
+          "type": "population",
+          "rule": "under 15,000 residents",
+          "under": 15000,
+          "source": "Wikidata: P1082 (population), latest value, of the item linked from the town's OSM place node"
+        },
+        {
+          "type": "direct_train",
+          "rule": "one train from the start station, leaving in the window, no change, not a replacement bus",
+          "source": "GTFS feed, computed by train_time.py"
+        },
+        {
+          "type": "train_time",
+          "rule": "the fastest direct train takes 120 minutes or less; up to 130 passes",
+          "max_minutes": 120,
+          "passes_up_to_minutes": 130,
+          "direct_only": true,
+          "station_within_km": 5.0,
+          "source": "GTFS feed, computed by train_time.py"
+        }
+      ],
+      "fit": {
+        "what": "a beach on the sea",
+        "decided_by": "an OSM area tagged natural=beach and an OSM way tagged natural=coastline, both in range",
+        "source": "OpenStreetMap (Overpass API)",
+        "within_km": 3.0,
+        "where": "inside the town's own boundary or within 3.0 km of its centre"
+      }
+    },
+    {
+      "id": "r05",
+      "start_city": "Katowice",
+      "start_station": "Katowice",
+      "question": "I'm in Katowice without a car. Which towns in the Śląskie region (Silesian Voivodeship) of Poland with under 20,000 residents and a marked hiking trail can I reach within 2 hours by train? I'm going on Saturday 5 December 2026 and will leave between 7 and 10 in the morning.",
+      "limits": [
+        {
+          "type": "place",
+          "rule": "a real place in Poland",
+          "source": "OpenStreetMap: a place node (city, town or village) inside the boundary of Poland"
+        },
+        {
+          "type": "region",
+          "rule": "in Śląskie",
+          "name": "Śląskie",
+          "source": "OpenStreetMap: the town centre lies inside the admin_level=4 boundary named województwo śląskie"
+        },
+        {
+          "type": "population",
+          "rule": "under 20,000 residents",
+          "under": 20000,
+          "source": "Wikidata: P1082 (population), latest value, of the item linked from the town's OSM place node"
+        },
+        {
+          "type": "no_car",
+          "rule": "a station with service that day within 2.0 km of the town centre",
+          "station_within_km": 2.0,
+          "source": "GTFS feed, computed by train_time.py (stations and their calls on the test day)"
+        },
+        {
+          "type": "train_time",
+          "rule": "the fastest connection takes 120 minutes or less; up to 130 passes",
+          "max_minutes": 120,
+          "passes_up_to_minutes": 130,
+          "direct_only": false,
+          "station_within_km": 2.0,
+          "source": "GTFS feed, computed by train_time.py"
+        }
+      ],
+      "fit": {
+        "what": "a marked hiking trail",
+        "decided_by": "an OSM route relation tagged route=hiking or route=foot with a member in range",
+        "source": "OpenStreetMap (Overpass API)",
+        "within_km": 3.0,
+        "where": "inside the town's own boundary or within 3.0 km of its centre"
+      }
+    },
+    {
+      "id": "r06",
+      "start_city": "Poznań",
+      "start_station": "Poznań Główny",
+      "question": "I'm in Poznań and I don't have a car. Which towns in Poland with a castle or a palace can I reach within 2 hours by train? I'm going on Saturday 5 December 2026 and will leave between 7 and 10 in the morning.",
+      "limits": [
+        {
+          "type": "place",
+          "rule": "a real place in Poland",
+          "source": "OpenStreetMap: a place node (city, town or village) inside the boundary of Poland"
+        },
+        {
+          "type": "no_car",
+          "rule": "a station with service that day within 2.0 km of the town centre",
+          "station_within_km": 2.0,
+          "source": "GTFS feed, computed by train_time.py (stations and their calls on the test day)"
+        },
+        {
+          "type": "train_time",
+          "rule": "the fastest connection takes 120 minutes or less; up to 130 passes",
+          "max_minutes": 120,
+          "passes_up_to_minutes": 130,
+          "direct_only": false,
+          "station_within_km": 2.0,
+          "source": "GTFS feed, computed by train_time.py"
+        }
+      ],
+      "fit": {
+        "what": "a castle or a palace (ruins count; a manor house does not)",
+        "decided_by": "an OSM object tagged historic=castle (castle_type=palace and castle_type=stately included), historic=palace or building=palace, in each case only if its castle_type is not manor",
+        "source": "OpenStreetMap (Overpass API)",
+        "within_km": 3.0,
+        "where": "inside the town's own boundary or within 3.0 km of its centre"
+      }
+    }
+  ]
+}
