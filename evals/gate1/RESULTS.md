@@ -81,3 +81,80 @@ tree, at a commit that is on a remote branch, and it writes that commit into eve
 **Written after answers were seen:** the town checker `check_towns.py` and its tests, the check sheet, the run
 log, and this file. The checker reads only frozen fields; why that is still a threat is in
 [section 10](#10-threats-to-validity).
+
+## 3. Setup
+
+**The questions.** 12 main questions and 6 reserve questions about day trips by train in Poland, in English,
+from five start cities (Kraków, Wrocław, Poznań, Gdańsk, Katowice). Each has hard limits and one fit fact, and
+names the same day and window: Saturday 2026-12-05, leaving 07:00–10:00. The full table is in
+[`README.md`](README.md#the-questions); the exact text and rules in [`queries.json`](queries.json). Every
+system gets the question plus "List up to 10 towns, only towns that fit."; the API system also gets a request
+for a plain `TOWNS:` … `END` list, so a script can read it ([`METHOD.md`](METHOD.md#4-prompts-verbatim)).
+
+| System | What it is | Settings | Questions | Run |
+|---|---|---|---|---|
+| `maps_loop` (**rival A**) | the simplest agent loop: answer with a tool, then check its own list with a tool, up to twice | `gemini-4-neon` on Google's Gemini Interactions API, `thinking_level: high`; round 1 offers Google Maps grounding, rounds 2–3 Google Search grounding, chained in one conversation; stops when a round repeats the towns of the round before, or after 3 rounds | q01, q04, q07, q09, q11, fixed before the push | 2026-11-29; 2 finished (D1) |
+| `maps` | round 1 of the same conversation: one grounded call, no self-check | as above, round 1 only | the same | no extra call |
+| Gemini web app | Google's consumer chat app | free plan; mode picker at its default "Auto", no model name shown | q01–q12 | 2026-11-29 and 2026-11-30 (D3) |
+| ChatGPT web app | OpenAI's consumer chat app | signed in, plan not shown and not recorded; no model name shown; thinking-effort picker at its default "Medium" | q01–q12, then r01–r06 | 2026-11-29; reserve 2026-11-30 |
+
+- **Rival B** is the chat app with the lower broken share on the 12 main questions (tie: lower unfit share),
+  fixed after those 12. It came out as the ChatGPT app (section 6).
+- **The apps were used as they open:** no model, mode or tool switch was changed by hand. Each question went
+  into a fresh **temporary chat**, typed as a person would, with one answer, no follow-up and no regenerate.
+  Both apps searched the web on their own (source chips or search status in the answers); neither mentioned a
+  map tool. The answer text was saved and an agent read the towns off it into
+  `answers/app_gemini.json` and `answers/app_chatgpt.json`.
+- Two API systems were designed but **not run, for the budget**: `search` (Google Search only) and `no_tools`.
+  Why: [`BASELINES.md`](BASELINES.md) and [`RUN-LOG.md`](RUN-LOG.md#2026-11-29-dry-run-and-the-budget).
+
+## 4. How towns were checked
+
+The check sheet [`check-sheet.csv`](check-sheet.csv) has **224 rows**, one per (system, question, town). Each
+hard limit gets `pass`, `break` or `n/a`; the fit fact gets `yes` or `no`. Every decision carries the value
+found and its source. No source is a model, and `score.py score` refuses to run while a cell is `unknown` or has
+no source.
+
+| Limit or fact | Reading (pre-registered) | Source |
+|---|---|---|
+| a real place | a city, town or village in Poland; its centre is its OpenStreetMap `place` node | OpenStreetMap (Overpass) |
+| no car | a station with at least one call that day within 2.0 km of the centre | rail timetable + OpenStreetMap |
+| within N hours by train | the fastest journey leaving the start city's main station 07:00–10:00 on 2026-12-05, to any of the town's stations; changes take 5 minutes at one station; up to 10 minutes over still passes | open Polish rail timetable (GTFS, version 2026-11-29), [`train_time.py`](train_time.py) |
+| direct train | one train, no change; a rail replacement bus is never direct | the same timetable |
+| region | the centre lies inside the region's boundary | OpenStreetMap |
+| under N residents | the latest population value (`P1082`) of the town's item | Wikidata |
+| fit fact | the frozen tag or property, inside the town's boundary or within 3.0 km of its centre | OpenStreetMap or Wikidata |
+
+**Code first.** [`check_towns.py`](check_towns.py) filled every row it could: it finds the place in
+OpenStreetMap, the town's stations and train times with `train_time.py`, the region and the fit fact through
+Overpass, and the population from the Wikidata item linked from the place. 214 of the 224 rows were decided by
+the code alone, all 33 reserve rows among them.
+
+**Agents for what the code could not do.** Each such cell names its source in the row:
+
+| What | Rows | How it was settled |
+|---|---|---|
+| A same-name place where the code's tie-break took a different place than the answer describes | 1 (Gemini app, q07 Kalisz) | the answer describes the city; the row was re-run with that place node |
+| A population the code could not reach (the place node has no Wikidata link) | 1 (Gemini app, q05 Lubań) | the town's item found with the Wikidata search API and read from its entity page |
+| World Heritage sites (q02), when the Wikidata query service kept refusing (HTTP 429) | 8 (both apps) | items found with the Wikidata search API, read from their entity pages, then fed to the same check code (deviation D6) |
+| Train times, spot-checked against a journey planner | 40 lookups | see below |
+
+"Settled by hand" in the sheet or the log means exactly this: **an agent's manual lookup of a source, not a
+person.**
+
+**Same-name places.** 79 rows name a place that shares its name with other places in Poland (most often small
+villages far away). The pre-registered rule takes the place the answer describes; if that does not settle it,
+the one that does best against the limits. In every case but Kalisz, the place the answer describes was also
+the one the code's tie-break took; the other candidates are listed in each row.
+
+**Readings that favour the systems.** Where a reading was open, it was set before the run to favour the system
+being tested: 10 minutes of tolerance on every time limit, stations up to 5.0 km from the centre outside "no
+car" questions, the fit fact anywhere in the town's boundary or within 3.0 km, replacement buses counted for
+travel time. The test leans toward "stop" on purpose: a "go" had to be clear.
+
+**Train times against a journey planner.** 40 journeys (8 from rival A's rows, 15 from the ChatGPT app's main
+rows, 17 from the Gemini app's) were looked up on Koleo, a timetable and ticket site that covers every Polish rail
+operator. 39 agree with the timetable feed to the minute. One differs: Wrocław to Lubań Śląski, where Koleo's
+faster journey changes trains in 4.5 minutes, under the pre-registered 5-minute minimum; both times pass the
+limit, so no decision changes. The 33 reserve rows were not spot-checked. Details:
+[`RUN-LOG.md`](RUN-LOG.md#test-b-checking-the-towns).
