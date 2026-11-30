@@ -131,9 +131,13 @@ class SchemaAgreesTest(unittest.TestCase):
                 "f": {"missing": True}, "g": {"starts": ["v"]}}
         self.assertEqual(validate(good, tag_match), [])
         self.assertTrue(fit_matches(good, {"a": "v", "c": "v", "d": "v", "e": "0", "g": "vv"}))
-        for bad in ({"a": {"like": "v"}}, {"a": {"missing": "yes"}}, {"a": {"starts": []}}):
+        for bad in ({"a": {"like": "v"}}, {"a": {"missing": "yes"}}, {"a": {"starts": []}}, {"a": {"in": "v"}},
+                    {"a": {"in": [""]}}, {"a": {"has": ""}}, {"a": {"below": "1"}}, {"a": {"below": True}},
+                    {"a": {"starts": "v"}}, {"a": {"not": 1}}):
             with self.subTest(bad=bad):
                 self.assertTrue(validate(bad, tag_match))
+                with self.assertRaises(ValueError):
+                    fit_matches(bad, {"a": "v"})
 
     def test_schema_accepts_all_of_parts_and_no_other_shape(self):
         import json
@@ -163,6 +167,23 @@ class BadRuleTest(unittest.TestCase):
     def test_two_forms_in_one_condition_raise(self):
         with self.assertRaisesRegex(ValueError, "one form"):
             fit_matches({"gauge": {"below": 1435, "not": "750"}}, {"gauge": "600"})
+
+    def test_a_value_of_the_wrong_type_raises(self):
+        """Before this check, {"in": "chair_lift"} matched substrings and {"starts": "Jezioro"} single letters."""
+        tags = {"aerialway": "chair", "name": "J", "gauge": "600", "water": "lake", "heritage:operator": "whc"}
+        for match in ({"aerialway": {"in": "chair_lift"}}, {"aerialway": {"in": []}}, {"aerialway": {"in": ["a", 1]}},
+                      {"name": {"starts": "Jezioro"}}, {"name": {"starts": [""]}}, {"name": {"starts": []}},
+                      {"gauge": {"below": "1435"}}, {"gauge": {"below": True}}, {"gauge": {"below": None}},
+                      {"water": {"missing": "yes"}}, {"water": {"missing": 0}}, {"water": {"not": 1}},
+                      {"heritage:operator": {"has": ["whc"]}}, {"heritage:operator": {"has": ""}}):
+            with self.subTest(match=match), self.assertRaisesRegex(ValueError, "needs"):
+                fit_matches(match, tags)
+            with self.subTest(match=match, tags="none"), self.assertRaisesRegex(ValueError, "needs"):
+                fit_matches(match, {})
+
+    def test_numbers_of_either_kind_are_fine_for_below(self):
+        self.assertTrue(fit_matches({"gauge": {"below": 1435.5}}, {"gauge": "1435"}))
+        self.assertFalse(fit_matches({"gauge": {"below": 600}}, {"gauge": "600"}))
 
     def test_empty_rules_raise(self):
         for match in ({}, [], "castle"):

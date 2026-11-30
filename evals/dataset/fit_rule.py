@@ -52,6 +52,22 @@ __all__ = ["fit_matches", "missing_parts"]
 WHOLE_NUMBER = re.compile(r"^[0-9]+$")
 
 
+def _texts(value: object) -> bool:
+    return isinstance(value, list) and bool(value) and all(isinstance(one, str) and one for one in value)
+
+
+# The value each form takes. A wrong type raises: {"in": "chair_lift"} would match substrings and
+# {"starts": "Jezioro"} any name starting with one of its letters, and neither should grade a fit.
+VALUE_TYPES = {
+    "not": (lambda v: isinstance(v, str), "a text"),
+    "in": (_texts, "a non-empty list of non-empty texts"),
+    "has": (lambda v: isinstance(v, str) and bool(v), "a non-empty text"),
+    "below": (lambda v: isinstance(v, (int, float)) and not isinstance(v, bool), "a number"),
+    "missing": (lambda v: isinstance(v, bool), "true or false"),
+    "starts": (_texts, "a non-empty list of non-empty texts"),
+}
+
+
 def fit_matches(match: dict | list, tags: Mapping[str, str]) -> bool:
     """True if the object with these OSM `tags` keeps the match (one object, or any of a list)."""
     if isinstance(match, list):
@@ -85,6 +101,8 @@ def _holds(key: str, condition: object, value: str | None) -> bool:
     if not isinstance(condition, dict) or len(condition) != 1:
         raise ValueError(f"{key}: a condition is a string or an object with one form, got {condition!r}")
     (form, wanted), = condition.items()
+    if form in VALUE_TYPES and not VALUE_TYPES[form][0](wanted):
+        raise ValueError(f"{key}: {form} needs {VALUE_TYPES[form][1]}, got {wanted!r}")
     if form == "not":
         return value != wanted
     if form == "in":
