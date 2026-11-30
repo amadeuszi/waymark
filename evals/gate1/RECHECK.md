@@ -18,7 +18,7 @@ of [`check-sheet.csv`](check-sheet.csv) plus every row marked broken or unfit.
   sheet. All 34 broken or unfit rows are confirmed.
 - **Train times: 91 of 92 journeys agree with Koleo to the minute**: all 32 reserve rows with a journey to
   compare (r04 lists no towns; Kórnik, r06, has no station in range), and 59 of the 60 selected main rows with
-  one (the other 5 selected main rows have no station in range, and Koleo confirms that).
+  one (the other 5 selected main rows have no station in range, which the re-check confirmed).
 - **Not confirmed: Lubań (row 77, q05, Gemini app), its train time.** The sheet's fastest journey (09:55 → 12:05,
   130 minutes, 2 changes) is not listed on Koleo. Koleo shows 08:22 → 10:05 (103 minutes, with a 4.5-minute change
   at Węgliniec, under the pre-registered 5-minute minimum) and direct trains of 140 minutes. If the 130-minute
