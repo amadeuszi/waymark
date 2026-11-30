@@ -1,0 +1,28 @@
+{
+  "about": "The frozen data that v1 items are run and graded against. A run picks a day inside the timetable's range (the items name a Saturday) and records the timetable sha256 and the facts id it used.",
+  "timetable": {
+    "file": "gtfs/polish_trains.zip",
+    "url": "https://mkuran.pl/gtfs/polish_trains.zip",
+    "page": "https://mkuran.pl/gtfs/",
+    "downloaded": "2026-11-29",
+    "last_modified": "Sun, 29 Nov 2026 10:48:56 GMT",
+    "version": "2026-11-29T11:44:18.163530+01:00",
+    "first_day": "2026-11-29",
+    "last_day": "2026-12-29",
+    "saturdays": ["2026-12-05", "2026-12-12", "2026-12-19", "2026-12-26"],
+    "timetable_change": "2026-12-13",
+    "bytes": 38463070,
+    "sha256": "04488f41775c2adfd37492ba809e63d49417cc7df4dbd326f767f0f51692d662",
+    "licence": "PKP PLK and Koleje Mazowieckie public-sector data usage terms (in Polish, on the feed page); the converter is MIT-licensed",
+    "attribution": ["Data: Koleje Mazowieckie - KM sp. z o.o. (2026-11-29 11:44:15)", "GTFS: Mikołaj Kuranowski",
+                    "Data: PKP Polskie linie Kolejowe S.A."],
+    "described_in": "evals/gate1/METHOD.md, section 3, The timetable"
+  },
+  "facts": {
+    "id": "gate1",
+    "folder": "gate1/check",
+    "sources": ["OpenStreetMap through the Overpass API (ODbL)", "Wikidata (CC0)"],
+    "first_fetched": "2026-11-29",
+    "rule": "Append-only: a stored answer is never changed; a lookup not yet stored is fetched once and stored with its date. Refreshing stored answers writes a new folder under a new id."
+  }
+}

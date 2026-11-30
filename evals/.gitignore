@@ -1,0 +1,4 @@
+# The root .gitignore's `data/` (local downloads, never committed) also matches this folder's
+# data/, where the eval datasets live. They are committed, so re-include it here; the root
+# data/ stays ignored.
+!/data/
