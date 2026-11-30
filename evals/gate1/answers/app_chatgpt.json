@@ -290,6 +290,76 @@
     "Ustroń"
    ],
    "local_time_sent": "~19:20 CET"
+  },
+  "r01": {
+   "query": "r01",
+   "prompt": "I'm in Kraków without a car. Which towns in Poland with a ski lift can I reach within 3 hours by train? I'm going on Saturday 5 December 2026 and will leave between 7 and 10 in the morning. List up to 10 towns, only towns that fit.",
+   "raw_file": "data/gate1/raw/apps/chatgpt/r01.txt",
+   "towns": [
+    "Bielsko-Biała",
+    "Nowy Targ",
+    "Poronin",
+    "Zakopane"
+   ],
+   "complete": true,
+   "note": "4 towns; the answer also embeds a map with one pin per listed town; Ski Suche is named as a lift near Poronin, not as a town",
+   "listed": [
+    "Bielsko-Biała",
+    "Nowy Targ",
+    "Poronin",
+    "Zakopane"
+   ],
+   "local_time_sent": "2026-11-30 ~15:43 CET"
+  },
+  "r02": {
+   "query": "r02",
+   "prompt": "I'm in Wrocław and I don't have a car. Which towns in Poland with a waterfall can I reach within 3 hours by train? I'm going on Saturday 5 December 2026 and will leave between 7 and 10 in the morning. List up to 10 towns, only towns that fit.",
+   "raw_file": "data/gate1/raw/apps/chatgpt/r02.txt",
+   "towns": [
+    "Karpacz",
+    "Piechowice",
+    "Szklarska Poręba"
+   ],
+   "complete": true,
+   "note": "3 towns; each entry names its waterfall (Dziki Wodospad, Wodospad Szklarki, Wodospad Kamieńczyka); the answer embeds a map with one pin per waterfall",
+   "listed": [
+    "Karpacz",
+    "Piechowice",
+    "Szklarska Poręba"
+   ],
+   "local_time_sent": "2026-11-30 ~15:45 CET"
+  },
+  "r03": {
+   "query": "r03",
+   "prompt": "I'm in Poznań without a car. Which towns in Poland with a water park can I reach within an hour and a half by train? I'm going on Saturday 5 December 2026 and will leave between 7 and 10 in the morning. List up to 10 towns, only towns that fit.",
+   "raw_file": "data/gate1/raw/apps/chatgpt/r03.txt",
+   "towns": [],
+   "complete": false,
+   "note": ""
+  },
+  "r04": {
+   "query": "r04",
+   "prompt": "I'm in Gdańsk. Which seaside towns in Poland with a beach and under 15,000 residents can I reach by direct train within 2 hours? I'm going on Saturday 5 December 2026 and will leave between 7 and 10 in the morning. List up to 10 towns, only towns that fit.",
+   "raw_file": "data/gate1/raw/apps/chatgpt/r04.txt",
+   "towns": [],
+   "complete": false,
+   "note": ""
+  },
+  "r05": {
+   "query": "r05",
+   "prompt": "I'm in Katowice without a car. Which towns in the Śląskie region (Silesian Voivodeship) of Poland with under 20,000 residents and a marked hiking trail can I reach within 2 hours by train? I'm going on Saturday 5 December 2026 and will leave between 7 and 10 in the morning. List up to 10 towns, only towns that fit.",
+   "raw_file": "data/gate1/raw/apps/chatgpt/r05.txt",
+   "towns": [],
+   "complete": false,
+   "note": ""
+  },
+  "r06": {
+   "query": "r06",
+   "prompt": "I'm in Poznań and I don't have a car. Which towns in Poland with a castle or a palace can I reach within 2 hours by train? I'm going on Saturday 5 December 2026 and will leave between 7 and 10 in the morning. List up to 10 towns, only towns that fit.",
+   "raw_file": "data/gate1/raw/apps/chatgpt/r06.txt",
+   "towns": [],
+   "complete": false,
+   "note": ""
   }
  },
  "complete": true
