@@ -12,6 +12,14 @@ With 15 to 30 questions every score is a rough number, and the interval says how
 * **Paired bootstrap** for "is B better than A": both systems answered the same questions, so
   the same resampled questions are used for both and the difference is taken each time.
 
+* **No variation.** When every question gives the same value (no town broken, every town broken,
+  or one question), every resample gives that value too, and the bootstrap's zero-width interval
+  would read as certainty. A share then takes Wilson with the q questions as the tries
+  (`wilson_share`): the towns of one question may break together, and with no event that cannot be
+  measured, so the worst case is assumed, in which q questions are worth q tries (Kish's effective
+  sample size). 0 of 18 towns over 2 questions is [0%, 65.8%], not [0%, 0%]. A mean has no such
+  interval and is shown as having no variation (`no_variation`).
+
 A cluster is `(numerator, denominator)` for one question, e.g. (broken towns, towns listed). A mean
 per question (fitting towns found, cost per answer) is the same with a denominator of 1.
 """
@@ -34,7 +42,20 @@ def wilson(successes: int, n: int, z: float = Z95) -> tuple[float, float] | None
         return None
     if not 0 <= successes <= n:
         raise ValueError(f"{successes} successes of {n}")
-    p = successes / n
+    return wilson_share(successes / n, n, z)
+
+
+def wilson_share(share: float, n: float, z: float = Z95) -> tuple[float, float] | None:
+    """The Wilson score interval for a share seen over `n` tries; None when n is 0.
+
+    The share need not be a whole number of the n tries: a pooled town share over n questions
+    (the questions as the tries) is one.
+    """
+    if n <= 0:
+        return None
+    if not 0 <= share <= 1:
+        raise ValueError(f"a share of {share}")
+    p = share
     z2 = z * z
     centre = (p + z2 / (2 * n)) / (1 + z2 / n)
     half = z * math.sqrt(p * (1 - p) / n + z2 / (4 * n * n)) / (1 + z2 / n)
@@ -55,6 +76,14 @@ def ratio(clusters: Sequence[Cluster]) -> float | None:
     """The pooled share: total numerator over total denominator; None when nothing was counted."""
     denominator = sum(c[1] for c in clusters)
     return sum(c[0] for c in clusters) / denominator if denominator else None
+
+
+def no_variation(clusters: Sequence[Cluster]) -> bool:
+    """Every question that counted something gives the same value (always so with none or all of
+    its towns broken, or with one question), so every resample gives it too: the bootstrap would
+    report a zero-width interval. False when nothing was counted."""
+    values = [c[0] / c[1] for c in clusters if c[1]]
+    return bool(values) and all(math.isclose(v, values[0], rel_tol=1e-9, abs_tol=1e-12) for v in values)
 
 
 def _interval(values: list[float], level: float) -> tuple[float, float] | None:

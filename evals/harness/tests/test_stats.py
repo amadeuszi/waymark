@@ -36,6 +36,55 @@ class Wilson(unittest.TestCase):
             stats.wilson(3, 2)
 
 
+class WilsonShare(unittest.TestCase):
+    """Wilson for a share over n tries, the share not always a whole count of them."""
+
+    def test_whole_counts_give_wilson(self):
+        for successes, n in [(0, 15), (14, 15), (1, 2), (2, 2), (0, 1)]:
+            with self.subTest(f"{successes} of {n}"):
+                self.assertEqual(stats.wilson_share(successes / n, n), stats.wilson(successes, n))
+
+    def test_none_of_two_questions_is_far_from_certain(self):
+        low, high = points(stats.wilson_share(0.0, 2))
+        self.assertEqual(low, 0.0)
+        self.assertAlmostEqual(high, 65.8, delta=0.1)
+
+    def test_a_share_in_between_lies_inside(self):
+        low, high = stats.wilson_share(0.375, 1)  # 3 of 8 towns, one question
+        self.assertLess(low, 0.375)
+        self.assertGreater(high, 0.375)
+        self.assertGreater(high - low, 0.8)  # one question says little
+
+    def test_edges(self):
+        self.assertIsNone(stats.wilson_share(0.5, 0))
+        with self.assertRaises(ValueError):
+            stats.wilson_share(1.5, 4)
+
+
+class NoVariation(unittest.TestCase):
+    def test_every_question_the_same(self):
+        for name, clusters in [("no event", [(0, 8), (0, 10)]), ("all events", [(8, 8), (3, 3)]),
+                               ("one question", [(3, 8)]), ("the same share", [(1, 2), (2, 4), (0, 0)]),
+                               ("float sums", [(0.1 + 0.2, 2), (0.15, 1)])]:
+            with self.subTest(name):
+                self.assertTrue(stats.no_variation(clusters))
+
+    def test_questions_that_differ(self):
+        self.assertFalse(stats.no_variation([(0, 8), (1, 8)]))
+        self.assertFalse(stats.no_variation(clusters(SYSTEM_A)))
+
+    def test_nothing_counted(self):
+        self.assertFalse(stats.no_variation([]))
+        self.assertFalse(stats.no_variation([(0, 0)]))
+
+    def test_then_every_resample_gives_the_same_value(self):
+        """Why the bootstrap is not used there: its interval has zero width."""
+        for clusters_ in ([(0, 8), (0, 10)], [(8, 8), (3, 3)], [(3, 8)]):
+            with self.subTest(clusters_):
+                low, high = stats.cluster_bootstrap(clusters_, resamples=200)
+                self.assertAlmostEqual(low, high)
+
+
 class ClusterBootstrap(unittest.TestCase):
     def test_design_example(self):
         self.assertAlmostEqual(stats.ratio(clusters(SYSTEM_A)), 0.2)
