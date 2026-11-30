@@ -5,6 +5,7 @@ from __future__ import annotations
 import contextlib
 import datetime as dt
 import io
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -24,9 +25,31 @@ EXPECTED = {"maps": (2, 16, 0), "maps_loop": (3, 15, 1), "app_chatgpt": (12, 6, 
 class Mapping(unittest.TestCase):
     def test_origin_first_then_id(self):
         self.assertEqual(gate1_question({"id": "d05", "origin": "gate1:q05"}), "q05")
-        self.assertEqual(gate1_question({"id": "d13", "origin": "new"}), "r01")
         self.assertEqual(gate1_question({"id": "d18"}), "r06")
         self.assertEqual(gate1_question({"id": "d12"}), "q12")
+
+    def test_an_item_not_from_gate1_maps_to_nothing(self):
+        # A new item must never borrow the recorded answer to another question with the same number.
+        for item in ({"id": "h01", "origin": "new"}, {"id": "d13", "origin": "new"}, {"id": "d05", "origin": ""},
+                     {"id": "h01"}, {"id": "d19"}, {"id": "d00"}, {"id": "x"}):
+            with self.subTest(item):
+                self.assertIsNone(gate1_question(item))
+                with self.assertRaises(SkipItem):
+                    ReplaySystem("gate1/app_chatgpt").answer(item, RunContext(date=RECORDED_DATE))
+
+    def test_a_held_out_split_never_gets_a_replayed_answer(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            heldout = Path(tmp) / "heldout.jsonl"
+            items = [{"id": f"h{n:02d}", "split": "heldout", "origin": "new", "question": "Going on {date}."}
+                     for n in range(1, 19)]
+            heldout.write_text("".join(json.dumps(item) + "\n" for item in items), encoding="utf-8")
+            for recorded in SYSTEMS:
+                with self.subTest(recorded):
+                    system = make_system(f"replay:gate1/{recorded}")
+                    folder = cli.execute_run(system, cli.read_items(heldout), dataset=cli.dataset_record(heldout),
+                                             root=Path(tmp) / "results", date=RECORDED_DATE)
+                    self.assertEqual(folder.rows(ANSWERS) if folder.has(ANSWERS) else [], [])
+                    self.assertEqual(folder.read_json(RUN)["totals"]["skipped"], 18)
 
 
 class Recordings(unittest.TestCase):

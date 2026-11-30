@@ -5,8 +5,10 @@
     --system replay:gate1/app_chatgpt   the ChatGPT web app, copied by hand
     --system replay:gate1/app_gemini    the Gemini web app, copied by hand
 
-An item maps to gate 1's question through its `origin` (`gate1:q01`), or else by its id (`d01` to
-`d12` are `q01` to `q12`, `d13` to `d18` are `r01` to `r06`). An item with no recording is skipped
+An item maps to gate 1's question through its `origin` (`gate1:q01`). An item from anywhere else
+(`origin: new`, every held-out item) maps to nothing: it is never given the recorded answer to
+another question. Only an item with no `origin` at all falls back to its id (`d01` to `d12` are
+`q01` to `q12`, `d13` to `d18` are `r01` to `r06`). An item with no recording is skipped
 (`SkipItem`), never counted as a failure. A recording that did not finish (`complete: false`) was
 an attempt, so it becomes an `error` answer; a recorded reply with no usable list is `no_answer`.
 
@@ -30,13 +32,19 @@ RECORDED_DATE = dt.date(2026, 12, 5)  # the Saturday every gate 1 question named
 PROVIDER = "google"  # gate 1's API systems called the Gemini API
 
 
-def gate1_question(item: dict) -> str:
-    """The gate 1 question an item came from: 'q01' ... 'q12', 'r01' ... 'r06'."""
-    found = re.fullmatch(r"gate1:([qr]\d{2})", item.get("origin", ""))
-    if found:
-        return found.group(1)
-    number = int(item["id"][1:])
-    return f"q{number:02d}" if number <= 12 else f"r{number - 12:02d}"
+def gate1_question(item: dict) -> str | None:
+    """The gate 1 question an item came from ('q01' ... 'q12', 'r01' ... 'r06'), or None."""
+    origin = item.get("origin")
+    if origin is not None:
+        found = re.fullmatch(r"gate1:([qr]\d{2})", str(origin))
+        return found.group(1) if found else None
+    found = re.fullmatch(r"d(\d{2})", str(item.get("id", "")))
+    number = int(found.group(1)) if found else 0
+    if 1 <= number <= 12:
+        return f"q{number:02d}"
+    if 13 <= number <= 18:
+        return f"r{number - 12:02d}"
+    return None
 
 
 def round_call(model: str, entry: dict) -> dict | None:
@@ -75,7 +83,8 @@ class ReplaySystem:
                        "recorded_date": RECORDED_DATE.isoformat(), "model": self.model}
 
     def answer(self, item: dict, ctx) -> dict:
-        entry = self.answers.get(gate1_question(item))
+        question = gate1_question(item)
+        entry = self.answers.get(question) if question else None
         if entry is None:
             raise SkipItem
         base = dict(item_id=item["id"], system=self.name, repeat=ctx.repeat)
