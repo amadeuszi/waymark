@@ -197,13 +197,21 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def travel_date(system, asked: dt.date | None) -> dt.date:
+    """The date asked for; a recording answers only for the date it was recorded on."""
+    fixed = getattr(system, "fixed_date", None)
+    if fixed and asked and asked != fixed:
+        raise UsageError(f"{system.name} was recorded for {fixed}; it cannot answer for {asked}")
+    return asked or fixed or DEFAULT_DATE
+
+
 def cmd_run(args) -> int:
     if args.k < 1:
         raise UsageError("--k must be 1 or more")
     system = make_system(args.system, {})
     items = read_items(args.items)
     folder = execute_run(system, items, dataset=dataset_record(args.items), root=args.results_dir,
-                         date=args.date or DEFAULT_DATE, k=args.k, seed=args.seed)
+                         date=travel_date(system, args.date), k=args.k, seed=args.seed)
     total = folder.read_json(RUN)["totals"]
     print(f"{folder.run_id}: {total['answers']} answers ({total['ok']} ok, {total['no_answer']} no answer, "
           f"{total['error']} error), {total['skipped']} skipped, of {total['items']} items x {args.k}")
