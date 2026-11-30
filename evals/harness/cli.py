@@ -179,13 +179,14 @@ def build_parser() -> argparse.ArgumentParser:
 
     run = commands.add_parser("run", help="answer every item with one system; writes a run folder")
     run.add_argument("--system", required=True,
-                     help="nearest | replay:gate1/<name> | plain | command")
+                     help="nearest | replay:gate1/<name> | plain | command[:<label>]")
     run.add_argument("--items", type=Path, required=True, help="items to answer, one JSON object per line")
     run.add_argument("--date", type=parse_date, help=f"travel date (default {DEFAULT_DATE})")
     run.add_argument("--k", type=int, default=1, help="repeats per item (default 1)")
     run.add_argument("--model", help="plain: the model id")
     run.add_argument("--provider", default="google", help="plain: google, openai or openrouter (default google)")
     run.add_argument("--max-output-tokens", type=int, help="plain: output tokens allowed per call")
+    run.add_argument("--command", help="command: the program to run for each item")
     run.add_argument("--max-usd", type=float, help="the most this run may spend; a paid system needs it")
     run.add_argument("--max-steps", type=int, default=20, help="step cap per answer (default 20)")
     run.add_argument("--deadline", type=float, default=300.0, help="seconds per answer (default 300)")
@@ -217,7 +218,7 @@ def cmd_run(args) -> int:
     if args.k < 1:
         raise UsageError("--k must be 1 or more")
     system = make_system(args.system, {"model": args.model, "provider": args.provider,
-                                       "max_output_tokens": args.max_output_tokens})
+                                       "max_output_tokens": args.max_output_tokens, "command": args.command})
     items = read_items(args.items)
     folder = execute_run(system, items, dataset=dataset_record(args.items), root=args.results_dir,
                          date=travel_date(system, args.date), k=args.k, seed=args.seed, max_usd=args.max_usd,

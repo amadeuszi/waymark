@@ -10,11 +10,15 @@ A system that has nothing for an item (replay, for a question that was never rec
 from __future__ import annotations
 
 import datetime as dt
+import json
 import time
 from dataclasses import dataclass, field
 from typing import Any, Callable, Protocol, runtime_checkable
 
+from evals.harness import paths
+
 STATUSES = ("ok", "no_answer", "error")
+ANSWER_SCHEMA = json.loads(paths.ANSWER_SCHEMA.read_text(encoding="utf-8"))
 
 
 class SkipItem(Exception):
@@ -69,6 +73,18 @@ def error_answer(item_id: str, system: str, repeat: int, error: str, *,
     """A failed answer: no towns, nothing measured but the time, the reason in `error`."""
     return make_answer(item_id, system, repeat, "error", seconds=seconds, trace_id=trace_id,
                        error=error)
+
+
+def answer_problems(answer: dict) -> list[str]:
+    """What makes an answer unusable, against evals/schema/answer.schema.json. Empty when valid."""
+    problems = [f"{name}: missing" for name in ANSWER_SCHEMA["required"] if name not in answer]
+    problems += [f"{name}: not allowed" for name in answer if name not in ANSWER_SCHEMA["properties"]]
+    if answer.get("status") not in STATUSES:
+        problems.append(f"status: {answer.get('status')!r} is not one of {', '.join(STATUSES)}")
+    towns = answer.get("towns")
+    if not isinstance(towns, list) or not all(isinstance(t, dict) and t.get("name") for t in towns):
+        problems.append("towns: must be a list of {name, claims}")
+    return problems
 
 
 # name -> factory(spec_rest, options) -> System. Filled by the system modules below.
