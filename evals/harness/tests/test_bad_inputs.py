@@ -65,5 +65,17 @@ class FactsFolder(Base):
         self.assertIn("--offline needs stored facts", err)
 
 
+class NearestWithoutTimetable(unittest.TestCase):
+    def test_run_exits_2_before_any_answer(self):
+        # A setup error is not 18 error answers scored 0% (they would read as the system's result).
+        with tempfile.TemporaryDirectory() as data, tempfile.TemporaryDirectory() as results, \
+                mock.patch.dict(os.environ, {"WAYMARK_DATA_DIR": data}):
+            code, err = call("run", "--system", "nearest", "--split", "dev", "--results-dir", results)
+            self.assertEqual(list(Path(results).iterdir()), [])  # no run folder
+        self.assertEqual(code, 2, err)
+        self.assertIn("nearest needs the timetable", err)
+        self.assertIn("WAYMARK_DATA_DIR", err)
+
+
 if __name__ == "__main__":
     unittest.main()

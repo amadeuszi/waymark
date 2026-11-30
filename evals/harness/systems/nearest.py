@@ -23,7 +23,7 @@ from evals.gate1 import train_time
 from evals.gate1.check_towns import km_between
 from evals.gate1.run import fold_name
 from evals.harness import paths
-from evals.harness.systems import make_answer, register
+from evals.harness.systems import SystemSpecError, make_answer, register
 
 LIMIT = 10
 SHARED_PREFIX_KM = 10.0
@@ -116,4 +116,9 @@ class NearestSystem:
 
 @register("nearest")
 def _make(rest: str, options: dict) -> NearestSystem:
-    return NearestSystem(options.get("gtfs"))
+    """Refuses at once when the timetable is missing: a setup error, not an error answer per item."""
+    path = Path(options.get("gtfs") or paths.gtfs_path())
+    if not path.is_file():
+        raise SystemSpecError(f"nearest needs the timetable, and there is none at {path}: set WAYMARK_DATA_DIR "
+                              "(DESIGN.md section 6, step 0)")
+    return NearestSystem(path)
