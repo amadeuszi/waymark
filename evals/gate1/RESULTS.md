@@ -29,6 +29,12 @@ Read with care:
 - **All checks were done by agents and code, none by a person.** Where the sheet or the log says "settled by
   hand", it means an agent looked a source up itself instead of through the check code; no person decided a row.
   An independent re-check of 73 rows by other agents changed no cell ([section 11](#11-independent-re-check)).
+- **Rival B's unfit share sits near its go line.** 12 of 102 towns (11.8%) are unfit, against the 20% that
+  would have meant go. Its exact 95% interval (Clopper–Pearson) reaches 19.6%, and one that resamples towns by
+  question reaches 22.1% (neither interval was pre-registered). 9 more unfit towns (21 of 102) would have turned
+  rival B's verdict to go and, since rival A says stop, the decision to THIN ("users have the problem, but a
+  simple loop fixes it"). Its broken share is well clear of its line: 3 of 102 (2.9%) against 15%
+  ([section 10](#10-threats-to-validity)).
 - **Rival A rests on 2 of its 5 questions** (the Google project's spend cap stopped the run). It cannot change the
   decision: when rival B says stop, the decision is STOP whatever A says ([section 10](#10-threats-to-validity)).
 - **One snapshot.** One answer per question, two apps on two days, one timetable and one copy of the map data.
@@ -260,6 +266,14 @@ else stop. The full rule: [`README.md`](README.md#the-rule).
 5. **Combined: STOP.** The pre-registered table says: rival B stop → STOP, whatever rival A says. `score.py score`
    prints `DECISION: STOP`.
 
+The combined table, as frozen in [`README.md`](README.md#the-rule); the row that applied is in bold:
+
+| B (better chat app) | A (`maps_loop`) | Decision |
+|---|---|---|
+| **stop** | **any** | **STOP: normal users have no problem** |
+| go | go | **GO**: a real problem that a self-checking agent does not fix |
+| go | stop | **THIN**: users have the problem, but a simple loop fixes it; the owner decides whether to re-pitch |
+
 The Gemini app was between too, but it is not rival B, so it got no reserve round. Not pre-registered, for
 scale only: the pooled rule applied to its 12 questions alone gives stop (4 of 86 and 14 of 86 are under 15%
 and 20%).
@@ -284,8 +298,10 @@ the fit to `yes` or `no`) and runs `score.py score --sheet <copy>`. Cells show b
 | every flip toward the system together | 15 | 0 / 0: stop | 1 / 5: **stop** | (not needed) | 2 / 11: between | STOP |
 
 No flip changes the decision. With every flip toward the system, the ChatGPT app is stop on its 12 main
-questions alone. Toward "go", the result is far from the line: rival B pooled would need 13 more of its 102
-towns to break a limit, or 9 more to be unfit.
+questions alone. Toward "go", the two shares differ. Rival B pooled would need 13 more of its 102 towns to break
+a limit (16 of 102, 15.7%), but only 9 more to be unfit (21 of 102, 20.6%); that would have turned its verdict to
+go and, as rival A says stop, the decision to THIN. The one flip toward go in the table (Gniezno and Buk) adds 2
+unfit towns.
 
 ## 8. Cost
 
@@ -340,9 +356,23 @@ uncertainty is wider than this.
 | Rival A, broken | 0 of 18 (0.0%) | 0.0% – 18.5% | 15% |
 | Rival A, unfit | 1 of 18 (5.6%) | 0.1% – 27.3% | 20% after a between |
 
-So the STOP rests firmly on rival B's broken share: even the top of its interval is far below the go line. It
-rests only narrowly on the unfit share, whose interval comes close to 20%. The rule uses the measured shares, as
-pre-registered; these intervals are context, not a second rule.
+**Allowing for questions.** Also not pre-registered: a percentile cluster bootstrap for rival B's two pooled
+shares. It resamples whole questions instead of towns: the 17 questions where rival B listed a town (r04 lists
+none) are drawn with replacement, 10,000 times; each time the pooled share is computed again (total towns broken,
+or unfit, over total towns listed), and the middle 95% of those values is the interval. Python's `random`, seed 1;
+seeds 1 to 7 move the bounds by less than 0.4 points.
+
+| Share | Measured | 95% interval, clustered by question | Resamples at or over the go line |
+|---|---|---|---|
+| Rival B pooled, broken | 3 of 102 (2.9%) | 0.0% – 6.25% | none reach 15% |
+| Rival B pooled, unfit | 12 of 102 (11.8%) | 2.6% – 22.1% | 5.3% reach 20% (5.3% to 6.1% over seeds 1 to 7) |
+
+Rival B's stop needs both shares under their go lines (15% broken, 20% unfit), so it is only as safe as the
+closer one. The broken share has room: the top of either interval (8.4%, 6.25%) is well below 15%, and 13 more
+broken towns of 102 would be needed. The unfit share has little: 11.8% against 20%, an exact interval that
+reaches 19.6% and a clustered one that passes 20%, and 9 more unfit towns of 102 would have made rival B go and
+the decision THIN. The rule uses the measured shares, as pre-registered; these intervals are context, not a
+second rule.
 
 | Threat | What it does to the result | What limits it |
 |---|---|---|
