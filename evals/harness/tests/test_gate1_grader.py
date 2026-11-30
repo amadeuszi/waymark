@@ -383,6 +383,43 @@ class SheetCheck(unittest.TestCase):
         self.assertEqual([(m.column, m.sheet, m.graded) for m in found][0], ("place", "pass", "break"))
         self.assertIn("settled a name with no matching place by hand", str(found[0]))
 
+    def test_a_cell_gate1_settled_by_hand_is_printed_apart_and_is_not_a_difference(self):
+        # gate 1's code left the population unknown ("settle by hand"); a person settled it in the sheet
+        reference = {("q01", "zamkowo"): self.sheet_row(
+            "Zamkowo", population="break", population_source="Wikidata P1082 of Q1, settled by hand 2026-11-30")}
+        found = sheet.compare([self.graded("Zamkowo", population="unknown")], self.ITEMS, reference)
+        self.assertEqual([(m.column, m.sheet, m.graded, m.by_hand) for m in found],
+                         [("population", "break", "unknown", True)])
+        self.assertIn("settled by hand in gate 1's sheet", str(found[0]))
+        self.assertEqual(sheet.differences(found), [])
+        # the same cell without gate 1's mark is a difference
+        reference[("q01", "zamkowo")]["population_source"] = "Wikidata P1082 of Q1"
+        found = sheet.compare([self.graded("Zamkowo", population="unknown")], self.ITEMS, reference)
+        self.assertEqual(sheet.differences(found), found)
+        self.assertFalse(found[0].by_hand)
+
+    def test_a_place_gate1_settled_by_hand_covers_its_whole_row(self):
+        # gate 1 picked another place of that name by hand (check_towns --place): every cell follows the place
+        reference = {("q01", "zamkowo"): self.sheet_row(
+            "Zamkowo", no_car="break", train_time="break",
+            place_source="OpenStreetMap via Overpass, 2026-11-30: settled by hand: node/9 (see note)")}
+        found = sheet.compare([self.graded("Zamkowo")], self.ITEMS, reference)
+        self.assertEqual(sorted((m.column, m.by_hand) for m in found), [("no_car", True), ("train_time", True)])
+        self.assertEqual(sheet.differences(found), [])
+        # a row this grade could not grade is still a difference, settled by hand or not
+        found = sheet.compare([self.graded("Zamkowo", graded=False)], self.ITEMS, reference)
+        self.assertEqual([(m.column, m.by_hand) for m in sheet.differences(found)], [("row", False)])
+
+    def test_grade_prints_the_cells_settled_by_hand_apart_and_strict_passes_on_them(self):
+        found = [sheet.Mismatch("d01", "Zamkowo", "population", "break", "unknown", by_hand=True)]
+        out = io.StringIO()
+        with mock.patch.object(sheet, "load_decided", return_value={("q01", "zamkowo"): {}}), \
+                mock.patch.object(sheet, "compare", return_value=found), contextlib.redirect_stdout(out):
+            differences = cli.check_against_sheet({"system": {"name": "replay:gate1/maps"}}, [], self.ITEMS)
+        self.assertEqual(differences, [])
+        self.assertIn("1 decided row for maps, 0 differences; 1 cell settled by hand there", out.getvalue())
+        self.assertIn("d01 'Zamkowo': population is 'break'", out.getvalue())
+
     def test_ungraded_and_missing_rows_are_differences_and_undecided_rows_are_not_compared(self):
         reference = {("q01", "zamkowo"): self.sheet_row("Zamkowo"), ("q01", "daleko"): self.sheet_row("Daleko")}
         found = sheet.compare([self.graded("Zamkowo", graded=False), self.graded("Pustki")], self.ITEMS, reference)

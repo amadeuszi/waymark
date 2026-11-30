@@ -7,6 +7,13 @@ the day of the check into its source text, so values and sources are not compare
 
 A row is decided when none of its verdict cells is `unknown` (gate 1's `score.py` refuses to score
 while any row is not). Rows are matched on (system, gate 1 question, the folded listed name).
+
+Where gate 1's code could not decide, a person did, and gate 1 marks that cell's source "settled by
+hand" (a population with no Wikidata link, a place picked with `check_towns --place`). The harness
+decides by code alone, so such a cell can differ by design: it is printed apart, marked `by_hand`,
+and is not a difference for `grade --strict`. A place settled by hand covers its whole row, since
+every other check is about the place picked. A row this grade could not grade, or did not write,
+is always a difference.
 """
 
 from __future__ import annotations
@@ -21,6 +28,7 @@ from evals.gate1.score import COUNTED, LIMIT_TYPES, SHEET_PATH, UNKNOWN
 
 VERDICTS = LIMIT_TYPES + ("fit",)
 COMPARED = ("counted",) + VERDICTS
+BY_HAND = "settled by hand"  # what gate 1 writes into a cell's source when a person decided it
 SYSTEM = re.compile(r"replay:gate1/([a-z_]+)")
 
 
@@ -31,10 +39,13 @@ class Mismatch:
     column: str
     sheet: str
     graded: str
+    by_hand: bool = False  # gate 1 settled this cell (or the row's place) by hand
 
     def __str__(self) -> str:
         hint = ""
-        if self.column == "place":
+        if self.by_hand:
+            hint = " (settled by hand in gate 1's sheet; the harness decides by code alone)"
+        elif self.column == "place":
             hint = " (gate 1 settled a name with no matching place by hand; the harness decides it by code)"
         elif self.column == "row" and self.graded == "not graded":
             hint = " (its facts are not stored: grade online once, or merge the newer facts)"
@@ -57,6 +68,17 @@ def decided(row: dict) -> bool:
     return all(row[column] != UNKNOWN for column in VERDICTS)
 
 
+def settled_by_hand(row: dict) -> set[str]:
+    """The columns of a sheet row a person decided: each whose source says so, or all when the place was."""
+    marked = {column for column in VERDICTS if BY_HAND in (row.get(f"{column}_source") or "")}
+    return set(COMPARED) if "place" in marked else marked
+
+
+def differences(found: list[Mismatch]) -> list[Mismatch]:
+    """The mismatches `grade --strict` fails on: all but the cells gate 1 settled by hand."""
+    return [mismatch for mismatch in found if not mismatch.by_hand]
+
+
 def load_decided(system: str, path: Path = SHEET_PATH) -> dict[tuple[str, str], dict]:
     """(gate 1 question, folded listed name) -> the sheet's decided row, for one system."""
     with Path(path).open(encoding="utf-8", newline="") as handle:
@@ -65,7 +87,8 @@ def load_decided(system: str, path: Path = SHEET_PATH) -> dict[tuple[str, str], 
 
 
 def compare(rows: list[dict], items: dict[str, dict], reference: dict[tuple[str, str], dict]) -> list[Mismatch]:
-    """Every difference between the graded town rows and the sheet's decided rows."""
+    """Every mismatch between the graded town rows and the sheet's decided rows (`differences` drops
+    the cells gate 1 settled by hand)."""
     found: list[Mismatch] = []
     seen = set()
     for row in rows:
@@ -82,9 +105,11 @@ def compare(rows: list[dict], items: dict[str, dict], reference: dict[tuple[str,
             continue
         graded = {**{column: row[column] for column in VERDICTS},
                   "counted": COUNTED if row["counted"] else "duplicate"}
+        by_hand = settled_by_hand(sheet)
         for column in COMPARED:
             if graded[column] != sheet[column]:
-                found.append(Mismatch(row["item_id"], row["listed_as"], column, sheet[column], graded[column]))
+                found.append(Mismatch(row["item_id"], row["listed_as"], column, sheet[column], graded[column],
+                                      by_hand=column in by_hand))
     by_question = {gate1_question(item): item_id for item_id, item in items.items()}
     answered = {row["item_id"] for row in rows}
     for key, sheet in reference.items():

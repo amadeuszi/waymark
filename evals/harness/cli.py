@@ -249,7 +249,8 @@ def build_parser() -> argparse.ArgumentParser:
     grade.add_argument("--facts", type=Path, help="the facts folder (default: the snapshot's, under WAYMARK_DATA_DIR)")
     grade.add_argument("--data-root", type=Path, help="the split's folder (the private one for heldout)")
     grade.add_argument("--strict", action="store_true",
-                       help="exit 1 when a replay of a gate 1 system differs from gate 1's check sheet")
+                       help="exit 1 when a replay of a gate 1 system differs from gate 1's check sheet "
+                            "(a cell gate 1 settled by hand is printed, not counted)")
     grade.add_argument("--results-dir", type=Path, default=paths.RESULTS_DIR, help=RESULTS_HELP)
     grade.set_defaults(handler=cmd_grade)
 
@@ -331,18 +332,28 @@ def run_facts(args) -> Facts:
     return Facts(folder, offline=args.offline, gtfs=gtfs)
 
 
+def plural(count: int, word: str) -> str:
+    return f"{count} {word}{'' if count == 1 else 's'}"
+
+
 def check_against_sheet(record: dict, rows: list[dict], items: dict[str, dict]) -> list[str]:
-    """For a replay of a gate 1 system: every difference from gate 1's decided check-sheet rows."""
+    """For a replay of a gate 1 system: every difference from gate 1's decided check-sheet rows.
+
+    The cells gate 1 settled by hand that code decides otherwise are printed too, after the
+    differences, but are not returned: `--strict` passes on them (graders/sheet.py)."""
     system = sheet.sheet_system(record["system"]["name"])
     if system is None or not sheet.SHEET_PATH.is_file():
         return []
     reference = sheet.load_decided(system)
-    found = [str(mismatch) for mismatch in sheet.compare(rows, items, reference)]
-    print(f"gate 1's check sheet: {len(reference)} decided rows for {system}, "
-          f"{len(found)} {'difference' if len(found) == 1 else 'differences'}")
-    for line in found:
-        print(f"  {line}")
-    return found
+    found = sheet.compare(rows, items, reference)
+    strict = sheet.differences(found)
+    by_hand = [mismatch for mismatch in found if mismatch.by_hand]
+    extra = f"; {plural(len(by_hand), 'cell')} settled by hand there, decided otherwise by code here" if by_hand else ""
+    print(f"gate 1's check sheet: {plural(len(reference), 'decided row')} for {system}, "
+          f"{plural(len(strict), 'difference')}{extra}")
+    for mismatch in strict + by_hand:
+        print(f"  {mismatch}")
+    return [str(mismatch) for mismatch in strict]
 
 
 def cmd_grade(args) -> int:
