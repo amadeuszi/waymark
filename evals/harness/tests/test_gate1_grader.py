@@ -20,7 +20,7 @@ from evals.harness import cli, paths
 from evals.harness.graders import answer_row, sheet
 from evals.harness.graders.facts import PLACES_QUERY_START, Facts, FactsCorrupt, FactsMissing, cache_name
 from evals.harness.graders.gate1 import Gate1Grader, failures, fit_cell, fit_objects, note
-from evals.harness.results import GRADES, RunFolder, result_problems
+from evals.harness.results import GRADES, RUN, RunFolder, result_problems
 
 FIXTURE_ITEMS = Path(__file__).parent / "fixtures" / "items3.jsonl"
 DAY = dt.date(2026, 12, 12)  # not gate 1's day, so the station table comes from the fake facts' own folder
@@ -468,9 +468,19 @@ def facts_folder() -> Path | None:
 
 @unittest.skipUnless(facts_folder(), "no stored facts (evals/replay/facts/ or $WAYMARK_DATA_DIR/gate1/check/)")
 class Gate1Sheet(unittest.TestCase):
-    """DESIGN.md 6.2 step 11: the graded rows of gate 1's 4 systems match every decided row of its sheet."""
+    """DESIGN.md 6.2 step 11: the graded rows of gate 1's 4 systems match every decided row of its sheet.
 
-    DECIDED = {"maps": 18, "maps_loop": 18, "app_chatgpt": 65}  # decided rows at B's last merge of gate 1
+    Every decided row matches except these, each explained in the pull request. Any other mismatch, or one
+    of these going away, fails the test, so the lists are kept exact."""
+
+    DECIDED = {"maps": 18, "maps_loop": 18, "app_chatgpt": 102, "app_gemini": 86}  # every row of the final sheet
+    # q02's World Heritage list was never stored: gate 1 read it by hand from Wikidata entity pages while the
+    # query service refused the SPARQL (HTTP 429). One online grade stores it; then these rows are graded.
+    Q02 = [("d02", name, "row", "not graded")
+           for name in ("Bochnia", "Kalwaria Zebrzydowska", "Oświęcim", "Wieliczka")]
+    NOT_GRADED = {"app_chatgpt": Q02, "app_gemini": Q02}
+    # Cells a person settled in gate 1's sheet, which code decides otherwise (not differences for --strict).
+    BY_HAND = {"app_gemini": [("d05", "Lubań", "population", "unknown"), ("d07", "Kalisz", "no_car", "pass")]}
 
     def test_offline_replay_grades_match_gate1_check_sheet(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -484,11 +494,16 @@ class Gate1Sheet(unittest.TestCase):
                         folder = RunFolder.open(Path(tmp), run_id)
                         code = cli.main(["grade", folder.run_id, "--offline", "--strict", "--results-dir", tmp,
                                          "--facts", str(facts_folder())])
-                    self.assertEqual(code, 0, out.getvalue())
-                    self.assertIn(", 0 differences", out.getvalue())
                     reference = sheet.load_decided(system)
-                    self.assertGreaterEqual(len(reference), self.DECIDED.get(system, 0))
-                    for row in folder.rows(GRADES):
+                    self.assertEqual(len(reference), self.DECIDED[system])
+                    rows = folder.rows(GRADES)
+                    found = sheet.compare(rows, cli.run_items(folder.read_json(RUN)), reference)
+                    shown = {by_hand: sorted((m.item_id, m.listed_as, m.column, m.graded)
+                                             for m in found if m.by_hand == by_hand) for by_hand in (False, True)}
+                    self.assertEqual(shown[False], sorted(self.NOT_GRADED.get(system, [])), out.getvalue())
+                    self.assertEqual(shown[True], sorted(self.BY_HAND.get(system, [])), out.getvalue())
+                    self.assertEqual(code, 1 if self.NOT_GRADED.get(system) else 0, out.getvalue())
+                    for row in rows:
                         self.assertEqual(result_problems("grade", row), [], row["listed_as"])
 
 

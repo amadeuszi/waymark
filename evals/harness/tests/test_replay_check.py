@@ -85,7 +85,7 @@ class ReplayCheck(unittest.TestCase):
     def test_the_expected_summaries_are_valid_and_cover_the_four_systems(self):
         expected = json.loads(EXPECTED.read_text(encoding="utf-8"))["summaries"]
         self.assertEqual(sorted(expected), sorted(f"replay:gate1/{system}" for system in SYSTEMS))
-        answered = {"maps": 2, "maps_loop": 3, "app_chatgpt": 12, "app_gemini": 12}  # DESIGN.md 6.2, of 18
+        answered = {"maps": 2, "maps_loop": 3, "app_chatgpt": 18, "app_gemini": 12}  # of 18 (ChatGPT: + reserve)
         for system, summary in expected.items():
             with self.subTest(system):
                 self.assertEqual(result_problems("summary", {**summary, "run_id": "20261130T0000Z-x-0000000"}), [])

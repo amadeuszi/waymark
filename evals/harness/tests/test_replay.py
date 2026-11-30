@@ -19,7 +19,8 @@ from evals.harness.tests.test_cli import FIXTURE
 
 SYSTEMS = ("maps", "maps_loop", "app_chatgpt", "app_gemini")
 # (answers, skipped) of each recording on gate 1's 18 questions, and the errors among the answers
-EXPECTED = {"maps": (2, 16, 0), "maps_loop": (3, 15, 1), "app_chatgpt": (12, 6, 0), "app_gemini": (12, 6, 0)}
+# (ChatGPT also answered the six reserve questions r01-r06, d13-d18, in gate 1's reserve round.)
+EXPECTED = {"maps": (2, 16, 0), "maps_loop": (3, 15, 1), "app_chatgpt": (18, 0, 0), "app_gemini": (12, 6, 0)}
 
 
 class Mapping(unittest.TestCase):

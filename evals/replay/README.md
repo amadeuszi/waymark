@@ -29,10 +29,15 @@ recorded answers rebuilds this folder and says why the numbers moved:
 WAYMARK_DATA_DIR=<the main checkout's data/> python3 -m evals.harness.replay_facts
 ```
 
-**Not graded yet.** Gate 1 was still checking the Gemini web app's towns when this folder was
-built, and the World Heritage lookup of question q02 was never stored. Those towns are `graded:
-false` (12 of the Gemini app's 86, and ChatGPT's 4 on q02): left out of the shares, counted in
-`towns.ungraded`. Rebuild once gate 1's check sheet is complete.
+Built from gate 1's final facts: every row of its check sheet is decided, and ChatGPT's
+answers to the six reserve questions (d13 to d18) are in.
+
+**Not graded yet.** Question q02's World Heritage list was never stored: gate 1 read it by hand
+from Wikidata entity pages while the Wikidata Query Service refused the SPARQL query (HTTP 429).
+The four towns both web apps named on q02 (Bochnia, Kalwaria Zebrzydowska, Oświęcim, Wieliczka)
+are `graded: false`: left out of the shares and counted in `towns.ungraded` (4 of ChatGPT's 102
+towns, 4 of the Gemini app's 86). One online `grade` stores the list once the query service
+answers; then rebuild this folder.
 
 **Sources and licences.** OpenStreetMap data © OpenStreetMap contributors, under the
 [ODbL](https://opendatacommons.org/licenses/odbl/). Wikidata under

@@ -158,14 +158,22 @@ How to read them:
 it builds the same Overpass query text as gate 1 for gate 1's questions, so gate 1's stored facts
 are reused (`graders/facts.py`). When `grade` grades a replay of a gate 1 system, it compares its
 rows with the decided rows of `evals/gate1/check-sheet.csv` on the verdict columns and prints every
-difference (`--strict` exits 1 on one). Today: `maps` 18, `maps_loop` 18 and `app_chatgpt` 65
-decided rows, no difference.
+difference (`--strict` exits 1 on one). Against gate 1's final sheet (`maps` 18, `maps_loop` 18,
+`app_chatgpt` 102 and `app_gemini` 86 decided rows), no row that both decide by code differs. What
+is left: q02's 4 towns of each web app are not graded, since their World Heritage list is not
+stored (`evals/replay/README.md`), and two Gemini cells gate 1 settled by hand are decided
+otherwise by code (below).
 
 **Where the harness differs from gate 1, on purpose:**
 
-- **A name that matches no place in Poland breaks `place` (`not_a_place`).** Gate 1 left such a row
-  unknown and settled it by hand; the harness decides by code alone. The sheet comparison prints
-  any row where gate 1's hand-settled value differs.
+- **What gate 1 settled by hand, the harness decides by code alone.** A name that matches no place
+  in Poland breaks `place` (`not_a_place`); a population whose place has no Wikidata link stays
+  `unknown`; of several places with one name, gate 1's own tie-break picks. Gate 1 writes "settled
+  by hand" into the source of a cell a person decided. The sheet comparison prints such a cell
+  apart when code decides otherwise, and `--strict` does not fail on it; a place settled by hand
+  covers its whole row. Today two: Lubań's population (`app_gemini`, d05: break by hand, unknown
+  here) and Kalisz (`app_gemini`, d07: gate 1 picked the city by hand; the tie-break takes the
+  village Kalisz in Pomerania, which has a station within 2 km, so `no_car` passes here).
 - **A town whose facts are missing is not graded** (`graded: false`, counted), where gate 1 would
   fetch them. Offline grading needs every fact stored; online grading (the default on the
   maintainer's machine) fetches a missing fact once and stores it; the names a run lists are
@@ -191,10 +199,12 @@ own default, and the one production keeps).
 
 - `plain` with the Google provider sends `generation_config.max_output_tokens`; it is tested only
   against recorded responses, never on a real call. The first paid smoke run confirms it.
-- `evals/replay/` was built while gate 1 was still checking the Gemini web app's towns: 12 of its
-  86 towns and ChatGPT's 4 on q02 are not graded. Rebuild it (`python3 -m evals.harness.replay_facts`)
-  once gate 1's check sheet is complete, and check the shares `score.py` reports against
-  `summary.json`.
+- q02's World Heritage list is not stored, so q02's 4 towns of each web app are not graded. Grade
+  once online when the Wikidata Query Service answers, then rebuild `evals/replay/`
+  (`python3 -m evals.harness.replay_facts`). Until then `summary.json` and gate 1's `score.py`
+  count the same breaks and unfit towns over fewer towns (ChatGPT 3 and 12 of 98, `score.py` 3
+  and 12 of 102), and Gemini's Lubań, settled by hand, is left out (3 broken of 81, `score.py`
+  4 of 86).
 - `nearest` on dev needs the timetable and, once, the network for its facts (online `grade`).
   Not graded online yet: on 2026-11-30 the public Overpass API answered HTTP 429 ("intended for
   browser-based and human-operated tools; for automated use, run a local instance") and the
