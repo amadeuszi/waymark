@@ -43,7 +43,8 @@ def load_split(name: str, root: Path = DEFAULT_ROOT) -> list[dict]:
     """The items of one split (`<root>/<name>.jsonl`), validated, in file order.
 
     Validated by validate.py's checks (the schema and the rest); raises ValueError listing every
-    problem as `file:line: field: problem`.
+    problem as `file:line: field: problem`. The held-out file must also hash to the sha256 committed
+    in evals/data/v1/heldout.sha256, so an edited or swapped copy is refused, naming both hashes.
     """
     if name not in SPLITS:
         raise ValueError(f"unknown split {name!r}; the splits are {', '.join(SPLITS)}")
@@ -51,7 +52,7 @@ def load_split(name: str, root: Path = DEFAULT_ROOT) -> list[dict]:
     if not path.is_file():
         hint = " (the held-out split lives outside the repo: pass root=)" if name == "heldout" else ""
         raise FileNotFoundError(f"{path}: no such file{hint}")
-    items, problems = check_file(path, split=name)
+    items, problems = check_file(path, split=name, check_hash=True)
     if problems:
         raise ValueError("\n".join(problems))
     return items

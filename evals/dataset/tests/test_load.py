@@ -70,7 +70,9 @@ class BrokenSplitTest(unittest.TestCase):
         path = write_split(self.root, "heldout", [json.dumps(item)])
         with self.assertRaises(ValueError) as caught:
             load.load_split("heldout", root=self.root)
-        self.assertEqual(str(caught.exception).splitlines(),
+        problems = str(caught.exception).splitlines()
+        self.assertTrue(problems[0].startswith(f"{path}: sha256: "), "not the committed held-out file")
+        self.assertEqual(problems[1:],
                          [f"{path}:1: trap: required field is missing", f"{path}:1: split: 'dev' in the heldout file",
                           f"{path}:1: id: 'd01' in the heldout split must start with 'h'",
                           f"{path}:1: origin: 'gate1:q01'; a held-out item must be new (gate 1's questions are public)"])
@@ -81,6 +83,14 @@ class BrokenSplitTest(unittest.TestCase):
         path = write_split(self.root, "dev", [self.good[0], "", json.dumps(item)])
         with self.assertRaisesRegex(ValueError, f"{path}:3: id: expected string"):
             load.load_split("dev", root=self.root)
+
+    def test_an_empty_or_blank_only_split_is_refused(self):
+        for text in ("", "\n  \n\t\n"):
+            with self.subTest(text=text):
+                path = write_split(self.root, "dev", [text] if text else [])
+                with self.assertRaises(ValueError) as caught:
+                    load.load_split("dev", root=self.root)
+                self.assertEqual(str(caught.exception), f"{path}: item: no items (the file is empty or blank)")
 
     def test_unknown_split_and_missing_file(self):
         with self.assertRaisesRegex(ValueError, "unknown split 'test'"):

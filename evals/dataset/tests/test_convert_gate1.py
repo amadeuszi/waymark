@@ -64,9 +64,12 @@ class ConvertTest(unittest.TestCase):
         self.assertNotIn("osm", by_id["gate1:q04"])
         self.assertEqual(by_id["gate1:q04"]["within_km"], 5.0)
 
-    def test_the_beach_item_explains_its_gap(self):
-        self.assertIn("coastline", self.items[15]["notes"])
+    def test_the_beach_item_asks_for_a_beach_and_a_coastline(self):
+        osm = self.items[15]["fit"]["osm"]
+        self.assertEqual([part["match"] for part in osm["all_of"]], [{"natural": "beach"}, {"natural": "coastline"}])
+        self.assertIn("all_of", self.items[15]["notes"])
         self.assertEqual(sum("notes" in item for item in self.items), 1)
+        self.assertEqual(sum("all_of" in item["fit"].get("osm", {}) for item in self.items), 1)
 
     def test_items_do_not_share_rule_objects(self):
         self.items[0]["fit"]["osm"]["match"]["extra"] = "x"

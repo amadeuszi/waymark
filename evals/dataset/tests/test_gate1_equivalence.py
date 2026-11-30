@@ -1,19 +1,21 @@
 """The 18 dev items say what gate 1 says: the same limits, Overpass filters and keep/drop verdicts.
 
-Gate 1's main questions (q01-q12) have their fit rule in code (FIT in check_towns.py); each item's
-match must give FIT's verdict on every tag set in POOL, not only on its own examples, so a rule that
-is too broad or too narrow shows up. Gate 1 never graded its reserve questions (r01-r06), so they
-have no FIT entry: their rules are checked against the `decided_by` text of queries.json and against
-hand-written verdicts.
+Gate 1 has its fit rules in code (FIT in check_towns.py), for its 12 main and 6 reserve questions;
+each item's match must give FIT's verdict on every tag set in POOL, not only on its own examples, so
+a rule that is too broad or too narrow shows up. Where gate 1 needs one object of several kinds in
+range (r04: a beach and a coastline, its `all_of`), the item's all_of parts must give gate 1's
+verdict on every set of kept objects drawn from POOL. The reserve rules are also checked against
+the `decided_by` text of queries.json.
 """
 
 from __future__ import annotations
 
+import itertools
 import json
 import unittest
 
 from evals.dataset import convert_gate1
-from evals.dataset.fit_rule import fit_matches
+from evals.dataset.fit_rule import fit_matches, missing_parts
 from evals.dataset.load import load_split
 from evals.gate1.check_towns import FIT
 
@@ -39,13 +41,15 @@ CASES: dict[str, tuple[list[dict], list[dict]]] = {
     "q07": ([{"railway": "narrow_gauge"}, {"railway": "preserved", "gauge": "750"},
              {"railway": "preserved", "gauge": "1435;600"}],
             [{"railway": "preserved", "gauge": "1435"}, {"railway": "preserved"}, {"railway": "rail", "gauge": "750"},
-             {"railway": "preserved", "gauge": "standard"}]),
+             {"railway": "preserved", "gauge": "standard"}, {"railway": "preserved", "gauge": "762.5"},
+             {"railway": "preserved", "gauge": "1000.0"}]),
     "q08": ([{"natural": "water", "water": "lake", "name": "Gopło"},
              {"natural": "water", "water": "reservoir", "name": "Zalew Zegrzyński"},
              {"natural": "water", "name": "Jezioro Lednickie"}, {"natural": "water", "name": "zalew Sulejowski"}],
             [{"natural": "water", "water": "lake"}, {"natural": "water", "water": "river", "name": "Warta"},
              {"natural": "water", "water": "pond", "name": "Jezioro Małe"}, {"natural": "water", "name": "Staw"},
-             {"natural": "wetland", "name": "Jezioro"}]),
+             {"natural": "wetland", "name": "Jezioro"}, {"natural": "water", "water": "lake", "name": ""},
+             {"natural": "water", "water": "", "name": "Jezioro Głębokie"}]),
     "q09": ([{"man_made": "lighthouse"}], [{"man_made": "beacon"}, {"seamark:type": "light_minor"}]),
     "q10": ([{"historic": "castle", "ruins": "yes"}], [{"historic": "castle", "castle_type": "manor"}]),
     "q11": ([{"aerialway": "chair_lift"}, {"aerialway": "gondola"}, {"aerialway": "cable_car"},
@@ -57,8 +61,8 @@ CASES: dict[str, tuple[list[dict], list[dict]]] = {
             [{"aerialway": "station"}, {"aerialway": "pylon"}, {"piste:type": "downhill"}]),
     "r02": ([{"waterway": "waterfall"}], [{"waterway": "weir"}, {"natural": "waterfall"}]),
     "r03": ([{"leisure": "water_park"}], [{"amenity": "public_bath"}, {"leisure": "swimming_pool"}]),
-    "r04": ([{"natural": "beach"}, {"natural": "beach", "surface": "sand"}],
-            [{"natural": "coastline"}, {"leisure": "beach_resort"}]),
+    "r04": ([{"natural": "beach"}, {"natural": "beach", "surface": "sand"}, {"natural": "coastline"}],
+            [{"leisure": "beach_resort"}, {"natural": "sand"}, {"natural": "water", "water": "lake"}]),
     "r05": ([{"route": "hiking"}, {"route": "foot"}], [{"route": "bicycle"}, {"route": "ski"}]),
     "r06": ([{"historic": "castle"}, {"historic": "castle", "castle_type": "palace"},
              {"historic": "castle", "castle_type": "stately"}, {"historic": "palace"}, {"building": "palace"}],
@@ -113,6 +117,21 @@ class FitTest(unittest.TestCase):
                 with self.subTest(question=qid, tags=tags):
                     self.assertEqual(fit_matches(match, tags), rule["keep"](tags))
 
+    def test_all_of_parts_give_gate1s_verdict_on_every_set_of_kept_objects(self):
+        """Gate 1 empties a place's found objects when one of its all_of groups has none (fit_objects)."""
+        with_parts = {qid for qid, rule in FIT.items() if rule.get("all_of")}
+        self.assertEqual(with_parts, {qid for qid, item in ITEMS.items() if "all_of" in item["fit"].get("osm", {})})
+        self.assertEqual(with_parts, {"r04"})
+        for qid in sorted(with_parts):
+            groups, osm = FIT[qid]["all_of"], ITEMS[qid]["fit"]["osm"]
+            self.assertEqual([part["what"] for part in osm["all_of"]], list(groups), "the same parts, in order")
+            kept = [tags for tags in POOL if FIT[qid]["keep"](tags)]
+            for size in range(len(kept) + 1):
+                for objects in itertools.combinations(kept, size):
+                    gate1_missing = [name for name, test in groups.items() if not any(test(t) for t in objects)]
+                    with self.subTest(question=qid, objects=objects):
+                        self.assertEqual(missing_parts(osm["all_of"], objects), gate1_missing)
+
     def test_each_question_keeps_and_drops_its_own_cases(self):
         for qid, (keep, drop) in CASES.items():
             fit = ITEMS[qid]["fit"]
@@ -131,8 +150,9 @@ class FitTest(unittest.TestCase):
     def test_reserve_rules_use_the_tags_gate1_named(self):
         for qid in ("r01", "r02", "r03", "r04", "r05", "r06"):
             decided_by = GATE1[qid]["fit"]["decided_by"]
-            match = ITEMS[qid]["fit"]["osm"]["match"]
-            for one in match if isinstance(match, list) else [match]:
+            osm = ITEMS[qid]["fit"]["osm"]
+            matches = [osm["match"]] + [part["match"] for part in osm.get("all_of", [])]
+            for one in [one for match in matches for one in (match if isinstance(match, list) else [match])]:
                 for key, condition in one.items():
                     values = [condition] if isinstance(condition, str) else condition.get("in", [])
                     for value in values:

@@ -10,9 +10,9 @@ Gate 1 (evals/gate1/queries.json) is read, never changed. Its 12 main questions 
 
 * the limits are copied unchanged, so gate 1's checks run on them as they are;
 * the date in the question becomes `{date}`, which a run fills in from a covered day;
-* the fit rule comes from FIT_RULES below, written by hand from gate 1's FIT dict in
-  check_towns.py (q01 to q12, the same Overpass filters, character for character) and from the
-  `decided_by` text of queries.json (r01 to r06, which gate 1 never graded);
+* the fit rule comes from FIT_RULES below, written by hand from the `decided_by` text of
+  queries.json and checked against gate 1's FIT dict in check_towns.py (the same Overpass filters,
+  character for character, and the same keep verdicts; see tests/test_gate1_equivalence.py);
 * provenance: origin `gate1:qNN`, written on 2026-11-29 by "gate 1", blind (gate 1 wrote its
   questions before any system was asked).
 
@@ -69,12 +69,13 @@ FIT_RULES: dict[str, dict] = {
                     "match": {"aerialway": {"in": SKI_LIFTS}}}},
     "r02": {"osm": {"filters": ['nwr{where}["waterway"="waterfall"]'], "match": {"waterway": "waterfall"}}},
     "r03": {"osm": {"filters": ['nwr{where}["leisure"="water_park"]'], "match": {"leisure": "water_park"}}},
-    "r04": {"osm": {"filters": ['way{where}["natural"="beach"]', 'rel{where}["natural"="beach"]'],
-                    "match": {"natural": "beach"}},
+    "r04": {"osm": {"filters": ['way{where}["natural"="beach"]', 'rel{where}["natural"="beach"]',
+                                'way{where}["natural"="coastline"]'],
+                    "match": {"natural": {"in": ["beach", "coastline"]}},
+                    "all_of": [{"what": "natural=beach area", "match": {"natural": "beach"}},
+                               {"what": "natural=coastline way", "match": {"natural": "coastline"}}]},
             "notes": "Gate 1 reads 'a beach on the sea' as a natural=beach area and a natural=coastline way, "
-                     "both in range. The v1 tag match tests one object at a time, so this item checks the "
-                     "beach only: a lake beach in range would pass. Saying 'both' needs an all-of form or a "
-                     "lookup in a later version."},
+                     "both in range: the match keeps either kind of object, and all_of asks for one of each."},
     "r05": {"osm": {"filters": ['rel{where}["route"~"^(hiking|foot)$"]'],
                     "match": {"route": {"in": ["hiking", "foot"]}}}},
     "r06": {"osm": {"filters": ['nwr{where}["historic"="castle"]', 'nwr{where}["historic"="palace"]',

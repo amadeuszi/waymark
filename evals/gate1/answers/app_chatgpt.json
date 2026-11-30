@@ -3,9 +3,9 @@
  "app": "ChatGPT web app",
  "plan": "not shown in the app (signed in; account name and plan not recorded)",
  "model_shown": "no model name shown; the composer shows a thinking-effort picker (Polish 'Wysiłek myślowy') at default 'Medium'; answers show 'Przetwarzano przez Ns' (thinking time)",
- "date": "2026-11-29",
+ "date": "2026-11-29 (q01-q12); 2026-11-30 (reserve r01-r06)",
  "signed_in": true,
- "protocol": "a fresh temporary chat per query (https://chatgpt.com/?temporary-chat=true), the prompt typed as it is, one answer, no follow-up, no regenerate; the app searched the web on q01 and q08 and showed search steps on others",
+ "protocol": "a fresh temporary chat per query (https://chatgpt.com/?temporary-chat=true), the prompt typed as it is, one answer, no follow-up, no regenerate; the app searched the web on q01 and q08 and showed search steps on others; reserve r01-r06 on 2026-11-30 ~15:43-15:53 CET with the same procedure: every reserve answer searched the web (sources shown) and all but r04 embedded a map",
  "request_added_to_each_question": "List up to 10 towns, only towns that fit.",
  "how_to_fill": "save the answer text under raw_file, list the towns it names in `towns` in the order given, then set complete to true",
  "answers": {
@@ -290,6 +290,142 @@
     "Ustroń"
    ],
    "local_time_sent": "~19:20 CET"
+  },
+  "r01": {
+   "query": "r01",
+   "prompt": "I'm in Kraków without a car. Which towns in Poland with a ski lift can I reach within 3 hours by train? I'm going on Saturday 5 December 2026 and will leave between 7 and 10 in the morning. List up to 10 towns, only towns that fit.",
+   "raw_file": "data/gate1/raw/apps/chatgpt/r01.txt",
+   "towns": [
+    "Bielsko-Biała",
+    "Nowy Targ",
+    "Poronin",
+    "Zakopane"
+   ],
+   "complete": true,
+   "note": "4 towns; the answer also embeds a map with one pin per listed town; Ski Suche is named as a lift near Poronin, not as a town",
+   "listed": [
+    "Bielsko-Biała",
+    "Nowy Targ",
+    "Poronin",
+    "Zakopane"
+   ],
+   "local_time_sent": "2026-11-30 ~15:43 CET"
+  },
+  "r02": {
+   "query": "r02",
+   "prompt": "I'm in Wrocław and I don't have a car. Which towns in Poland with a waterfall can I reach within 3 hours by train? I'm going on Saturday 5 December 2026 and will leave between 7 and 10 in the morning. List up to 10 towns, only towns that fit.",
+   "raw_file": "data/gate1/raw/apps/chatgpt/r02.txt",
+   "towns": [
+    "Karpacz",
+    "Piechowice",
+    "Szklarska Poręba"
+   ],
+   "complete": true,
+   "note": "3 towns; each entry names its waterfall (Dziki Wodospad, Wodospad Szklarki, Wodospad Kamieńczyka); the answer embeds a map with one pin per waterfall",
+   "listed": [
+    "Karpacz",
+    "Piechowice",
+    "Szklarska Poręba"
+   ],
+   "local_time_sent": "2026-11-30 ~15:45 CET"
+  },
+  "r03": {
+   "query": "r03",
+   "prompt": "I'm in Poznań without a car. Which towns in Poland with a water park can I reach within an hour and a half by train? I'm going on Saturday 5 December 2026 and will leave between 7 and 10 in the morning. List up to 10 towns, only towns that fit.",
+   "raw_file": "data/gate1/raw/apps/chatgpt/r03.txt",
+   "towns": [
+    "Swarzędz",
+    "Kościan",
+    "Oborniki",
+    "Gniezno",
+    "Jarocin",
+    "Piła",
+    "Wągrowiec"
+   ],
+   "complete": true,
+   "note": "7 towns, in the order of the answer's table; Leszno and Konin named only as exclusions (water parks closed), not counted; the answer embeds a map with one pin per water park",
+   "listed": [
+    "Swarzędz",
+    "Kościan",
+    "Oborniki",
+    "Gniezno",
+    "Jarocin",
+    "Piła",
+    "Wągrowiec"
+   ],
+   "local_time_sent": "2026-11-30 ~15:47 CET"
+  },
+  "r04": {
+   "query": "r04",
+   "prompt": "I'm in Gdańsk. Which seaside towns in Poland with a beach and under 15,000 residents can I reach by direct train within 2 hours? I'm going on Saturday 5 December 2026 and will leave between 7 and 10 in the morning. List up to 10 towns, only towns that fit.",
+   "raw_file": "data/gate1/raw/apps/chatgpt/r04.txt",
+   "towns": [],
+   "complete": true,
+   "note": "no towns: the answer says 'Confirmed qualifying towns: 0' (no direct morning train found to Puck, Władysławowo, Jastarnia, Hel or Łeba; Sopot excluded by population); none of the named places counts; this question adds nothing to the shares",
+   "listed": [],
+   "local_time_sent": "2026-11-30 ~15:48 CET"
+  },
+  "r05": {
+   "query": "r05",
+   "prompt": "I'm in Katowice without a car. Which towns in the Śląskie region (Silesian Voivodeship) of Poland with under 20,000 residents and a marked hiking trail can I reach within 2 hours by train? I'm going on Saturday 5 December 2026 and will leave between 7 and 10 in the morning. List up to 10 towns, only towns that fit.",
+   "raw_file": "data/gate1/raw/apps/chatgpt/r05.txt",
+   "towns": [
+    "Ustroń",
+    "Wisła",
+    "Skoczów",
+    "Łazy",
+    "Kalety",
+    "Miasteczko Śląskie",
+    "Siewierz",
+    "Poręba",
+    "Radzionków",
+    "Imielin"
+   ],
+   "complete": true,
+   "note": "10 towns, in the order of the answer's table (it gives a population and a train time for each); the answer embeds a map with one pin per town",
+   "listed": [
+    "Ustroń",
+    "Wisła",
+    "Skoczów",
+    "Łazy",
+    "Kalety",
+    "Miasteczko Śląskie",
+    "Siewierz",
+    "Poręba",
+    "Radzionków",
+    "Imielin"
+   ],
+   "local_time_sent": "2026-11-30 ~15:50 CET"
+  },
+  "r06": {
+   "query": "r06",
+   "prompt": "I'm in Poznań and I don't have a car. Which towns in Poland with a castle or a palace can I reach within 2 hours by train? I'm going on Saturday 5 December 2026 and will leave between 7 and 10 in the morning. List up to 10 towns, only towns that fit.",
+   "raw_file": "data/gate1/raw/apps/chatgpt/r06.txt",
+   "towns": [
+    "Szamotuły",
+    "Buk",
+    "Kórnik",
+    "Września",
+    "Grodzisk Wielkopolski",
+    "Jarocin",
+    "Leszno",
+    "Koźmin Wielkopolski",
+    "Wolsztyn"
+   ],
+   "complete": true,
+   "note": "9 towns, in the order of the answer's table; the Września entry names Opieszyn Palace and the Kórnik entry says its station is about 5 km away (both counted under the town listed); the answer embeds a map with one pin per castle or palace",
+   "listed": [
+    "Szamotuły",
+    "Buk",
+    "Kórnik",
+    "Września",
+    "Grodzisk Wielkopolski",
+    "Jarocin",
+    "Leszno",
+    "Koźmin Wielkopolski",
+    "Wolsztyn"
+   ],
+   "local_time_sent": "2026-11-30 ~15:53 CET"
   }
  },
  "complete": true

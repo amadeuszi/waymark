@@ -61,6 +61,16 @@ class CommandTest(unittest.TestCase):
         self.assertEqual(out.splitlines(), [f"{copy}:5: fit.within_km: -3 must be greater than 0"])
         self.assertIn("1 problem(s) in 18 item(s)", err)
 
+    def test_an_empty_or_blank_only_file_fails(self):
+        for text in ("", "\n \n"):
+            with self.subTest(text=text):
+                path = self.root / "dev.jsonl"
+                path.write_text(text, encoding="utf-8")
+                code, out, err = self.run_main(path)
+                self.assertEqual(code, 1)
+                self.assertEqual(out.splitlines(), [f"{path}: item: no items (the file is empty or blank)"])
+                self.assertIn("1 problem(s) in 0 item(s)", err)
+
     def test_an_unreadable_file_exits_2(self):
         code, _, err = self.run_main(self.root / "missing.jsonl")
         self.assertEqual(code, 2)
