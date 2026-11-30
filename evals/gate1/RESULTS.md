@@ -128,7 +128,7 @@ no source.
 | direct train | one train, no change; a rail replacement bus is never direct | the same timetable |
 | region | the centre lies inside the region's boundary | OpenStreetMap |
 | under N residents | the latest population value (`P1082`) of the town's item | Wikidata |
-| fit fact | the frozen tag or property, inside the town's boundary or within 3.0 km of its centre | OpenStreetMap or Wikidata |
+| fit fact | the frozen tag or property, inside the town's boundary or within 3.0 km of its centre; **q04** (a national park) has its own reading: the park contains the centre or comes within 5.0 km, with no town-boundary clause | OpenStreetMap or Wikidata |
 
 **Code first.** [`check_towns.py`](check_towns.py) filled every row it could: it finds the place in
 OpenStreetMap, the town's stations and train times with `train_time.py`, the region and the fit fact through
@@ -154,8 +154,9 @@ the one the code's tie-break took; the other candidates are listed in each row.
 
 **Readings that favour the systems.** Where a reading was open, it was set before the run to favour the system
 being tested: 10 minutes of tolerance on every time limit, stations up to 5.0 km from the centre outside "no
-car" questions, the fit fact anywhere in the town's boundary or within 3.0 km, replacement buses counted for
-travel time. The test leans toward "stop" on purpose: a "go" had to be clear.
+car" questions, the fit fact anywhere in the town's boundary or within 3.0 km (q04's park: containing the centre
+or within 5.0 km), replacement buses counted for travel time. The test leans toward "stop" on purpose: a "go"
+had to be clear.
 
 **Train times against a journey planner.** 40 journeys (8 from rival A's rows, 15 from the ChatGPT app's main
 rows, 17 from the Gemini app's) were looked up on Koleo, a timetable and ticket site that covers every Polish rail
@@ -224,7 +225,7 @@ tags it differently from the frozen reading, and the frozen reading wins.
 
 | Kind | Examples (question, system) |
 |---|---|
-| the sight is not in the town or within reach of it | Władysławowo (q09, Gemini): the lighthouse is in Rozewie, a separate village; Kalisz and Bydgoszcz (q07, Gemini): no narrow-gauge line within 3.0 km; Jelenia Góra (q04, rival A and ChatGPT): the national park's boundary is 8.35 km from the centre node, though the city's own area reaches it |
+| the sight is not in the town or within reach of it | Władysławowo (q09, Gemini): the lighthouse is in Rozewie, a separate village; Kalisz and Bydgoszcz (q07, Gemini): no narrow-gauge line in the town or within 3.0 km; Jelenia Góra (q04, rival A and ChatGPT): q04's reading needs a park that contains the centre or comes within 5.0 km, and the national park's boundary is 8.35 km from the centre node; the city's own area reaches the park, but q04's reading has no town-boundary clause |
 | the sight is there, tagged otherwise | Dąbrowa Górnicza (q03, both apps): its aquapark is tagged `leisure=sports_centre`, not `water_park`; Kościan and Oborniki (r03, ChatGPT): pools tagged the same way; Oleśnica and Świdnica (q06, ChatGPT): the answer means a castle tower and a town-hall tower, which are not tagged as observation towers |
 
 Most unfit rows sit in two questions: q03 (water parks, 7 rows) and q06 (lookout towers, 9 rows). Section 7
@@ -379,7 +380,7 @@ second rule.
 | **Rival A rests on 2 of 5 questions** (D1): 18 towns, two start cities (Kraków, Wrocław), two kinds of sight (castles, a national park) | it supports one narrow claim: on these two questions the loop listed no town that breaks a limit. It does not support "a self-checking agent keeps limits" in general: 0 of 18 is consistent with a broken rate up to about 18% | the decision does not depend on it: rival B says stop, so the decision is STOP whatever A says. A's verdict would matter only for THIN or GO |
 | **Check code written after the answers were seen**: `check_towns.py` (the fit tags, region, population and direct-train cells of q02–q12, and all of r01–r06) | code written with the answers on disk could lean toward them, even without intent; for example in how "the town's own boundary" is found | it reads only frozen fields from [`queries.json`](queries.json) and the readings of [`METHOD.md`](METHOD.md); it was unit-tested on made-up places, and no real row went through it before it was committed; the frozen files are unchanged (section 12); the independent re-check (section 11) |
 | **Agents and code checked everything; no person did** | an agent error is caught only by another agent or by code | the independent re-check (73 rows on an independent path, no cell changed); every cell names its source, so anyone can re-check any row |
-| **One snapshot of the open data**: OpenStreetMap and Wikidata as queried on 2026-11-29/30, the timetable feed of 2026-11-29 | a later re-check may disagree on single cells without anyone having erred; the publisher replaces the feed, so this exact version may not be downloadable later | the feed's version, size and hash, and each Overpass answer's date, are in the rows; the replay harness keeps the facts gate 1 used (section 12) |
+| **One snapshot of the open data**: OpenStreetMap and Wikidata as queried on 2026-11-29/30, the timetable feed of 2026-11-29 | a later re-check may disagree on single cells without anyone having erred; the publisher replaces the feed, so this exact version may not be downloadable later | the feed's version and hash, and each Overpass answer's date, are in the rows; the feed's size and download date are in [`METHOD.md`](METHOD.md); the eval harness ([`evals/harness/`](../harness/README.md), added by pull request [#5](https://github.com/amadeuszi/waymark/pull/5)) stores the map and timetable facts gate 1 used, for replay (section 12) |
 | **App versions not pinned**: neither app showed a model name; the ChatGPT plan was not recorded; the Gemini app ran on two days (D3); ChatGPT's reserve round ran about 21 hours after its main questions | the app results are a dated snapshot, not a repeatable benchmark; account, location and personalisation (D4) may have shaped answers | app, plan, mode and dates recorded in [`RUN-LOG.md`](RUN-LOG.md#test-b-chat-apps); temporary chats; one fixed procedure |
 | **"Unfit" is a tag test**: a real sight tagged otherwise counts as unfit (section 5), and the reading has no season (Gniezno's outdoor pools count in December) | the unfit shares lean high, that is toward "go"; this cannot have produced the STOP | sensitivity (section 7) |
 | **Train times checked against Koleo**, a ticket site, not the infrastructure manager's own planner | a timetable error could pass or break a row | the fill's spot-check: 39 of 40 journeys agree to the minute; the independent re-check: 91 of 92; no row breaks a train limit by its travel time |
@@ -451,11 +452,13 @@ service, which refused gate 1 (D6). Lubań's population (q05) has no Wikidata li
 and refuses questions already answered. The texts to type: `python3 evals/gate1/run.py --print-app-prompts`
 (add `--reserve` for r01–r06).
 
-**Replay with no network and no key.** The eval harness, [`evals/harness/`](../harness/README.md), replays these
-four answers files against stored copies of the map and timetable facts gate 1 used, and reports every share with
-a 95% interval clustered by question. The 18 questions are the dev split of the dataset
-[`evals/data/v1/`](../data/v1/DATA-CARD.md). The harness grades with its own code; this check sheet stays the
-record of gate 1.
+**Replay with no network and no key.** The eval harness, [`evals/harness/`](../harness/README.md), added by pull
+request [#5](https://github.com/amadeuszi/waymark/pull/5), replays these four answers files against stored copies
+of the map and timetable facts gate 1 used, and reports every share with a 95% interval clustered by question.
+The 18 questions are the dev split of the dataset [`evals/data/v1/`](../data/v1/DATA-CARD.md), added by pull
+request [#4](https://github.com/amadeuszi/waymark/pull/4). Both paths exist once those pull requests are merged;
+on the `gate-1` branch alone they do not. The harness grades with its own code; this check sheet stays the record
+of gate 1.
 
 ## 13. Files
 
