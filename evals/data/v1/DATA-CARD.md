@@ -110,8 +110,16 @@ kept)`; a place with a part missing does not fit. Items without `all_of` read as
 | | Value |
 |---|---|
 | Timetable | `polish_trains.zip` from <https://mkuran.pl/gtfs/>, version 2026-11-29T11:44:18, covering 2026-11-29 to 2026-12-29, sha256 `04488f41775c2adf…` (in full in the file) |
-| Saturdays covered | 2026-12-05, 12-12, 12-19, 12-26. The timetable changes on 2026-12-13, so a trap is checked on all four |
+| Saturdays covered | 2026-12-05, 12-12, 12-19, 12-26. The timetable changes on 2026-12-13, so a trap is checked on all four. **Prefer 12-05 and 12-12** (see below) |
 | Facts | id `gate1`: every OpenStreetMap (Overpass) and Wikidata answer gate 1 fetched, stored with its date in `$WAYMARK_DATA_DIR/gate1/check/`. Append-only: a stored answer never changes |
+
+**An unexplained timetable reading on 12-19 and 12-26.** On the two Saturdays after the timetable change, the
+station tables count some stations about 500 km from a start (as the crow flies) as reachable in a little over two
+hours, faster than any train in Poland runs. It may be the feed or the way it is read after the change; it is not explained yet.
+Until it is, runs use 12-05 and 12-12, and a trap check decides on those two days: a place that fits only on 12-19
+or 12-26 is looked at by hand before a trap is dropped. An impossible connection only adds places, so those days can
+make a trap look broken, never hide a place that fits. Grading a regular item on them could pass a town's train time
+wrongly.
 
 The runner refuses a day the timetable does not cover (`load.check_date`). The timetable and the facts are not in
 git (`data/` is ignored); code finds them through `WAYMARK_DATA_DIR` (unset: `data/` at the repo root).
