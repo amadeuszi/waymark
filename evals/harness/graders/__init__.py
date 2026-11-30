@@ -14,11 +14,12 @@ once (`counted: false` on the second), as in gate 1. A town whose facts could no
 from __future__ import annotations
 
 import datetime as dt
+import sys
 
 from evals.harness import tracing
 from evals.harness.graders.citations import grade_claims
 from evals.harness.graders.facts import Facts
-from evals.harness.graders.gate1 import CELLS, Gate1Grader, blank_cells, failures, is_graded, note
+from evals.harness.graders.gate1 import CELLS, Gate1Grader, blank_cells, failures, is_graded, is_network_trouble, note
 from evals.harness.results import ANSWERS, GRADES, RUN, TRACES, RunFolder
 
 LAYER = "code"
@@ -93,6 +94,14 @@ def grade_run(folder: RunFolder, items: dict[str, dict], facts: Facts, tracing_b
     out = []
     try:
         with facts.use():
+            try:  # online: every listed name searched in a few batched queries, before the towns one by one
+                facts.prefetch_places([town["name"] for answer in answers if answer["status"] == "ok"
+                                       for town in answer["towns"]])
+            except Exception as error:  # noqa: BLE001 - network trouble only: each town is looked up again
+                if not is_network_trouble(error):
+                    raise
+                print(f"warning: the batched place search failed ({type(error).__name__}); "
+                      "looking the names up one by one", file=sys.stderr)
             for answer in answers:
                 item = items[answer["item_id"]]
                 with tracer.span("eval.grade", {"eval.run.id": record["run_id"], "eval.item.id": item["id"],

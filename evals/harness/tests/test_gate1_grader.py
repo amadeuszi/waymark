@@ -22,6 +22,7 @@ from evals.harness.graders.facts import PLACES_QUERY_START, Facts, FactsMissing,
 from evals.harness.graders.gate1 import Gate1Grader, failures, fit_objects, note
 from evals.harness.results import GRADES, RunFolder, result_problems
 
+FIXTURE_ITEMS = Path(__file__).parent / "fixtures" / "items3.jsonl"
 DAY = dt.date(2026, 12, 12)  # not gate 1's day, so the station table comes from the fake facts' own folder
 ITEM = {
     "id": "d01", "origin": "gate1:q01", "question": "Castles near Kraków on {date}?", "trap": False,
@@ -126,6 +127,37 @@ class FakeFacts(unittest.TestCase):
         self.assertEqual((cells["place"], cells["no_car"], cells["fit"]), ("pass", "pass", "yes"))
         self.assertIn("node/5 ", cells["place_value"])
         self.assertIn("2 places named 'Bliźniak'", cells["place_source"])
+
+    def test_online_names_are_searched_in_batches_first(self):
+        # As gate 1 searched a question's names in one query: one Overpass call per batch, not per town.
+        names = ["Zamkowo", "Daleko", "Pustki", "Nibylandia", "Bliźniak"]
+        facts = Facts(self.folder, offline=False)
+        with mock.patch.object(ct, "overpass", fake_overpass(facts.cache, self.asked)), facts.use(), \
+                mock.patch("evals.harness.graders.facts.PLACES_BATCH", 3):
+            self.assertEqual(facts.prefetch_places(names + ["Zamkowo", ""]), 5)
+            searches = [q for q in self.asked if q.startswith(PLACES_QUERY_START)]
+            self.assertEqual(len(searches), 2)  # 5 names, 3 a batch
+            grader = Gate1Grader(facts, DAY, stamp="2026-12-01")
+            cells = [grader.town(ITEM, name)[0] for name in names]
+            self.assertEqual(facts.prefetch_places(names), 0)  # all stored now
+        self.assertEqual([q for q in self.asked if q.startswith(PLACES_QUERY_START)], searches)
+        again, _ = self.grade(names, offline=True)  # the batches are read back, offline, as any stored search
+        self.assertEqual(again, cells)
+        self.assertEqual(Facts(self.folder, offline=True).prefetch_places(["Nowhere"]), 0)
+
+    def test_grade_run_searches_every_listed_name_first(self):
+        from evals.harness.graders import grade_run
+        with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(cli.main(["run", "--system", "replay:gate1/maps", "--items", str(FIXTURE_ITEMS),
+                                       "--results-dir", tmp]), 0)
+            (folder,) = [RunFolder(path) for path in Path(tmp).iterdir()]
+            facts = Facts(paths.REPLAY_DIR / "facts", offline=True)
+            with mock.patch.object(Facts, "prefetch_places", return_value=0) as prefetch:
+                grade_run(folder, {item["id"]: item for item in cli.read_items(FIXTURE_ITEMS)}, facts,
+                          tracing_backend="jsonl")
+            listed = [town["name"] for answer in folder.rows("answers.jsonl") for town in answer["towns"]]
+        prefetch.assert_called_once_with(listed)
+        self.assertEqual(len(listed), 18)  # maps answered d01 and d04
 
     def test_offline_reproduces_online_from_the_stored_facts_alone(self):
         names = ["Zamkowo", "Daleko", "Bliźniak", "Nibylandia"]

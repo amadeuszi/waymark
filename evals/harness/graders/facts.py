@@ -7,7 +7,9 @@ points those at the facts folder while grading, and puts them back after. Gate 1
 never edited.
 
 * **Online** (the default on the maintainer's machine), a lookup not yet stored is fetched once
-  by gate 1's own code and stored with its date: the cache is append-only.
+  by gate 1's own code and stored with its date: the cache is append-only. The names a run lists
+  are searched first in batches (`prefetch_places`), as gate 1 searched a question's names in
+  one query, so the public Overpass API is asked once per batch rather than once per town.
 * **Offline** (`--offline`, and always in CI), a lookup not stored raises `FactsMissing`, naming
   it, instead of calling the network.
 
@@ -33,6 +35,7 @@ from evals.gate1.run import fold_name
 GATE1_DATE = dt.date(2026, 12, 5)
 GATE1_WINDOW = "07:00-10:00"
 PLACES_QUERY_START = '[out:json][timeout:180];area["ISO3166-1"="PL"][admin_level=2]->.pl;('
+PLACES_BATCH = 25  # names per place search: one Overpass query instead of 25
 QUOTED_NAME = re.compile(r'\["name"=("(?:[^"\\]|\\.)*")\]')  # gate 1 writes ["name"="…"]
 
 
@@ -121,6 +124,17 @@ class Facts:
                     self._searched.setdefault(name, [])
                     self._searched[name].append({"path": path, "found": found})
         return self._searched
+
+    def prefetch_places(self, names) -> int:
+        """Online, search every name not stored yet, PLACES_BATCH names a query (gate 1's own
+        `find_places`, stored by gate 1's `overpass`). Returns how many names were searched."""
+        if self.offline:
+            return 0
+        missing = sorted({name for name in names if name} - set(self._index()))
+        for start in range(0, len(missing), PLACES_BATCH):
+            ct.find_places(missing[start:start + PLACES_BATCH])  # through the patched overpass: stored
+            self._searched = None  # read the new search on the next lookup
+        return len(missing)
 
     def find_places(self, name: str) -> list[dict]:
         """OSM places in Poland named so (gate 1's find_places), from a stored search if there is one."""

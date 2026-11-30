@@ -139,7 +139,8 @@ decided rows, no difference.
   any row where gate 1's hand-settled value differs.
 - **A town whose facts are missing is not graded** (`graded: false`, counted), where gate 1 would
   fetch them. Offline grading needs every fact stored; online grading (the default on the
-  maintainer's machine) fetches a missing fact once and stores it.
+  maintainer's machine) fetches a missing fact once and stores it; the names a run lists are
+  searched first in batches of 25, one Overpass query each, to go easy on the public API.
 - **Citations** are checked against one allow-list, `ALLOWED_SOURCES` in `graders/citations.py`:
   the open data the graders trust (OpenStreetMap, Wikidata, Wikipedia, UNESCO) and the official
   rail timetables and operators. Whether a cited page exists, and whether it says what the claim
