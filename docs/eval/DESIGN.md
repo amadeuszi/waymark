@@ -167,8 +167,15 @@ The tag match is small on purpose:
 | `"key": {"not": "v"}` | the tag is missing or is not v | `"castle_type": {"not": "manor"}` |
 | `"key": {"in": [...]}` | the tag is one of the values | `"aerialway": {"in": ["chair_lift", "gondola", "cable_car", "mixed_lift"]}` |
 | `"key": {"has": "v"}` | the tag is a `;` list that contains v | `"heritage:operator": {"has": "whc"}` |
-| `"key": {"below": n}` | the tag is a number below n | `"gauge": {"below": 1435}` |
+| `"key": {"below": n}` | the tag is a whole number below n; in a `;` or `,` list the smallest whole number counts | `"gauge": {"below": 1435}` |
+| `"key": {"missing": true}` | the tag is not set (`false`: it is set and not empty) | `"water": {"missing": true}` (lake rule, q08) |
+| `"key": {"starts": [...]}` | the tag starts with one of the values, ignoring case | `"name": {"starts": ["Jezioro", "Zalew"]}` |
 | a list of match objects | any one of them matches | narrow gauge, **or** preserved with a gauge below 1435 mm |
+
+A match looks at one object. When a question needs two kinds of object, each in range (gate 1's r04: a beach area
+**and** a coastline way), the item adds an optional `all_of` list next to `match`: each part has a `what` and its
+own `match`, and the place fits only if every part is matched by some object in range. Items without `all_of` read
+as before.
 
 Two gate 1 checks need more than tags: the World Heritage list from Wikidata (q02) and the national park boundary
 (q04). An item names them (`"lookup": "world_heritage"`, `"lookup": "national_park"`) and the grader keeps one
