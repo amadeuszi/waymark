@@ -204,7 +204,7 @@ final list, so it counts for neither `maps` nor `maps_loop`. Had it counted for 
 | Gemini web app | 2026-11-29, 18:45-18:52 CET (q01-q07); 2026-11-30, 13:42-13:47 CET (q08-q12) | free (an Upgrade button is shown; no plan badge) | Auto (mode picker default; no model name shown) | yes, each question after a fresh page load | 12 of 12 (q01-q07 on 2026-11-29; q08-q12 on 2026-11-30 after the usage-limit reset, see D3) | searched the web on every answer (status line or source chips); no Maps mention; no limit hit on 2026-11-30 |
 | ChatGPT web app | 2026-11-29, ~19:00-19:35 CET | not shown (signed in; account not recorded) | no model name shown; thinking-effort picker at default Medium (answers show thinking time) | yes, each question in a fresh page via `?temporary-chat=true` | 12 of 12 (q01-q12; q09-q12 run by a second fixer, 2026-11-29 ~19:05-19:35 CET); no usage limit hit | searched the web on at least q01 and q08; see D4 , D5 |
 
-Reserve round (only for rival B, only after "between"): **needed** (2026-11-30): rival B is the ChatGPT app and it is between (see "Scores before the reserve round"); not yet run.
+Reserve round (only for rival B, only after "between"): **needed** (2026-11-30): rival B is the ChatGPT app and it is between (see "Scores before the reserve round"). **Run on 2026-11-30, 15:43-15:53 CET**, ChatGPT app only, 6 of 6 answered (see "Test B: the reserve round"); its rows are not checked yet.
 
 ### Test B: checking the towns
 
@@ -432,6 +432,34 @@ No flip changes a verdict or the choice of rival B. The Wrocław rows at 120 min
 Lubań's train time (130 min, at the line; Koleo 103) pass either way. For the ChatGPT app to be stop on its 12
 questions, its unfit count would have to fall to 6 of 69 (8.7%), three fewer than checked; for go, 11 of 69 would
 have to break a limit.
+
+### Test B: the reserve round (2026-11-30)
+
+The 6 reserve questions (r01-r06), in the ChatGPT app only, as METHOD section 7 requires for a rival B that lands
+between. The Gemini app gets no reserve round.
+
+| | |
+|---|---|
+| When | 2026-11-30, 15:43-15:53 CET, one question after another (about 21 hours after the 12 main questions) |
+| App, plan, model shown | ChatGPT web app in Chrome, signed in (plan not shown, account not recorded); no model name shown; thinking-effort picker at its default "Medium", not touched; each answer shows its thinking time ("Przetwarzano przez", 15 s to 1 min 11 s) |
+| Procedure | as for q01-q12: a fresh temporary chat per question, opened with `https://chatgpt.com/?temporary-chat=true` (the "Czat tymczasowy" screen was shown each time; the one-time dialog of D4 did not appear); the exact text from `run.py --print-app-prompts --reserve`, checked in the prompt box before sending; one answer, no follow-up, no regenerate; the answer text copied with `get_page_text` into `data/gate1/raw/apps/chatgpt/r01..r06.txt` (not committed), towns read off into `answers/app_chatgpt.json` |
+| What the app did | searched the web on every answer (source chips; "Przeszukano Internet" status on r01, r04 and r06 while answering); every answer but r04 embedded a map with a pin per town or sight, as several main answers did; no usage limit, no warning |
+| Towns listed | r01 4, r02 3, r03 7, r04 **0**, r05 10, r06 9: **33 towns** |
+| Check sheet | `score.py init-sheet` over the full `answers/` folder: 33 rows added (set `reserve`), the 191 rows already there unchanged (the diff is insertions only) |
+
+- **r04 lists no towns.** The answer says it could verify none ("Confirmed qualifying towns: 0": no direct morning
+  train found to Puck, Władysławowo, Jastarnia, Hel or Łeba; Sopot excluded by population). By the odd-case rule
+  it is noted and adds nothing to the shares; none of the places it names counts.
+- **Exclusions not counted:** r03 Leszno and Konin (named as closed water parks).
+- **Sights mapped to the town listed:** r06 Września (its entry names Opieszyn Palace), r06 Kórnik (the answer says
+  its station is about 5 km out), r02 Piechowice (Wodospad Szklarki, 5.3 km on foot from the station, as the answer
+  says), r01 Poronin (Ski Suche is named as a lift nearby, not as a town). Each is checked as the town listed.
+- **Not checked yet.** `check_towns.py fill` covers only the 12 main questions: it has no fit tags or station
+  tables for r01-r06 yet. That code, like the check code for seven main questions (see "Threat to validity" under
+  "Test B: checking the towns"), will be written after the answers were collected; it must implement the frozen
+  readings in [`queries.json`](queries.json) and nothing else. The pooled rule is applied once the 33 rows are
+  decided.
+- No procedure change, so no new deviation.
 
 ### Deviations
 
