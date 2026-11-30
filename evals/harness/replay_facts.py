@@ -17,7 +17,6 @@ computed from the public Polish rail timetable feed.
 from __future__ import annotations
 
 import contextlib
-import csv
 import io
 import json
 import shutil
@@ -28,8 +27,8 @@ from pathlib import Path
 from evals.gate1 import check_towns as ct
 from evals.harness import cli, paths, report
 from evals.harness.graders import grade_run
-from evals.harness.graders.facts import Facts
-from evals.harness.results import RUN, RunFolder
+from evals.harness.graders.facts import Facts, FactsCorrupt, read_station_table, read_stored, write_station_table
+from evals.harness.results import RUN, RunFolder, write_whole
 
 SYSTEMS = ("maps", "maps_loop", "app_chatgpt", "app_gemini")
 STATION_KM = ct.TOWN_STATION_KM + 1.0  # the widest radius gate 1 looks for a town's stations in, plus a margin
@@ -74,7 +73,11 @@ def without_contacts(stored: dict) -> dict:
 
 
 def copy_facts(facts: Facts, target: Path) -> dict:
-    """Copy what the grades read into `target`: answers whole, station tables cut to the places seen."""
+    """Copy what the grades read into `target`: answers whole, station tables cut to the places seen.
+
+    Each source is read checked (a cut or broken file stops the build) and each copy written whole.
+    A table keeps at least one station, since an empty one reads as cut: a station farther than
+    STATION_KM from every place changes no verdict."""
     shutil.rmtree(target, ignore_errors=True)
     counts = {"answers": 0, "station_tables": 0, "stations": 0}
     for source in sorted(facts.used):
@@ -82,24 +85,26 @@ def copy_facts(facts: Facts, target: Path) -> dict:
         destination = target / relative
         destination.parent.mkdir(parents=True, exist_ok=True)
         if source.suffix == ".json":
-            stored = json.loads(source.read_text(encoding="utf-8"))  # a half-written file stops the build
-            destination.write_text(json.dumps(without_contacts(stored), ensure_ascii=False), encoding="utf-8")
+            write_whole(destination, json.dumps(without_contacts(read_stored(source)), ensure_ascii=False))
             counts["answers"] += 1
             continue
-        with source.open(encoding="utf-8", newline="") as handle:
-            reader = csv.DictReader(handle)
-            rows = [row for row in reader if near_any(row, facts.places_seen)]
-            fields = reader.fieldnames
-        with destination.open("w", encoding="utf-8", newline="") as handle:
-            writer = csv.DictWriter(handle, fieldnames=fields)
-            writer.writeheader()
-            writer.writerows(rows)
+        table = read_station_table(source)
+        rows = [row for row in table if near_any(row, facts.places_seen)] or table[:1]
+        write_station_table(destination, rows)
         counts["station_tables"] += 1
         counts["stations"] += len(rows)
     return counts
 
 
 def main(argv: list[str] | None = None) -> int:
+    try:
+        return build()
+    except FactsCorrupt as error:  # a cut or broken source file, named (git checkout evals/replay to undo)
+        print(f"error: {error}", file=sys.stderr)
+        return 2
+
+
+def build() -> int:
     source = paths.facts_dir()
     if not (source / "overpass").is_dir():
         print(f"error: no facts at {source}: set WAYMARK_DATA_DIR (DESIGN.md section 6, step 0)", file=sys.stderr)
@@ -128,8 +133,8 @@ def main(argv: list[str] | None = None) -> int:
                             "aside). Rebuilt by `python3 -m evals.harness.replay_facts`; a pull request that "
                             "changes it says why.",
                 "summaries": summaries}
-    (paths.REPLAY_DIR / EXPECTED).write_text(json.dumps(expected, ensure_ascii=False, indent=1, sort_keys=True)
-                                             + "\n", encoding="utf-8")
+    write_whole(paths.REPLAY_DIR / EXPECTED,
+                json.dumps(expected, ensure_ascii=False, indent=1, sort_keys=True) + "\n")
     print(f"{target}: {counts['answers']} stored answers, {counts['station_tables']} station tables "
           f"({counts['stations']} stations); {paths.REPLAY_DIR / EXPECTED}")
     return 0

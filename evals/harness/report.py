@@ -33,7 +33,7 @@ from pathlib import Path
 from evals.harness import stats
 from evals.harness.graders.gate1 import CELLS
 from evals.harness.results import (ANSWERS, GRADES, RUN, SUMMARY, ResultsError, RunFolder, check_finished,
-                                   list_runs)
+                                   list_runs, write_whole)
 
 LIMITS = tuple(cell for cell in CELLS if cell != "fit")
 MAX_FITTING = 10  # 1.3: at most 10 towns count per question
@@ -318,5 +318,5 @@ def results_table(summaries: list[dict]) -> str:
 def write_table(root: Path) -> Path:
     summaries = [run.read_json(SUMMARY) for run in list_runs(root) if run.has(SUMMARY)]
     path = Path(root) / "README.md"
-    path.write_text(results_table(summaries), encoding="utf-8")
+    write_whole(path, results_table(summaries))
     return path

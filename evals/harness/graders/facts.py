@@ -15,9 +15,10 @@ never edited.
 * **Offline** (`--offline`, and always in CI), a lookup not stored raises `FactsMissing`, naming
   it, instead of calling the network.
 
-A station table is written whole: into `<name>.tmp`, renamed when complete
-(`results.write_whole`). A grade stopped mid-write leaves no part of a table where a later grade
-reads.
+Every stored file is written whole: a station table into `<name>.tmp`, renamed when complete
+(`results.write_whole`), and an answer gate 1 fetches into `overpass/.incoming/`, moved into the
+cache only once gate 1 has written all of it. A grade stopped mid-write leaves no part of a file
+where a later grade reads.
 
 A stored file that cannot be read raises `FactsCorrupt`, naming it, online and offline: the grade
 stops (exit 2) rather than leave towns ungraded, or grade them against a broken table. That is an
@@ -39,6 +40,7 @@ import datetime as dt
 import hashlib
 import io
 import json
+import os
 import re
 from pathlib import Path
 
@@ -52,6 +54,7 @@ GATE1_WINDOW = "07:00-10:00"
 PLACES_QUERY_START = '[out:json][timeout:180];area["ISO3166-1"="PL"][admin_level=2]->.pl;('
 PLACES_BATCH = 25  # names per place search: one Overpass query instead of 25
 QUOTED_NAME = re.compile(r'\["name"=("(?:[^"\\]|\\.)*")\]')  # gate 1 writes ["name"="…"]
+INCOMING = ".incoming"  # under overpass/: gate 1 writes a fetched answer here; it moves in once whole
 STATION_FIELDS = ("station_id", "station", "lat", "lon", "calls_that_day", "fastest_min", "departure", "arrival",
                   "changes", "uses_bus", "legs", "direct_min", "direct_departure", "direct_arrival",
                   "direct_train")  # gate 1's train_time.station_table, one row per station of the feed
@@ -179,14 +182,27 @@ class Facts:
         return None
 
     def _fetch_once(self, name: str, fetch) -> dict:
-        """Gate 1's fetch (it retries, then stores); a failure is remembered and raised again."""
+        """Gate 1's fetch (it retries, then stores); a failure is remembered and raised again.
+
+        Gate 1 writes the answer in place, so it writes into `overpass/.incoming/` here, and the
+        file moves into the cache, whole, only once gate 1 returns: a fetch stopped mid-write leaves
+        nothing a later grade reads (a part left in `.incoming/` is fetched again, never read)."""
         if name in self.failed:
             raise self.failed[name]
+        incoming = self.cache / INCOMING
+        (incoming / name).unlink(missing_ok=True)  # gate 1 would read a file left there by a stopped fetch
+        saved, ct.CACHE_DIR = ct.CACHE_DIR, incoming
         try:
             answer = fetch()
         except Exception as error:
             self.failed[name] = error
             raise
+        finally:
+            ct.CACHE_DIR = saved
+        if (incoming / name).is_file():
+            os.replace(incoming / name, self.cache / name)
+            with contextlib.suppress(OSError):
+                incoming.rmdir()  # only when empty
         self.used.add(self.cache / name)
         return answer
 
