@@ -340,6 +340,47 @@ times; which station of a town a row uses is the checker's (the fastest within t
 several stations (Jastarnia, Wisła, Kalwaria Zebrzydowska) the row may name a slightly faster one, also from
 the same feed.
 
+**Spot-check of train times against a journey planner (2026-11-30, Gemini rows).** Seventeen of the 86 rows
+(about one in five), at least one per question, chosen to cover every start station, changes, direct-only
+questions and the longest times, were looked up on Koleo as before (`koleo.pl/rozklad-pkp/<from>/<to>/05-12-2026_07:00`,
+in a browser, while the fill ran) and compared afterwards with the feed's station table for the same station.
+
+| Question | From → to | Feed (`train_time.py`) | Koleo | Agrees |
+|---|---|---|---|---|
+| q01 | Kraków Główny → Chrzanów | 09:14 → 10:00:36, 46.6 min, direct | 09:14 → 10:00, 46 min, direct | yes |
+| q01 | Kraków Główny → Olkusz | 08:43 → 09:54:30, 71.5 min, direct | 08:43 → 09:54, 71 min, direct | yes |
+| q02 | Kraków Główny → Bochnia | 07:30 → 07:51:30, 21.5 min, direct | 07:30 → 07:51, 21 min, direct | yes |
+| q03 | Kraków Główny → Kielce Główne | 09:07 → 10:47:30, 100.5 min, direct | 09:07 → 10:47, 100 min, direct | yes |
+| q03 | Kraków Główny → Szaflary | 08:56 → 11:23:30, 147.5 min, 1 change (Chabówka Stadion) | 08:56 → 11:23, 147 min, 1 change | yes |
+| q04 | Wrocław Główny → Polanica-Zdrój | 08:05 → 09:30:06, 85.1 min, direct | 08:05 → 09:30, 85 min, direct | yes |
+| q05 | Wrocław Główny → Lubań Śląski | 09:55 → 12:05, **130 min**, 2 changes | 08:22 → 10:05, **103 min**, 1 change (Węgliniec) | **no**, see below |
+| q06 | Wrocław Główny → Boguszów-Gorce | 08:30 → 09:48:24, 78.4 min, direct | 08:30 → 09:48, 78 min, direct | yes |
+| q06 | Wrocław Główny → Poznań Główny | 07:10 → 08:40, 90 min, direct | 07:10 → 08:40, 90 min, direct | yes |
+| q07 | Poznań Główny → Kalisz | 07:08 → 08:37, 89 min, direct | 07:08 → 08:37, 89 min, direct | yes |
+| q07 | Poznań Główny → Bydgoszcz Główna | 08:27 → 09:49, 82 min, direct | 08:27 → 09:49, 82 min, direct | yes |
+| q08 | Poznań Główny → Choszczno | 09:36 → 10:48, 72 min, direct (07:36 → 08:48:12, 72.2 min, also in the feed) | 07:36 → 08:48, 72 min, direct | yes |
+| q08 | Poznań Główny → Dobiegniew | 09:36 → 10:32, 56 min, direct (07:36 → 08:32:36 also in the feed) | 07:36 → 08:32, 56 min, direct | yes |
+| q09 | Gdańsk Główny → Władysławowo | 08:20 → 09:38, 78 min, 1 change (Gdynia Główna) | 08:20 → 09:38, 78 min, 1 change | yes |
+| q10 | Gdańsk Główny → Kwidzyn | 08:43 → 09:54, 71 min, direct | 08:43 → 09:54, 71 min, direct | yes |
+| q11 | Katowice → Ustroń | 07:06 → 08:35, 89 min, direct | 07:06 → 08:35, 89 min, direct | yes |
+| q12 | Katowice → Wrocław Główny | 08:50 → 10:50, 120 min, direct | 08:50 → 10:50, 120 min, direct (next direct 09:41, 129 min) | yes |
+
+Sixteen of seventeen agree to the minute. Three rows use another station than the one looked up, all from the
+same feed: Chrzanów's row takes Chrzanów Śródmieście (0.84 km from the centre; 26.5 min direct, faster);
+Szaflary's takes Szaflary Centrum (155 min), because Szaflary station is 2.05 km from the centre, outside the
+2.0 km "no car" radius; Kalisz's row has no station in range at all (the city's centre is 2.53 km from Kalisz
+station), so it breaks "no car" whatever the train takes.
+
+- **Lubań Śląski, the one difference.** Koleo's 08:22 journey changes at Węgliniec in 4.5 minutes (09:37:30 →
+  09:42 in the feed), under the pre-registered 5-minute minimum change, so the feed's fastest is the 09:55
+  journey (130 min). With a 3-minute or 0-minute minimum, `train_time.py` finds Koleo's 103 min. The decision is
+  the same either way: the limit is 120 min and passes up to 130, so 130 passes (at the line) and 103 passes;
+  the row breaks on population anyway. The 5-minute rule can only lengthen journeys; no train-time break in
+  the sheet rests on it, since every train-time break is a town with no station in range.
+- **Not near the line:** q12 Wrocław (and the same 120 min in Gemini's q11 row) passes with 10 minutes to
+  spare, because every time limit passes up to 10 minutes over.
+  Szaflary (q03) passes with 25 minutes to spare (155 of 180).
+
 ### Deviations
 
 Every departure from the pre-registration is listed here and in `RESULTS.md`, with the reason.
