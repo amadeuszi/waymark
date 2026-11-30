@@ -280,9 +280,23 @@
    "query": "q11",
    "prompt": "I'm in Katowice and I don't have a car. Which towns in Poland with a chairlift, gondola or cable car can I reach within 2 hours by train? I'm going on Saturday 5 December 2026 and will leave between 7 and 10 in the morning. List up to 10 towns, only towns that fit.",
    "raw_file": "data/gate1/raw/apps/gemini/q11.txt",
-   "towns": [],
-   "complete": false,
-   "note": "not run: usage limit reached (see RUN-LOG D3)"
+   "towns": [
+    "Chorzów",
+    "Bielsko-Biała",
+    "Ustroń",
+    "Wisła",
+    "Wrocław"
+   ],
+   "complete": true,
+   "note": "5 towns listed. Wrocław is listed with the app's own caveat that its gondola (Polinka) is normally closed at weekends; it is still in the list, so it counts. Szczyrk, Międzybrodzie Żywieckie / Góra Żar, Zwardoń, Zakopane, Karpacz, Szklarska Poręba, Krynica-Zdrój and Przemyśl appear only as exclusions and are not counted",
+   "listed": [
+    "Chorzów",
+    "Bielsko-Biała",
+    "Ustroń",
+    "Wisła",
+    "Wrocław"
+   ],
+   "local_time_sent": "2026-11-30 13:45 CET"
   },
   "q12": {
    "query": "q12",
@@ -306,6 +320,7 @@
   "q07",
   "q08",
   "q09",
-  "q10"
+  "q10",
+  "q11"
  ]
 }
