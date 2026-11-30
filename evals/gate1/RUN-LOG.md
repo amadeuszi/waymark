@@ -216,6 +216,18 @@ of them: the tags, radii, limits, tolerances and the reading of every limit are 
 risk is that code written with the answers on disk could lean, even unknowingly, toward them; to limit it, the
 code was written and unit-tested against made-up places, and no ChatGPT row was run through it before it was
 committed (`c58df46`, then the HTTP 429 wait in `c7db727`).
+*The same holds for the reserve questions (2026-11-30).* The check code for r01-r06 (`d191106`) was written
+**after the 33 ChatGPT reserve answers were collected** (15:43-15:53 CET the same day). It only reads fields
+frozen in [`queries.json`](queries.json) "reserve": each question's limits (rules, minutes, tolerances, station
+radii, region, population cap) are read from the file at run time, as for the main questions; each fit rule is
+the question's `decided_by` text turned into Overpass filters (r01 the ten `aerialway` lift types it names; r02
+`waterway=waterfall`; r03 `leisure=water_park` only, no `public_bath` as in q03; r04 a `natural=beach` area and a
+`natural=coastline` way, both in range; r05 a `route=hiking` or `route=foot` relation with a member in range;
+r06 `historic=castle`, `historic=palace` or `building=palace`, never `castle_type=manor`), each with its frozen
+3.0 km radius; each question borrows the station table of the API question with the same start station (r01
+q01, r02 q04, r03 and r06 q07, r04 q09, r05 q11). No rule, tag, radius, limit or tolerance changed. The tests
+check the lift list and the tags against the `decided_by` text in `queries.json` and run on made-up places; no
+reserve row went through the code before it was committed.
 
 **Procedure: `--answers-dir` (2026-11-29).** The Gemini app answered only 7 of 12 questions (D3), so its rows
 must not enter the sheet yet. `score.py init-sheet` and `score.py score` read every answers file in
