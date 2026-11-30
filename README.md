@@ -20,34 +20,37 @@ and speaks up first when something changes.
 
 ## The idea
 
-You don't type a place. You type what you want to do, and your limits:
+A trip lasts days, and it keeps changing. Waymark is a trip agent on your phone that keeps the plan with you,
+from the first idea to the train home. You type what you want to do, and your limits:
 
-> *Castles and bike paths, quiet, within 2 hours of Kraków, no car, 2 days.*
+> *Castles and bike paths, quiet, within 2 hours of Kraków by train, no car, 2 days.*
 
-Waymark will answer with:
+Waymark will:
 
-- **Towns that fit, ranked.** Each one with the guide sentences that show why.
-- **A ✓ or ✗ for every hard limit:** distance, a train station for "no car", bike route length and surface.
-  Computed by code from map data, not guessed by a model.
-- **A day plan** for the town you pick, where every line links to its source.
+- **Build a day-by-day plan** that keeps every limit, with a source behind each stop.
+- **Keep it alive.** Scroll it during the trip. Change it by talking to the agent: "swap the days", "slower".
+- **Speak up first.** Rain on your bike day? It proposes a new plan before you ask. Nothing changes without
+  your yes.
 
-A sketch of the planned output (placeholders, not real results):
+A sketch of the planned app (placeholders, not real results):
 
 ```text
-castles + bike paths · quiet · ≤ 2 h
-from Kraków · no car · 2 days
+2 days · castles + bike paths
+from Kraków · ≤ 2 h by train · no car
 
-1. Town A
-   castle [1] · station 0.6 km
-   bike route 38 km, 80% asphalt (OSM)
-   ✓ distance  ✓ no car
+Day 1 · Town A
+  train 1 h 35 · station in town
+  castle [1] · old town walk [2]
 
-2. Town B
-   castle [2] · no bike route in OSM
-   ✓ distance  ✓ no car
+Day 2 · Town A
+  bike loop 38 km (OSM)
+  train back to Kraków
 
-A plain chatbot also suggested Town C:
-   ✗ too far from Kraków
+── Day 2, 07:00 ─────────────────
+Rain in Town A from 10:00.
+Swap the bike loop for the
+castle museum [3]?
+       [ Swap ]    [ Keep plan ]
 ```
 
 ## A plain chatbot guesses. Waymark checks.
