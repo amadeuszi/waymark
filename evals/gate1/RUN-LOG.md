@@ -235,6 +235,35 @@ changed. Logs: `data/gate1/check/fill-chatgpt*.log` (not committed).
   in OSM counts as unfit"), so all four stay unfit; Dąbrowa Górnicza is the one where the tag, not the town,
   decides.
 
+**q02, World Heritage: item list read from entity pages (2026-11-30, a procedure note, not a rule change).**
+The Wikidata Query Service refused the World Heritage SPARQL on both days (HTTP 429 with `Retry-After: 1000`,
+again on the first q02 row of the Gemini fill), so the 8 q02 rows (the same four towns in both apps) were filled
+from an item list read by hand. Same reading as METHOD (an item with P1435 = Q9259 "World Heritage Site" or a
+P757 "World Heritage Site ID", placed by its P625 coordinates, inside the town boundary or within 3.0 km of the
+centre); only the way the items were found changed: the Wikidata search API (`haswbstatement:P1435=Q9259` or
+`haswbstatement:P757`, with `nearcoord:6km,<town>`) instead of the SPARQL, then each item's entity page
+(`Special:EntityData/<QID>.json`, read 2026-11-30) for P1435 / P757 and P625. A harness (`data/gate1/check/q02_fill.py`,
+not committed) put that list in place of the query result and ran `check_towns.py fill` on q02 alone; the place,
+direct-train, train-time and distance cells are the checker's own code, and the OSM half of the fit
+(`heritage:operator=whc`) was queried as usual.
+
+| Item | What | P757 | Nearest q02 town (distance from its centre) |
+|---|---|---|---|
+| Q15240748 | Wieliczka and Bochnia Royal Salt Mines (P1435 = Q9259) | 32 | Wieliczka, 0.4 km |
+| Q454019 | Wieliczka Salt Mine | 32ter-001 | Wieliczka, 0.3 km |
+| Q9386781 | Żupny Castle (Wieliczka) | 32ter-003 | **Wieliczka, 0.2 km** (taken) |
+| Q4936252 | Bochnia Salt Mine | 32ter-002 | **Bochnia, 0.9 km** (taken) |
+| Q7341 | Auschwitz (P1435 = Q9259) | 31 | Oświęcim, 3.1 km |
+| Q819729 | Auschwitz-Birkenau State Museum | 31 | Oświęcim, 3.1 km |
+| Q662563 | Auschwitz I concentration camp | 31-001 | **Oświęcim, 1.8 km** (taken) |
+| Q663764 | Auschwitz II-Birkenau concentration camp | 31-002 | Oświęcim, 3.3 km |
+| Q1280433 | Kalwaria Zebrzydowska: the Mannerist park and pilgrimage complex (P1435 = Q9259) | 905 | **Kalwaria Zebrzydowska, 0.8 km** (taken) |
+
+All 8 rows keep every limit and fit: Wieliczka 10.6 min direct (to Kraków Bieżanów, 4.84 km from Wieliczka's
+centre, inside the 5.0 km town radius), Bochnia 21.5 min, Oświęcim 41 min, Kalwaria Zebrzydowska 32.5 min, all
+direct. The search was limited to 6 km round each town, so it cannot miss an item within 3.0 km of a centre; the
+boundary test was not needed, because every town has an item within 3.0 km. Log: `data/gate1/check/fill-q02.log`.
+
 **Spot-check of train times against a journey planner (2026-11-29, ChatGPT rows).** Fifteen of the 69 rows
 (about one in five), one or more per question, chosen to cover every start station, near-limit times (Hel,
 Wolsztyn, Nowy Targ), changes and direct-only questions, were looked up on Koleo as in test A
