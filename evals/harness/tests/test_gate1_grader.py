@@ -19,7 +19,7 @@ from evals.gate1 import check_towns as ct
 from evals.harness import cli, paths
 from evals.harness.graders import answer_row, sheet
 from evals.harness.graders.facts import PLACES_QUERY_START, Facts, FactsCorrupt, FactsMissing, cache_name
-from evals.harness.graders.gate1 import Gate1Grader, failures, fit_objects, note
+from evals.harness.graders.gate1 import Gate1Grader, failures, fit_cell, fit_objects, note
 from evals.harness.results import GRADES, RunFolder, result_problems
 
 FIXTURE_ITEMS = Path(__file__).parent / "fixtures" / "items3.jsonl"
@@ -278,6 +278,62 @@ class SameQueryText(unittest.TestCase):
                     with mock.patch.object(ct, "overpass", lambda q, *a, **k: ours.append(q) or {}):
                         fit_objects(item, place)
                 self.assertEqual(ours, theirs)
+
+
+class AllOfParts(unittest.TestCase):
+    """An item whose fit has `all_of` parts (d16, gate 1's r04: a beach and a coastline, both in range) fits only
+    when every part is there, as gate 1 decides r04; the verdict is gate 1's for the same Overpass reply."""
+
+    PLACE = {"id": 9, "lat": 54.5, "lon": 18.5, "tags": {"name": "Plażowo", "place": "town"}}
+    BEACH = {"type": "way", "id": 11, "tags": {"natural": "beach"}, "center": {"lat": 54.501, "lon": 18.5}}
+    COAST = {"type": "way", "id": 12, "tags": {"natural": "coastline"}, "center": {"lat": 54.51, "lon": 18.5}}
+    CASTLE = {"type": "node", "id": 13, "lat": 54.502, "lon": 18.5, "tags": {"historic": "castle"}}
+
+    @classmethod
+    def setUpClass(cls):
+        cls.items = {item["id"]: item for item in load_split("dev", paths.DATASET_DIR)}
+
+    def grade(self, item: dict, elements: list[dict]) -> tuple[tuple, tuple]:
+        """(ours, gate 1's) fit cell for one Overpass reply."""
+        def reply(query, *args, **kwargs):
+            return {"elements": elements}
+        with mock.patch.object(ct, "overpass", reply), mock.patch.object(ct, "whs_near", return_value=None):
+            return fit_cell(item, self.PLACE, "2026-11-30"), ct.judge_fit(sheet.gate1_question(item), self.PLACE)
+
+    def test_d16_fits_only_with_a_beach_and_a_coastline(self):
+        item = self.items["d16"]
+        self.assertEqual(sheet.gate1_question(item), "r04")
+        for name, elements, verdict, missing in (("beach only", [self.BEACH], "no", "no natural=coastline way"),
+                                                 ("coastline only", [self.COAST], "no", "no natural=beach area"),
+                                                 ("both", [self.COAST, self.BEACH], "yes", None),
+                                                 ("neither", [], "no", None)):
+            with self.subTest(name):
+                ours, theirs = self.grade(item, elements)
+                self.assertEqual(ours[0], verdict)
+                self.assertEqual(ours[0], theirs[0], "gate 1 decides r04 the same way")
+                if missing:
+                    self.assertIn(missing, ours[1])
+                    self.assertIn("found only:", ours[1])
+        ours, _ = self.grade(item, [self.COAST, self.BEACH])
+        self.assertIn("way/11", ours[1])  # one object of each part is shown, as gate 1 shows them
+        self.assertIn("way/12", ours[1])
+
+    def test_d16_objects_name_what_is_missing(self):
+        with mock.patch.object(ct, "overpass", lambda q, *a, **k: {"elements": [self.BEACH]}):
+            found = fit_objects(self.items["d16"], self.PLACE)
+        self.assertEqual(found["objects"], [])
+        self.assertEqual(found["missing"], ["natural=coastline way"])
+        self.assertEqual([entry["id"] for entry in found["partial"]], [11])
+
+    def test_an_item_without_all_of_is_unaffected(self):
+        item = self.items["d01"]
+        self.assertNotIn("all_of", item["fit"]["osm"])
+        for name, elements, verdict in (("a castle", [self.CASTLE], "yes"), ("none", [], "no")):
+            with self.subTest(name):
+                ours, theirs = self.grade(item, elements)
+                self.assertEqual((ours[0], theirs[0]), (verdict, verdict))
+                with mock.patch.object(ct, "overpass", lambda q, *a, **k: {"elements": elements}):
+                    self.assertNotIn("missing", fit_objects(item, self.PLACE))
 
 
 class AnswerRows(unittest.TestCase):

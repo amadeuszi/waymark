@@ -3,8 +3,9 @@
 It turns an item into the query shape gate 1's functions expect, runs gate 1's own checks on
 each town of an answer (`judge` for the rail limits, `judge_admin` for region and population,
 `pick_place` when several places share a name), and grades the fit with the item's own rule
-through the dataset's `fit_matches`. For gate 1's questions it builds the same Overpass query
-text as gate 1, so the stored facts are reused (graders/facts.py).
+through the dataset's `fit_matches` (and, for an item with `all_of` parts, `missing_parts`: every
+part must be in range, as gate 1 decides r04). For gate 1's questions it builds the same Overpass
+query text as gate 1, so the stored facts are reused (graders/facts.py).
 
 One row per town, with gate 1's check-sheet columns (a verdict, a value and a source per limit,
 then the fit), the deciding layer and the failure types. Gate 1's code is imported, never edited.
@@ -28,7 +29,7 @@ import http.client
 import json
 import urllib.error
 
-from evals.dataset.fit_rule import fit_matches
+from evals.dataset.fit_rule import fit_matches, missing_parts
 from evals.gate1 import check_towns as ct
 from evals.gate1.score import LIMIT_TYPES, NOT_APPLICABLE, UNKNOWN
 from evals.harness.graders.facts import Facts, FactsMissing
@@ -129,14 +130,14 @@ def fit_objects(item: dict, place: dict) -> dict:
         return {"objects": found, "boundary": None}
     if "osm" not in fit:
         return {"objects": [], "boundary": None}
-    filters, match = fit["osm"]["filters"], fit["osm"]["match"]
+    filters, match, all_of = fit["osm"]["filters"], fit["osm"]["match"], fit["osm"].get("all_of", [])
     around = f"(around:{_around(fit['within_km'])},{lat},{lon})"
     parts_around = "".join(f.format(where=around) + ";" for f in filters)
     parts_inside = "".join(f.format(where="(area.town)") + ";" for f in filters)
     text = (f'[out:json][timeout:120];is_in({lat},{lon})->.a;'
             f'area.a["boundary"="administrative"]["admin_level"~"^(6|7|8)$"]["name"={ct.quote(name)}]->.town;'
             f'.town out tags;({parts_around}{parts_inside});out tags center;')
-    found, boundary = [], []
+    found, boundary, kept = [], [], []
     for e in ct.overpass(text).get("elements", []):
         tags = e.get("tags", {})
         if e["type"] == "area":
@@ -144,12 +145,26 @@ def fit_objects(item: dict, place: dict) -> dict:
             continue
         if not fit_matches(match, tags):
             continue
+        kept.append(tags)
         centre = e.get("center") or ({"lat": e["lat"], "lon": e["lon"]} if "lat" in e else None)
         km = round(ct.km_between(lat, lon, centre["lat"], centre["lon"]), 1) if centre else None
-        found.append({"type": e["type"], "id": e["id"], "name": tags.get("name", ""), "km": km,
-                      "tag": {k: tags[k] for k in ct.SHOWN_TAGS if k in tags}})
+        entry = {"type": e["type"], "id": e["id"], "name": tags.get("name", ""), "km": km,
+                 "tag": {k: tags[k] for k in ct.SHOWN_TAGS if k in tags}}
+        if all_of:  # which parts this object is, to show one object of each when the place fits
+            entry["parts"] = [part["what"] for part in all_of if fit_matches(part["match"], tags)]
+        found.append(entry)
     found.sort(key=lambda entry: (entry["km"] is None, entry["km"] or 0))
-    return {"objects": found, "boundary": "; ".join(boundary) or None}
+    out = {"objects": found, "boundary": "; ".join(boundary) or None}
+    missing = missing_parts(all_of, kept)
+    if missing:  # a part with no object in range: the place does not fit (gate 1 empties its objects the same way)
+        out.update(objects=[], missing=missing, partial=found)
+    return out
+
+
+def _describe(entry: dict) -> str:
+    where = entry.get("how") or (f"{entry['km']} km from the centre" if entry.get("km") is not None
+                                 else "inside the town boundary")
+    return f"{entry['type']}/{entry['id']} {entry['name'] or '(no name)'} {entry.get('tag', '')}, {where}"
 
 
 def fit_cell(item: dict, place: dict, stamp: str) -> tuple[str, str, str]:
@@ -159,16 +174,29 @@ def fit_cell(item: dict, place: dict, stamp: str) -> tuple[str, str, str]:
     source_name = ("Wikidata (SPARQL) and OpenStreetMap via Overpass" if fit.get("lookup") == "world_heritage"
                    else "OpenStreetMap via Overpass")
     if found["objects"]:
-        first = found["objects"][0]
-        extra = f" (+{len(found['objects']) - 1} more)" if len(found["objects"]) > 1 else ""
-        where = first.get("how") or (f"{first['km']} km from the centre" if first.get("km") is not None
-                                     else "inside the town boundary")
-        value = f"{first['type']}/{first['id']} {first['name'] or '(no name)'} {first.get('tag', '')}, {where}{extra}"
+        all_of = fit.get("osm", {}).get("all_of", [])
+        shown = [found["objects"][0]]
+        if all_of:  # the nearest object of each part, as gate 1 shows r04's beach and coastline
+            shown = []
+            for part in all_of:
+                entry = next((entry for entry in found["objects"] if part["what"] in entry.get("parts", ())), None)
+                if entry is not None and entry not in shown:
+                    shown.append(entry)
+            shown = shown or found["objects"][:1]
+        extra = len(found["objects"]) - len(shown)
+        value = "; ".join(_describe(entry) for entry in shown) + (f" (+{extra} more)" if extra else "")
         return "yes", value.replace("  ", " "), f"{source_name}, {stamp}: {fit['what']}"
     km = fit["within_km"]
-    where = (f"no park containing the centre or within {km:g} km" if fit.get("lookup") == "national_park" else
-             f"none within {km:g} km of the centre or inside the town boundary "
-             f"({found['boundary'] or 'no admin boundary of that name found'})")
+    boundary = f"({found['boundary'] or 'no admin boundary of that name found'})"
+    if fit.get("lookup") == "national_park":
+        where = f"no park containing the centre or within {km:g} km"
+    elif found.get("missing"):
+        where = (f"no {' and no '.join(found['missing'])} within {km:g} km of the centre "
+                 f"or inside the town boundary {boundary}")
+        if found["partial"]:
+            where += f"; found only: {_describe(found['partial'][0])}".replace("  ", " ")
+    else:
+        where = f"none within {km:g} km of the centre or inside the town boundary {boundary}"
     return "no", where, f"{source_name}, {stamp}: {fit['what']}"
 
 
