@@ -727,3 +727,51 @@ An answer that failed, in full:
  "text": "", "usage": {"calls": [], "tool_calls": {}}, "seconds": 300.0, "cost_usd": null, "rounds": 0,
  "trace_id": null, "error": "timeout after 300 s"}
 ```
+
+## 7. Open questions
+
+Three questions for the maintainer. Each has a default, and the work follows the default until the question is
+answered.
+
+**1. What is the monthly budget for paid runs?**
+
+Replay, `nearest` and CI cost nothing. Paid runs are the model sweep (E4), the agent (E5) and the held-out runs
+(E6). Estimates at gate 1's measured prices ([2.4](#24-cost-and-latency)):
+
+| Run | Answers | Cost per answer in gate 1 | Total |
+|---|---|---|---|
+| `plain`, one model, dev, k = 3 | 54 | about $0.16 (one call, no tools, high thinking; gate 1's dry run) | about $8 |
+| `plain`, one model, held-out confirmation, k = 3 | about 45 | about $0.16 | about $7 |
+| a model with tools in a 3-round loop (gate 1's `maps_loop`), dev, k = 3 | 54 | about $1.13 | about $61 |
+
+The $0.16 comes from a single throwaway question, so read it as rough; cheaper models cost less.
+
+**Proposed default: US$20 a month**, also set as the provider's spend cap (gate 1 showed the cap is needed as well
+as the ledger). That covers one model on dev plus its held-out confirmation, or two models on dev. A sweep of four
+models takes two months, and an agent loop at gate 1's prices needs a cheaper model or fewer questions. Until the
+budget is confirmed: no paid runs, except smoke calls under $1 in total.
+
+**2. Install Python's venv support so OpenTelemetry and Phoenix can run on this machine?**
+
+The machine has no pip, ensurepip, uv or docker, so the OpenTelemetry SDK and Phoenix cannot be installed. The fix
+is one package, `python3.14-venv`, from Ubuntu's own apt repository. It needs sudo, so the maintainer runs it after
+a vulnerability check. The two packages then go into a project venv, at pinned versions. Phoenix is a local web
+server, so it listens on a port: it should listen on localhost only.
+
+**Proposed default: not yet.** Nothing in today's build needs it. Traces go to `traces.jsonl` in each run folder,
+and the OpenTelemetry back end is tested in CI only ([2.7](#27-continuous-integration)). Install it before E5, when
+traces of the agent's loop are worth looking at in a viewer.
+
+**3. Who writes the held-out questions: the maintainer, or an agent that has seen no system's answers?**
+
+| Writer | For | Against |
+|---|---|---|
+| The maintainer | knows what real trips need; natural wording | also builds the agent: will remember the questions while tuning it |
+| A fresh agent | blind to every system's answers; quick | may write stiffer questions, or bunch them on the easy kinds |
+
+**Proposed default: an agent**, workstream A's (step 10 of [6.1](#61-workstream-a-dataset-v1)), which never opens
+gate 1's answers. To stay blind, the maintainer sees only a summary before the hash is committed (how many
+questions of each kind, the start cities, the traps), not the questions themselves. Both splits are checked by
+code anyway: `validate.py` for the shape, `trap_check.py` for the traps. Standard or not: a held-out set is
+standard; hiding its questions from the person who tunes the system is what public benchmarks with hidden test sets
+do, and rare in product teams. It is the stricter, nice-to-have choice.
