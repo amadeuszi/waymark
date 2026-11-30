@@ -75,23 +75,28 @@ caveats: [`evals/gate1/RESULTS.md`](evals/gate1/RESULTS.md).
 
 ```mermaid
 flowchart TD
-    Q["Your request"] --> P["Parse activities<br/>and limits"]
-    P --> F["Filter towns by code<br/>(distance, region, station)"]
-    F --> T["Search travel guides<br/>(keywords + meaning)"]
-    F --> G["Query map data<br/>(bike routes)"]
-    T --> R["Roll text up to towns,<br/>then rank"]
-    G --> R
-    R --> C["Check every claim<br/>and every limit"]
-    C --> A["Ranked towns<br/>with citations"]
+    R["You: what to do,<br/>and your limits"] --> A
+    E["You: change my plan"] --> A
+    M["Each morning:<br/>weather check"] --> A
+    A["Agent loop<br/>think · call a tool · read"] <--> T["Tools: train times,<br/>guides, maps, weather"]
+    A --> C{"Every limit<br/>checked by code"}
+    C -->|fails| A
+    C -->|passes| P["Proposed plan"]
+    P --> Y["You approve"]
+    Y --> S["Your plan,<br/>day by day"]
 ```
 
-- **Retrieval:** hybrid search (BM25 + embeddings, fused with reciprocal rank fusion), then an LLM reranker. Search
-  returns text chunks; Waymark rolls them up into towns, because you asked *where*, not *which paragraph*.
-- **Hard limits in code:** distance, region and station access are SQL filters and geometry, never a model's opinion.
-- **Agent:** for day plans, a tool-using agent picks between guide text and map data, and must pass a checker
-  before it answers.
-- **Evals first:** ranking quality (nDCG@10, recall), lesser-known towns found, broken limits, citation
-  faithfulness, cost and latency. Tuning and held-out scores are reported side by side.
+- **A real agent loop:** think, call a tool, read the result, decide the next step. It stops when the plan passes
+  every limit, or at a step cap or a cost cap. Every step is traced.
+- **Tools:** `train_time` (gate 1's checker, on the open rail timetable), `guide_search` (hybrid search over
+  Wikivoyage, every claim linked to its sentence), maps, weather, and `plan_read` / `plan_write`.
+- **Hard limits in code:** "within 2 h by train", "no car", a region. Checked against the timetable and
+  OpenStreetMap, never by a model's opinion.
+- **You stay in charge:** the agent proposes; a plan changes only when you approve.
+- **Measured, not assumed:** a single-pass version runs on the same eval, and the loop stays only if it beats it
+  beyond the noise, at no more than 3× the cost. The eval picks the model by quality per dollar; it sits behind
+  one interface, so it can be swapped.
+- **On your phone:** a web app you add to the home screen first, then the app stores.
 
 ## Roadmap
 
