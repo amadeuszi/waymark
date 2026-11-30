@@ -172,8 +172,8 @@ The tag match is small on purpose:
 | `"key": {"starts": [...]}` | the tag starts with one of the values, ignoring case | `"name": {"starts": ["Jezioro", "Zalew"]}` |
 | a list of match objects | any one of them matches | narrow gauge, **or** preserved with a gauge below 1435 mm |
 
-A match looks at one object. When a question needs two kinds of object, each in range (gate 1's r04: a beach area
-**and** a coastline way), the item adds an optional `all_of` list next to `match`: each part has a `what` and its
+A match looks at one object. When a question needs two kinds of object, each in range (gate 1's r04, item d16: a beach area
+**and** a coastline way, so d16 follows gate 1), the item adds an optional `all_of` list next to `match`: each part has a `what` and its
 own `match`, and the place fits only if every part is matched by some object in range. Items without `all_of` read
 as before.
 
@@ -205,6 +205,11 @@ Three layers, cheapest and most trusted first. A later layer grades only what th
 Every grade row names the layer that decided it and, when it fails, one failure type from a fixed list
 (`not_a_place`, `region`, `population`, `no_car`, `train_time`, `direct_train`, `unfit`, `missed_trap`,
 `bad_citation`, `parse`). Counting failures by type is how the next fix is chosen.
+
+Two places where the built harness differs from gate 1, on purpose: a name that matches no place in Poland breaks
+`place` (`not_a_place`), decided by code alone (gate 1 left such a row unknown and settled it by hand; `grade` prints
+any row where the sheet's hand-settled value differs). And a town whose facts are not stored is not graded when
+grading offline (`graded: false`): it is counted, left out of the shares, and never guessed.
 
 Rules for the LLM judge (proposed):
 
@@ -375,7 +380,7 @@ record are these files in git, not a tool's database.
 
 | When | What runs | Needs |
 |---|---|---|
-| Every pull request (GitHub Actions) | unit tests (`python -m unittest`); dataset validation; the **replay eval**: grade the recorded answers with the stored facts and compare `summary.json` with the committed `evals/replay/expected-summary.json` | no keys, no network, no cost |
+| Every pull request (GitHub Actions) | unit tests (`python -m unittest`); dataset validation; the **replay eval**: grade the recorded answers with the stored facts and compare `summary.json` with the committed `evals/replay/expected-summary.json` (`report --expect`, which exits 1 on a difference) | no keys, no network, no cost |
 | Every pull request, a second job | the tracing tests, with the OpenTelemetry SDK installed at pinned versions | pip, in CI only |
 | By hand, from the maintainer's machine | paid runs: model sweeps, held-out runs | API keys, `--max-usd`, a provider spend cap |
 
@@ -742,7 +747,7 @@ Step 0 is setup and makes no commit; steps 1 onward are one commit each, about 5
 | 10 | Merge `origin/eval/dataset-v1` (after A's step 6). `--split dev` loads items with A's `load_split`; every answer is checked with A's `validate`, and an invalid one becomes an `error` answer | `run --system replay:gate1/maps_loop --split dev` writes valid answers |
 | 11 | `graders/gate1.py`, the one adapter to gate 1's checks: it turns an item into the shapes gate 1's functions expect, grades the fit with the item's rule through A's `fit_matches`, and writes `grades.jsonl` rows with gate 1's check-sheet columns, the deciding layer and the failure type. For gate 1's items it builds the same Overpass query text as gate 1, so the stored facts in `$WAYMARK_DATA_DIR/gate1/check/` (step 0) are reused | the graded rows of gate 1's 4 systems match, on the verdict columns, every row of `check-sheet.csv` that was decided when B last merged gate 1 (gate 1 writes today's date into the source text, so sources are not compared); once `score.py` scores the sheet, the shares it reports match too. Checked again after gate 1 is merged into `main` |
 | 12 | Citation and trap grading: a claim's source is present and on an allowed list (one constant, reviewed in the pull request); a trap item answered with towns is a `missed_trap`. Checking that each source resolves is left for later | each failure type of [2.2](#22-graders) that code can give has a test |
-| 13 | `report.py`: `summary.json` (each metric with its value, 95% interval and counts, n answered among them) and `evals/results/README.md` | a report on the replay runs shows every code-graded metric of [1.3](#13-what-good-means-the-metrics) with an interval |
+| 13 | `report.py`: `summary.json` (each metric with its value, 95% interval and counts, `n_questions` among them; `n_answered` and `answers` at the top) and `evals/results/README.md` | a report on the replay runs shows every code-graded metric of [1.3](#13-what-good-means-the-metrics) with an interval |
 | 14 | `evals/replay/`: the facts trimmed to what the recorded answers need (copied from `$WAYMARK_DATA_DIR/gate1/check/`), and `expected-summary.json`; the four replay runs committed as the first results | with the network blocked, `run`, `grade` and `report` reproduce `expected-summary.json` exactly |
 | 15 | `ci.yml`: on `pull_request` only, a read-only token, actions pinned to a commit sha. Job 1: unit tests, `validate.py` on dev, the replay eval against the expected summary. Job 2: installs `requirements-tracing.txt` (pinned versions, each released at least 2 weeks earlier and checked on OSV.dev) and runs the tracing tests | CI is green with no secrets; the replay check fails when one number in `expected-summary.json` is changed (tried locally, not pushed) |
 | 16 | `evals/harness/README.md`: how to run, how to add a system, how to read the results | a reader can run the replay eval from it alone |
