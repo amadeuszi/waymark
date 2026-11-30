@@ -20,12 +20,12 @@ from pathlib import Path
 from typing import Iterator
 
 from evals.dataset.load import check_date, load_snapshot, load_split
-from evals.harness import paths, results, tracing
+from evals.harness import paths, report, results, tracing
 from evals.harness.cost import Budget, Prices
 from evals.harness.graders import grade_run, sheet
 from evals.harness.graders.facts import Facts
 from evals.harness.graders.gate1 import CELLS
-from evals.harness.results import ANSWERS, RUN, TRACES, ResultsError, RunFolder
+from evals.harness.results import ANSWERS, GRADES, RUN, TRACES, ResultsError, RunFolder
 from evals.harness.systems import (RunContext, SkipItem, SystemSpecError, answer_problems, error_answer,
                                    make_system)
 
@@ -250,10 +250,10 @@ def build_parser() -> argparse.ArgumentParser:
     grade.add_argument("--results-dir", type=Path, default=paths.RESULTS_DIR, help=argparse.SUPPRESS)
     grade.set_defaults(handler=cmd_grade)
 
-    report = commands.add_parser("report", help="statistics per run and the results table")
-    report.add_argument("run_ids", nargs="*", help="runs to report (default: every run)")
-    report.add_argument("--results-dir", type=Path, default=paths.RESULTS_DIR, help=argparse.SUPPRESS)
-    report.set_defaults(handler=cmd_report)
+    report_parser = commands.add_parser("report", help="statistics per run and the results table")
+    report_parser.add_argument("run_ids", nargs="*", help="graded runs to report (default: every graded run)")
+    report_parser.add_argument("--results-dir", type=Path, default=paths.RESULTS_DIR, help=argparse.SUPPRESS)
+    report_parser.set_defaults(handler=cmd_report)
     return parser
 
 
@@ -337,7 +337,17 @@ def cmd_grade(args) -> int:
 
 
 def cmd_report(args) -> int:
-    raise UsageError("reports arrive with report.py (DESIGN.md 6.2, step 13)")
+    if args.run_ids:
+        folders = [RunFolder.open(args.results_dir, run_id) for run_id in args.run_ids]
+    else:
+        folders = [folder for folder in results.list_runs(args.results_dir) if folder.has(GRADES)]
+        if not folders:
+            raise UsageError(f"no graded run under {args.results_dir}: run `grade <run_id>` first")
+    for folder in folders:
+        summary = report.report_run(folder)
+        print(f"{folder.run_id}: {report.headline(summary)}")
+    print(f"table: {report.write_table(args.results_dir)}")
+    return 0
 
 
 def main(argv: list[str] | None = None) -> int:

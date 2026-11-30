@@ -132,7 +132,7 @@
     "summary": {
       "type": "object",
       "required": ["run_id", "system", "split", "k", "seed", "resamples", "n_items", "n_answered", "n_skipped",
-                   "metrics"],
+                   "towns", "metrics"],
       "additionalProperties": false,
       "properties": {
         "run_id": {"$ref": "#/$defs/run_id"},
@@ -144,6 +144,18 @@
         "n_items": {"type": "integer", "minimum": 0},
         "n_answered": {"type": "integer", "minimum": 0},
         "n_skipped": {"type": "integer", "minimum": 0},
+        "towns": {
+          "type": "object",
+          "required": ["listed", "counted", "decided", "unknown", "ungraded"],
+          "additionalProperties": false,
+          "properties": {
+            "listed": {"type": "integer", "minimum": 0},
+            "counted": {"type": "integer", "minimum": 0},
+            "decided": {"type": "integer", "minimum": 0},
+            "unknown": {"type": "integer", "minimum": 0},
+            "ungraded": {"type": "integer", "minimum": 0}
+          }
+        },
         "metrics": {"type": "object", "minProperties": 1, "additionalProperties": {"$ref": "#/$defs/metric"}}
       }
     },

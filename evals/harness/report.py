@@ -1,0 +1,224 @@
+"""The report: summary.json per run and the results table (DESIGN.md 1.3, 2.3, 2.6).
+
+Every metric carries its value, its 95% interval, the counts behind it, and n answered: the
+number of questions it covers. A replayed system is graded only on what it answered, so a share is
+never read without its n (gate 1's `maps` answered 2 of 18).
+
+Which towns count in the town shares: those listed (a place listed twice counts once), graded
+(their facts were found), and fully decided (no cell `unknown`). The others are not failures and
+not passes; `towns` in summary.json counts them, so a partial grade shows how partial it is.
+
+Intervals (DESIGN.md 2.3): pooled shares and means resample whole questions (the cluster
+bootstrap, 10,000 resamples, the run's seed); one value per question uses Wilson. The summary
+holds no clock time, so the same grades always give the same file (the replay check in CI).
+"""
+
+from __future__ import annotations
+
+from collections import defaultdict
+from pathlib import Path
+
+from evals.harness import stats
+from evals.harness.graders.gate1 import CELLS
+from evals.harness.results import ANSWERS, GRADES, RUN, SUMMARY, ResultsError, RunFolder, list_runs
+
+LIMITS = tuple(cell for cell in CELLS if cell != "fit")
+MAX_FITTING = 10  # 1.3: at most 10 towns count per question
+DIGITS = 6
+PASS, FAIL, UNDECIDED = "pass", "fail", "undecided"
+
+
+def _round(value: float | None) -> float | None:
+    return None if value is None else round(value, DIGITS)
+
+
+def metric(value, interval, method: str, numerator, denominator: int, n_answered: int, unit: str) -> dict:
+    low, high = interval if interval else (None, None)
+    if value is None:
+        method = "none"
+    return {"value": _round(value), "low": _round(low), "high": _round(high), "method": method,
+            "numerator": _round(numerator), "denominator": denominator, "n_answered": n_answered, "unit": unit}
+
+
+def pooled(clusters: dict[str, tuple[float, float]], unit: str, seed: int, resamples: int) -> dict:
+    """A pooled share or mean over questions, with the cluster bootstrap."""
+    values = list(clusters.values())
+    numerator, denominator = sum(c[0] for c in values), sum(c[1] for c in values)
+    n = sum(1 for c in values if c[1])
+    value = stats.ratio(values)
+    interval = stats.cluster_bootstrap(values, resamples=resamples, seed=seed) if value is not None else None
+    return metric(value, interval, "cluster_bootstrap", numerator, int(denominator), n, unit)
+
+
+def per_question(outcomes: dict[str, list[str]]) -> dict:
+    """One value per question, with Wilson: a question passes when every repeat passes.
+
+    A question with a failed repeat fails; one with no failure but an undecided repeat is left out.
+    """
+    settled = {q: FAIL not in found for q, found in outcomes.items() if FAIL in found or UNDECIDED not in found}
+    n, successes = len(settled), sum(settled.values())
+    value = successes / n if n else None
+    return metric(value, stats.wilson(successes, n) if n else None, "wilson", successes, n, n, "question")
+
+
+def town_state(row: dict) -> str:
+    """`broken`, `kept` or `undecided` (graded, every limit decided), for one counted, graded town."""
+    if any(row[cell] == "break" for cell in LIMITS):
+        return "broken"
+    if any(row[cell] == "unknown" for cell in CELLS):
+        return "undecided"
+    return "kept"
+
+
+def answer_outcome(answer: dict, towns: list[dict]) -> str:
+    """PASS when the answer keeps every limit, FAIL when a town breaks one or the answer failed."""
+    counted = [row for row in towns if row["counted"]]
+    if answer["status"] != "ok" or any(town_state(row) == "broken" for row in counted):
+        return FAIL
+    return UNDECIDED if any(not decided(row) for row in counted) else PASS
+
+
+def add(clusters: dict, q: str, numerator: float, denominator: float) -> None:
+    clusters[q] = (clusters[q][0] + numerator, clusters[q][1] + denominator)
+
+
+def decided(row: dict) -> bool:
+    return row["kind"] == "town" and row["counted"] and row["graded"] \
+        and all(row[cell] != "unknown" for cell in CELLS)
+
+
+def summarize(record: dict, answers: list[dict], grades: list[dict], resamples: int = stats.RESAMPLES) -> dict:
+    """summary.json for one graded run (result.schema.json #/$defs/summary)."""
+    seed, k = record["seed"], record["k"]
+    answered = sorted({a["item_id"] for a in answers})
+    by_answer = defaultdict(list)  # (item, repeat) -> its town rows
+    for row in grades:
+        if row["kind"] == "town":
+            by_answer[(row["item_id"], row["repeat"])].append(row)
+    trap = {row["item_id"]: row["trap"] for row in grades if row["kind"] == "answer"}
+
+    broken, unfit, fitting, citations = ({q: (0, 0) for q in answered} for _ in range(4))
+    cost, good_cost, rounds, tools = ({q: (0.0, 0) for q in answered} for _ in range(4))
+    keeps, says = defaultdict(list), defaultdict(list)  # question -> the outcome of each repeat
+    for answer in answers:
+        q = answer["item_id"]
+        towns = by_answer[(q, answer["repeat"])]
+        counted = [row for row in towns if decided(row)]
+        n_fitting = sum(town_state(row) == "kept" and row["fit"] == "yes" for row in counted)
+        add(broken, q, sum(town_state(row) == "broken" for row in counted), len(counted))
+        add(unfit, q, sum(row["fit"] == "no" for row in counted), len(counted))
+        add(fitting, q, min(MAX_FITTING, n_fitting), 1)  # a mean per answer
+        add(citations, q, sum(row["claims_valid"] for row in towns), sum(row["claims"] for row in towns))
+        add(rounds, q, answer["rounds"], 1)
+        add(tools, q, sum(answer["usage"]["tool_calls"].values()), 1)
+        outcome = answer_outcome(answer, towns)
+        keeps[q].append(outcome)
+        if answer["cost_usd"] is not None:
+            add(cost, q, answer["cost_usd"], 1)
+            add(good_cost, q, answer["cost_usd"], outcome == PASS)
+        if trap.get(q):
+            says[q].append(PASS if answer["status"] == "ok" and answer["nothing_fits"] and not answer["towns"]
+                           else FAIL)
+
+    seconds = [a["seconds"] for a in answers if a["seconds"] is not None]
+    seconds_n = len({a["item_id"] for a in answers if a["seconds"] is not None})
+    metrics = {
+        "limits_broken": pooled(broken, "town", seed, resamples),
+        "unfit": pooled(unfit, "town", seed, resamples),
+        "fitting_towns": pooled(fitting, "question", seed, resamples),
+        "pass_k": per_question(keeps),
+        "nothing_fits_said": per_question(says),
+        "citations_valid": pooled(citations, "claim", seed, resamples),
+        "cost_per_answer": pooled(cost, "usd", seed, resamples),
+        "cost_per_answer_keeping_limits": pooled(good_cost, "usd", seed, resamples),
+        "seconds_median": metric(stats.median(seconds), None, "none", None, len(seconds), seconds_n, "seconds"),
+        "seconds_slowest_5": metric(stats.slowest_share(seconds), None, "none", None, len(seconds), seconds_n,
+                                    "seconds"),
+        "rounds_per_answer": pooled(rounds, "calls", seed, resamples),
+        "tool_calls_per_answer": pooled(tools, "calls", seed, resamples),
+    }
+    town_rows = [row for row in grades if row["kind"] == "town"]
+    totals = record.get("totals") or {}
+    return {
+        "run_id": record["run_id"], "system": record["system"]["name"], "split": record["dataset"]["split"],
+        "k": k, "seed": seed, "resamples": resamples, "n_items": totals.get("items", len(answered)),
+        "n_answered": len(answered), "n_skipped": totals.get("items", len(answered)) - len(answered),
+        "towns": {"listed": len(town_rows), "counted": sum(row["counted"] for row in town_rows),
+                  "decided": sum(decided(row) for row in town_rows),
+                  "unknown": sum(row["counted"] and row["graded"] and not decided(row) for row in town_rows),
+                  "ungraded": sum(row["counted"] and not row["graded"] for row in town_rows)},
+        "metrics": metrics,
+    }
+
+
+def report_run(folder: RunFolder, resamples: int = stats.RESAMPLES) -> dict:
+    """Write summary.json for one run; its grades must exist."""
+    if not folder.has(GRADES):
+        raise ResultsError(f"{folder.run_id} is not graded yet: run `grade {folder.run_id}` first")
+    summary = summarize(folder.read_json(RUN), folder.rows(ANSWERS), folder.rows(GRADES), resamples)
+    folder.clear(SUMMARY)
+    folder.write_json(SUMMARY, summary)
+    return summary
+
+
+def headline(summary: dict) -> str:
+    """One line for the terminal: the two shares with their n."""
+    m = summary["metrics"]
+    return (f"{summary['n_answered']} of {summary['n_items']} answered; limits broken "
+            f"{_share(m['limits_broken'], 'towns')}; unfit {_share(m['unfit'], 'towns')}")
+
+
+# ---- the results table ------------------------------------------------------------------
+
+def _share(m: dict, of: str) -> str:
+    """'4.3% [0.0–12.1] (3/70 towns, 11 q)': the share, its interval, its counts and n answered."""
+    if m["value"] is None:
+        return f"n/a (0 {of})"
+    interval = f" [{100 * m['low']:.1f}–{100 * m['high']:.1f}]" if m["low"] is not None else ""
+    counts = f"{m['numerator']:g}/{m['denominator']} {of}"
+    if m["unit"] != "question":  # per question, the denominator already is n answered
+        counts += f", {m['n_answered']} q"
+    return f"{100 * m['value']:.1f}%{interval} ({counts})"
+
+
+def _mean(m: dict, unit: str = "", digits: int = 1) -> str:
+    if m["value"] is None:
+        return "n/a"
+    interval = f" [{m['low']:.{digits}f}–{m['high']:.{digits}f}]" if m["low"] is not None else ""
+    return f"{unit}{m['value']:.{digits}f}{interval} ({m['n_answered']} q)"
+
+
+COLUMNS = ("Run", "System", "Answered", "Limits broken", "Unfit", "Fitting towns / q", "Pass^k",
+           "Nothing fits said", "Citations valid", "Cost / answer", "Median time", "Towns not decided")
+
+
+def table_row(summary: dict) -> list[str]:
+    m = summary["metrics"]
+    towns = summary["towns"]
+    return [f"`{summary['run_id']}`", f"`{summary['system']}`",
+            f"{summary['n_answered']} of {summary['n_items']} ({summary['split']}, k={summary['k']})",
+            _share(m["limits_broken"], "towns"), _share(m["unfit"], "towns"), _mean(m["fitting_towns"]),
+            _share(m["pass_k"], "q"), _share(m["nothing_fits_said"], "traps"), _share(m["citations_valid"], "claims"),
+            _mean(m["cost_per_answer"], "$", 3), (f"{m['seconds_median']['value']:.1f} s"
+                                                  if m["seconds_median"]["value"] is not None else "n/a"),
+            f"{towns['unknown']} unknown, {towns['ungraded']} not graded"]
+
+
+def results_table(summaries: list[dict]) -> str:
+    """evals/results/README.md: one row per run, newest first, generated."""
+    lines = ["# Eval results", "",
+             "Generated by `python3 -m evals.harness report` from every `summary.json`; do not edit by hand.",
+             "Newest first. Shares give the 95% interval in brackets, then the counts and n answered (q):",
+             "a replayed system is graded only on the questions it answered. Definitions: "
+             "[DESIGN.md 1.3](../../docs/eval/DESIGN.md#13-what-good-means-the-metrics).", "",
+             "| " + " | ".join(COLUMNS) + " |", "|" + "---|" * len(COLUMNS)]
+    for summary in sorted(summaries, key=lambda s: s["run_id"], reverse=True):
+        lines.append("| " + " | ".join(table_row(summary)) + " |")
+    return "\n".join(lines) + "\n"
+
+
+def write_table(root: Path) -> Path:
+    summaries = [run.read_json(SUMMARY) for run in list_runs(root) if run.has(SUMMARY)]
+    path = Path(root) / "README.md"
+    path.write_text(results_table(summaries), encoding="utf-8")
+    return path
